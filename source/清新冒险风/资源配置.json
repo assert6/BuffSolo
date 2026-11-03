@@ -1,0 +1,395 @@
+{
+  "schema_version": 1,
+  "style_id": "fresh_adventure",
+  "name": "清新冒险风",
+  "status": "collection_only",
+  "environment": null,
+  "assets": {
+    "hero.warrior": {
+      "label": "战士（含剑盾或挂点）",
+      "priority": "P1",
+      "suggested_path": "角色/warrior.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "map.ground_tile": {
+      "label": "地面模块",
+      "priority": "P1",
+      "suggested_path": "地图/ground_tile.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "map.ground_edge": {
+      "label": "路沿模块",
+      "priority": "P1",
+      "suggested_path": "地图/ground_edge.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "map.background_ground": {
+      "label": "道路外地表",
+      "priority": "P1",
+      "suggested_path": "地图/background_ground.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "map.bridge": {
+      "label": "桥",
+      "priority": "P1",
+      "suggested_path": "地图/bridge.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "map.river": {
+      "label": "河流或深渊参考/贴图",
+      "priority": "P1",
+      "suggested_path": "地图/river.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "building.tower": {
+      "label": "防御塔（可换阵营色）",
+      "priority": "P1",
+      "suggested_path": "建筑/tower.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "building.core": {
+      "label": "核心（可换阵营色）",
+      "priority": "P1",
+      "suggested_path": "建筑/core.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "decoration.tree_01": {
+      "label": "树木一",
+      "priority": "P1",
+      "suggested_path": "装饰/tree_01.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "decoration.tree_02": {
+      "label": "树木二",
+      "priority": "P1",
+      "suggested_path": "装饰/tree_02.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "decoration.rock_01": {
+      "label": "岩石一",
+      "priority": "P1",
+      "suggested_path": "装饰/rock_01.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "decoration.rock_02": {
+      "label": "岩石二",
+      "priority": "P1",
+      "suggested_path": "装饰/rock_02.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "decoration.banner": {
+      "label": "阵营旗帜",
+      "priority": "P1",
+      "suggested_path": "装饰/banner.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "decoration.brazier": {
+      "label": "火盆或灯柱",
+      "priority": "可选",
+      "suggested_path": "装饰/brazier.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "decoration.ruins": {
+      "label": "主题装饰（墓碑/断柱/竞技雕塑等）",
+      "priority": "可选",
+      "suggested_path": "装饰/ruins.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "unit.melee_minion": {
+      "label": "近战小兵",
+      "priority": "P2",
+      "suggested_path": "角色/melee_minion.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "unit.ranged_minion": {
+      "label": "远程小兵",
+      "priority": "P2",
+      "suggested_path": "角色/ranged_minion.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "unit.enemy": {
+      "label": "普通怪",
+      "priority": "P2",
+      "suggested_path": "角色/enemy.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "unit.boss": {
+      "label": "首个首领",
+      "priority": "P2",
+      "suggested_path": "角色/boss.glb",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.attack": {
+      "label": "普攻轨迹",
+      "priority": "P2",
+      "suggested_path": "特效/attack.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.hit": {
+      "label": "命中特效",
+      "priority": "P2",
+      "suggested_path": "特效/hit.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.damage": {
+      "label": "伤害技能",
+      "priority": "P2",
+      "suggested_path": "特效/damage.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.buff": {
+      "label": "增益技能",
+      "priority": "P2",
+      "suggested_path": "特效/buff.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.mobility": {
+      "label": "位移技能",
+      "priority": "P2",
+      "suggested_path": "特效/mobility.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.death": {
+      "label": "死亡特效",
+      "priority": "P2",
+      "suggested_path": "特效/death.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.building_destroy": {
+      "label": "建筑摧毁",
+      "priority": "P2",
+      "suggested_path": "特效/building_destroy.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "ui.portrait": {
+      "label": "战士头像",
+      "priority": "P3",
+      "suggested_path": "界面/portrait.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "ui.attack": {
+      "label": "普攻图标",
+      "priority": "P3",
+      "suggested_path": "界面/attack.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "ui.damage": {
+      "label": "伤害技能图标",
+      "priority": "P3",
+      "suggested_path": "界面/damage.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "ui.buff": {
+      "label": "增益技能图标",
+      "priority": "P3",
+      "suggested_path": "界面/buff.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "ui.mobility": {
+      "label": "位移图标",
+      "priority": "P3",
+      "suggested_path": "界面/mobility.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "ui.panel": {
+      "label": "面板",
+      "priority": "P3",
+      "suggested_path": "界面/panel.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "ui.button": {
+      "label": "按钮",
+      "priority": "P3",
+      "suggested_path": "界面/button.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "ui.joystick": {
+      "label": "摇杆",
+      "priority": "P3",
+      "suggested_path": "界面/joystick.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "ui.minimap_frame": {
+      "label": "小地图边框",
+      "priority": "P3",
+      "suggested_path": "界面/minimap_frame.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.selection_ring": {
+      "label": "选择圈",
+      "priority": "P3",
+      "suggested_path": "特效/selection_ring.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.direction": {
+      "label": "朝向标记",
+      "priority": "P3",
+      "suggested_path": "特效/direction.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.telegraph": {
+      "label": "地面预警",
+      "priority": "P3",
+      "suggested_path": "特效/telegraph.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "vfx.atmosphere": {
+      "label": "火焰/烟尘等氛围粒子",
+      "priority": "可选",
+      "suggested_path": "特效/atmosphere.png",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "audio.attack": {
+      "label": "攻击音效",
+      "priority": "P2",
+      "suggested_path": "音频/attack.ogg",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "audio.footstep": {
+      "label": "脚步音效",
+      "priority": "P2",
+      "suggested_path": "音频/footstep.ogg",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "audio.hit": {
+      "label": "命中音效",
+      "priority": "P2",
+      "suggested_path": "音频/hit.ogg",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "audio.cast": {
+      "label": "施法音效",
+      "priority": "P2",
+      "suggested_path": "音频/cast.ogg",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "audio.death": {
+      "label": "死亡音效",
+      "priority": "P2",
+      "suggested_path": "音频/death.ogg",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "audio.building_destroy": {
+      "label": "建筑摧毁音效",
+      "priority": "P2",
+      "suggested_path": "音频/building_destroy.ogg",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "audio.ambience": {
+      "label": "环境音",
+      "priority": "P2",
+      "suggested_path": "音频/ambience.ogg",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    },
+    "audio.music": {
+      "label": "背景音乐",
+      "priority": "P2",
+      "suggested_path": "音频/music.ogg",
+      "path": null,
+      "shared_asset_id": null,
+      "status": "missing"
+    }
+  },
+  "animation_map": {
+    "idle": null,
+    "run": null,
+    "attack": null,
+    "damage": null,
+    "buff": null,
+    "mobility": null,
+    "hit": null,
+    "death": null
+  }
+}

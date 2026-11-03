@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "status": "collection_only",
+  "styles": [
+    {
+      "id": "dark_epic",
+      "name": "暗黑史诗风",
+      "manifest": "暗黑史诗风/资源配置.json"
+    },
+    {
+      "id": "fresh_adventure",
+      "name": "清新冒险风",
+      "manifest": "清新冒险风/资源配置.json"
+    },
+    {
+      "id": "trendy_arena",
+      "name": "潮流竞技风",
+      "manifest": "潮流竞技风/资源配置.json"
+    }
+  ],
+  "shared_manifest": "通用资源/资源配置.json"
+}
