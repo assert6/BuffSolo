@@ -444,6 +444,12 @@
   },
   "additional_artifacts": [
     {
+      "kind": "ui_logo",
+      "path": "界面/主界面文字标志.png",
+      "runtime_path": "res://assets/ui/home_logo.png",
+      "note": "内置 imagegen 生成的透明不服 SOLO 标志；已替换主界面标题并去掉副标题，完整提示词见 docs/design-concepts/game-logo/主界面文字标志生成说明.md"
+    },
+    {
       "kind": "static_map",
       "path": "地图/training_map.glb",
       "note": "完整地图几何，不包含角色、UI、碰撞逻辑和完整环境效果"

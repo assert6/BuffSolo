@@ -118,17 +118,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _build_header() -> void:
-	var logo: Label = _label(stage, "不服", Rect2(48, 28, 145, 80), 58, CREAM)
-	logo.add_theme_color_override("font_outline_color", INK)
-	logo.add_theme_constant_override("outline_size", 12)
-	logo.add_theme_constant_override("shadow_offset_y", 4)
-	logo.add_theme_color_override("font_shadow_color", Color("304628"))
-	var solo: Label = _label(stage, "SOLO", Rect2(195, 34, 220, 70), 52, Color("ffdc6b"))
-	solo.add_theme_color_override("font_outline_color", INK)
-	solo.add_theme_constant_override("outline_size", 10)
-	var subtitle: Label = _label(stage, "觉 醒 之 森  /  冒 险 从 这 里 开 始", Rect2(52, 109, 360, 30), 15, Color("fff8da"))
-	subtitle.add_theme_color_override("font_outline_color", Color("49623a"))
-	subtitle.add_theme_constant_override("outline_size", 4)
+	var logo: TextureRect = TextureRect.new()
+	logo.name = "LobbyLogo"
+	logo.texture = load("res://assets/ui/home_logo.png") as Texture2D
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(logo, stage, Rect2(44, 28, 356, 128))
 	_panel(stage, Rect2(1040, 68, 160, 34), Color("fff8e6e8"), 17)
 	_label(stage, "操作原型 · 自由训练", Rect2(1040, 68, 160, 34), 13, INK, true)
 	var settings: Button = _button(stage, "", Rect2(1184, 118, 52, 52), false)
