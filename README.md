@@ -4,9 +4,9 @@
 
 - 用 Godot 4.7.2 导入 [godot/project.godot](godot/project.godot)，按 F5 运行。
 - 拖动左下摇杆或使用 WASD/方向键移动；右上“调手感”可以调整速度、镜头和摇杆。
-- [原型使用说明](godot/README.md) · [实施状态](docs/implementation-status.md) · [游戏设计](docs/game-design.md) · [技术方案](docs/technical-design.md)
+- [原型使用说明](godot/README.md) · [实施状态](docs/实施状态.md) · [游戏设计](docs/游戏设计.md) · [技术方案](docs/技术实现方案.md)
 
-双击根目录的 **`编译微信小游戏.command`**，或运行 `python3 tools/build_wechat.py --open`，即可重新生成 `build/wechat/` 并打开微信开发者工具。首次需在工具的「设置 → 安全设置」开启服务端口。[微信调试说明](docs/wechat-debugging.md)
+双击根目录的 **`编译微信小游戏.command`**，或运行 `python3 tools/build_wechat.py --open`，即可重新生成 `build/wechat/` 并打开微信开发者工具。首次需在工具的「设置 → 安全设置」开启服务端口。[微信调试说明](docs/微信调试说明.md)
 
 目前已通过微信模拟器启动验证，可显示地图、角色与操作界面；真机尚未验证，战斗尚未接入。原空战示例已删除，微信开发者工具请导入 `build/wechat/`。
 

@@ -64,4 +64,4 @@ python3 tools/check_project.py
 
 已验证本机 Godot 原生运行、OpenGL Compatibility、中文界面、两种窗口尺寸及模拟多点触控输入。
 
-**已接入微信工程生成脚本，微信模拟器与手机真机运行尚未验证。** 双击根目录 `编译微信小游戏.command`，或运行 `python3 tools/build_wechat.py --open`。首次需在微信开发者工具「设置 → 安全设置」开启服务端口；工具导入目录为 `build/wechat/`。详见 [微信调试说明](../docs/wechat-debugging.md)。
+**已接入微信工程生成脚本，微信模拟器与手机真机运行尚未验证。** 双击根目录 `编译微信小游戏.command`，或运行 `python3 tools/build_wechat.py --open`。首次需在微信开发者工具「设置 → 安全设置」开启服务端口；工具导入目录为 `build/wechat/`。详见 [微信调试说明](../docs/微信调试说明.md)。
