@@ -13,6 +13,8 @@ var _phase: float = 0.0
 var _cape: Node3D
 var style_id: String = "fresh_adventure"
 var _kaykit: KayKitCharacter
+var _crimson: CrimsonCharacter
+var _ring: MeshInstance3D
 
 
 func _ready() -> void:
@@ -26,6 +28,8 @@ func set_style(value: String) -> void:
 		child.queue_free()
 	_cape = null
 	_kaykit = null
+	_crimson = null
+	_ring = null
 	if value == "dark_epic":
 		_build_dark()
 	else:
@@ -35,20 +39,20 @@ func set_style(value: String) -> void:
 
 
 func _build_dark() -> void:
-	var model: Node3D = (load("res://assets/styles/dark_epic/warrior.glb") as PackedScene).instantiate() as Node3D
-	add_child(model)
-	_body = model.find_child("Rig", true, false) as Node3D
-	_left_leg = model.find_child("LeftLeg", true, false) as Node3D
-	_right_leg = model.find_child("RightLeg", true, false) as Node3D
-	_left_arm = model.find_child("LeftArm", true, false) as Node3D
-	_right_arm = model.find_child("RightArm", true, false) as Node3D
-	_cape = model.find_child("Cape", true, false) as Node3D
+	_body = Node3D.new()
+	_body.name = "DarkWarriorPivot"
+	add_child(_body)
+	_crimson = CrimsonCharacter.new()
+	_crimson.name = "CrimsonKnight"
+	_crimson.rotation.y = PI
+	_crimson.position.y = 0.15
+	_body.add_child(_crimson)
 	var ring: TorusMesh = TorusMesh.new()
 	ring.inner_radius = 0.65
 	ring.outer_radius = 0.68
 	ring.rings = 40
 	ring.ring_segments = 4
-	_mesh(self, ring, Vector3(0, 0.17, 0), Color("73c4c3"), true)
+	_ring = _mesh(self, ring, Vector3(0, 0.035, 0), HeroHealthBar.HEALTH_COLOR, true)
 
 
 func _build_fresh() -> void:
@@ -57,7 +61,7 @@ func _build_fresh() -> void:
 	ring.outer_radius = 0.71
 	ring.rings = 40
 	ring.ring_segments = 5
-	_mesh(self, ring, Vector3(0.0, 0.17, 0.0), Color("8bf5da"), true)
+	_ring = _mesh(self, ring, Vector3(0.0, 0.035, 0.0), HeroHealthBar.HEALTH_COLOR, true)
 	_body = Node3D.new()
 	add_child(_body)
 	_kaykit = KayKitCharacter.new()
@@ -68,7 +72,17 @@ func _build_fresh() -> void:
 	_body.add_child(_kaykit)
 
 
+func set_ring_surface_height(surface_height: float) -> void:
+	if is_instance_valid(_ring):
+		_ring.position.y = surface_height - position.y + 0.035
+
+
 func _process(delta: float) -> void:
+	if is_instance_valid(_crimson):
+		_crimson.locomote(movement_speed, delta)
+		var yaw: float = atan2(-facing_direction.x, -facing_direction.y)
+		_body.rotation.y = lerp_angle(_body.rotation.y, yaw, 1.0 - exp(-35.0 * delta))
+		return
 	if is_instance_valid(_kaykit):
 		_kaykit.locomote(movement_speed, delta)
 		var yaw: float = atan2(-facing_direction.x, -facing_direction.y)
@@ -95,6 +109,8 @@ func reset_pose() -> void:
 	facing_direction = Vector2.RIGHT
 	if is_instance_valid(_body):
 		_body.rotation.y = -PI / 2.0
+	if is_instance_valid(_crimson):
+		_crimson.reset_pose()
 
 
 func _limb(point: Vector3, leg: bool) -> Node3D:

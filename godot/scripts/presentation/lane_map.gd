@@ -20,6 +20,10 @@ func build(map_definition: LaneDefinition, style_id: String = "fresh_adventure",
 	_build_light()
 	_build_ground()
 	_build_forest()
+	var foliage: KayKitFoliage = KayKitFoliage.new()
+	foliage.name = "KayKitFoliage"
+	add_child(foliage)
+	foliage.build(definition)
 	_build_bridge()
 	_build_structure(definition.core_position, true, true)
 	_build_structure(definition.enemy_core_position, false, true)
@@ -52,13 +56,17 @@ func _build_light() -> void:
 func _build_ground() -> void:
 	# 背景地形延伸出可玩区，近景斜俯视时不露出悬空棋盘边缘。
 	_add_box(Vector3(120.0, 0.65, 70.0), Vector3(0.0, -0.51, 0.0), Color("273d3b"))
-	_add_box(Vector3(118.0, 0.22, 68.0), Vector3(0.0, -0.12, 0.0), Color("506956"))
+	var grass: MeshInstance3D = _add_box(Vector3(118.0, 0.22, 68.0), Vector3(0.0, -0.12, 0.0), Color.WHITE)
+	grass.name = "FreshGrassGround"
+	grass.material_override = FreshTerrain.GRASS
+	WalkSurface.add_box(self, grass.position, Vector3(118.0, 0.22, 68.0))
 	for limits: Vector2 in [Vector2(-35.0, definition.river_x - 2.8), Vector2(definition.river_x + 2.8, 35.0)]:
 		var road: MeshInstance3D = MeshInstance3D.new()
 		road.name = "FreshStonePath%d" % (0 if limits.x < definition.river_x else 1)
 		road.mesh = ContinuousRoad.mesh(limits.x, limits.y, 0.0)
 		road.material_override = FreshTerrain.ROAD
 		add_child(road)
+		WalkSurface.attach_mesh(road)
 	# 路面纹章只提示行进方向，不代表技能或移动目标。
 	for x: float in [-17.0, -9.0, 7.0, 17.0, 28.0]:
 		for z: float in [-2.0, 2.0]:
@@ -75,6 +83,8 @@ func _build_bridge() -> void:
 		var board: MeshInstance3D = _add_mesh(FreshTerrain.slab(Vector3(0.4, 0.19, 9.6), 0.035), Vector3(x, 0.11, 0.0), Color.WHITE)
 		board.name = "FreshBridgeBoard%d" % i
 		board.material_override = FreshTerrain.WOOD
+	# 木板在同一高度，用一个面表示可站立的桥面，避免射线落入板缝。
+	WalkSurface.add_box(self, Vector3(definition.river_x, 0.11, 0.0), Vector3(5.4, 0.19, 9.6))
 	for z: float in [-5.5, 5.5]:
 		_add_box(Vector3(5.7, 0.18, 0.2), Vector3(definition.river_x, 0.92, z), Color("695c4b"))
 		for offset: float in [-2.7, 0.0, 2.7]:
@@ -129,30 +139,18 @@ func _build_forest() -> void:
 
 
 func _build_structure(point: Vector2, friendly: bool, core: bool = false) -> void:
-	var center: Vector3 = Vector3(point.x, 0.16, point.y)
-	var accent: Color = Color("75e5d2") if friendly else Color("e9a178")
-	var radius: float = 1.5 if core else 1.15
-	_add_mesh(_cylinder(radius, radius * 1.1, 0.28, 8), center, Color("7d897e"))
-	_add_mesh(_cylinder(radius * 0.85, radius, 0.25, 8), center + Vector3.UP * 0.25, Color("b8bdab"))
-	_add_mesh(_cylinder(0.45, 0.72, 1.9, 8), center + Vector3.UP * 1.25, Color("909f94"))
-	_add_mesh(_cylinder(0.8, 0.63, 0.23, 8), center + Vector3.UP * 2.24, Color("bdc7b5"))
-	var crystal: MeshInstance3D = _add_box(Vector3(0.6, 1.12, 0.6), center + Vector3.UP * 2.9, accent)
-	crystal.rotation.y = PI / 4.0
-	crystal.rotation.z = 0.13
-	for angle: float in [0.0, PI / 2.0, PI, PI * 1.5]:
-		_add_box(Vector3(0.26, 0.58, 0.26), center + Vector3(cos(angle) * 0.66, 2.45, sin(angle) * 0.66), Color("667f78"))
-	var ring: TorusMesh = TorusMesh.new()
-	ring.inner_radius = radius + 0.12
-	ring.outer_radius = radius + 0.17
-	ring.rings = 32
-	ring.ring_segments = 5
-	_add_mesh(ring, center + Vector3.UP * 0.05, accent)
+	var structure: FactionStructure = FactionStructure.new()
+	structure.name = ("Friendly" if friendly else "Enemy") + ("Core" if core else "Tower")
+	structure.friendly = friendly
+	structure.core = core
+	structure.position = Vector3(point.x, 0, point.y)
+	add_child(structure)
 
 
 func _build_banners() -> void:
 	for x: float in [-26.0, -16.0, 16.0, 26.0]:
 		for z: float in [-5.9, 5.9]:
-			var color: Color = Color("5dbaaf") if x < 0.0 else Color("cf8b64")
+			var color: Color = FactionColors.color_for(x < 0.0)
 			_add_box(Vector3(0.13, 2.9, 0.13), Vector3(x, 1.35, z), Color("c4b795"))
 			_add_box(Vector3(0.85, 1.05, 0.05), Vector3(x + 0.36, 2.05, z), color)
 			_add_box(Vector3(0.12, 0.6, 0.065), Vector3(x + 0.36, 2.05, z - 0.04), Color("e7d6aa"))

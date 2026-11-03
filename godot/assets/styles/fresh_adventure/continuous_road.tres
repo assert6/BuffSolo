@@ -1,6 +1,8 @@
-[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
 
 [ext_resource type="Shader" path="res://assets/styles/fresh_adventure/terrain.gdshader" id="1"]
+
+[ext_resource type="Texture2D" path="res://assets/styles/fresh_adventure/grass004_color_1k.jpg" id="2"]
 
 [resource]
 resource_name = "Fresh/ContinuousRoad"
@@ -8,3 +10,4 @@ shader = ExtResource("1")
 shader_parameter/surface_kind = 3
 shader_parameter/base_color = Color(0.49, 0.53, 0.45, 1)
 shader_parameter/shade_color = Color(0.37, 0.42, 0.35, 1)
+shader_parameter/grass_texture = ExtResource("2")

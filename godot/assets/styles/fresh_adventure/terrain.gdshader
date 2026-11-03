@@ -5,6 +5,7 @@ render_mode diffuse_burley, specular_disabled;
 uniform int surface_kind : hint_range(0, 3) = 0;
 uniform vec4 base_color : source_color = vec4(0.65, 0.69, 0.60, 1.0);
 uniform vec4 shade_color : source_color = vec4(0.48, 0.54, 0.46, 1.0);
+uniform sampler2D grass_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 world_point;
 varying vec3 world_normal;
 varying float stone_tone;
@@ -52,6 +53,8 @@ void fragment() {
 		float broad = soft_noise(p * 0.24);
 		float coverage = smoothstep(0.25, 0.78, stone_tone * 0.72 + broad * 0.22);
 		color = mix(vec3(0.30, 0.40, 0.32), color * (0.94 + broad * 0.12), coverage);
+		vec3 lawn = texture(grass_texture, p / 2.5).rgb * vec3(0.72, 0.82, 0.62);
+		color = mix(color, lawn, mix(0.43, 0.22, coverage));
 	} else {
 		// Broad tonal patches keep individual beveled stones readable at game scale.
 		color *= 0.94 + stone_tone * 0.12;

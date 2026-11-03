@@ -21,7 +21,7 @@ func _run() -> void:
 	for moving: bool in [false, true]:
 		app.hero.movement_speed = 5.0 if moving else 0.0
 		await create_timer(0.3).timeout
-		await RenderingServer.frame_post_draw
+		RenderingServer.force_draw(false)
 		var filename: String = "/tmp/buffsolo-kaykit-" + ("running" if moving else "terrain") + ".png"
 		if root.get_texture().get_image().save_png(filename) != OK:
 			push_error("KayKit screenshot failed")

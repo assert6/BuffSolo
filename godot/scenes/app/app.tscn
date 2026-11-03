@@ -22,6 +22,10 @@ script = ExtResource("2")
 [node name="Hero" type="Node3D" parent="World"]
 script = ExtResource("3")
 
+[node name="GroundRay" type="RayCast3D" parent="World"]
+collision_mask = 32
+target_position = Vector3(0, -6, 0)
+
 [node name="CameraRig" type="Node3D" parent="World"]
 
 [node name="Camera3D" type="Camera3D" parent="World/CameraRig"]

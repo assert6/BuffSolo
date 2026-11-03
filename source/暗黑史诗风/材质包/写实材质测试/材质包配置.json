@@ -7,8 +7,8 @@
   "arm_channels": {"r": "ambient_occlusion", "g": "roughness", "b": "metallic"},
   "slots": {
     "ground_tile/stone": {
-      "directory": "cobblestone_floor_08",
-      "tile_meters": 2.0,
+      "directory": "monastery_stone_floor",
+      "tile_meters": 3.0,
       "tint": "777e80",
       "normal_scale": 0.8
     },

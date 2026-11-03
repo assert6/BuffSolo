@@ -55,6 +55,26 @@ func _test_interface_and_input() -> void:
 	root.add_child(app)
 	await process_frame
 	_check(app.hud.find_children("*", "LaneMinimap", true, false).is_empty(), "训练 HUD 不显示多余的小地图")
+	app.hero.position = Vector3(-4.0, 0.0, 0.0)
+	app._update_visual_surface()
+	_check(absf(app.hero.position.y - 0.10) < 0.005, "暗黑道路高度来自地面碰撞查询")
+	app.hero.position = Vector3(0.0, 0.0, 0.0)
+	app._update_visual_surface()
+	_check(absf(app.hero.position.y - 0.17) < 0.005 and app.hero._ring.global_position.y > 0.19, "暗黑桥面角色与圆圈位于桥板上方")
+	app.set_visual_style("fresh_adventure")
+	app.hero.position = Vector3(0.0, 0.0, 0.0)
+	app._update_visual_surface()
+	_check(absf(app.hero.position.y - 0.205) < 0.005 and app.hero._ring.global_position.y > 0.22, "清新桥面角色与圆圈位于桥板上方")
+	app.movement.position = Vector2.ZERO
+	app.movement.previous_position = Vector2.ZERO
+	app.set_window_active(false)
+	_check(absf(app.hero.position.y - 0.205) < 0.005, "桥上失焦暂停不使角色落回地面")
+	app.set_window_active(true)
+	app.hero.position = Vector3(-3.1, 0.0, 0.0)
+	app._update_visual_surface()
+	_check(app.hero._ring.global_position.y > app.hero.position.y + 0.15, "靠近桥沿时圆圈不钻进较高的桥面")
+	app.set_visual_style("dark_epic")
+	app.reset_training()
 	var joystick: SoloJoystick = app.hud.joystick
 	var center: Vector2 = joystick.get_global_transform_with_canvas() * Vector2(120.0, joystick.size.y * 0.57)
 	_touch(joystick, 0, center, true)

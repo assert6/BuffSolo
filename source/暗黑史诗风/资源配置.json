@@ -20,13 +20,14 @@
       "label": "战士（含剑盾或挂点）",
       "priority": "P1",
       "suggested_path": "角色/warrior.glb",
-      "path": "角色/warrior.glb",
+      "path": "角色/CrimsonKnight/原始文件/Idle.fbx",
       "shared_asset_id": null,
       "status": "verified",
-      "stage": "procedural_prototype",
+      "stage": "external_rigged",
       "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
-      "runtime_path": "res://assets/styles/dark_epic/warrior.glb",
-      "note": "GLB 保留 Rig、LeftLeg、RightLeg、LeftArm、RightArm、Cape 节点；HeroView 驱动行走，无蒙皮或内嵌动画片段。"
+      "runtime_path": "res://assets/characters/crimson_knight/Idle.fbx",
+      "note": "PolyReady Crimson Knight 免费版，Fab Standard License；白金配色、106 骨骼、盔甲/披风/剑。CrimsonCharacter 保留原始 idle 并生成基础 run；没有攻击动画。运行时颜色与法线 512px，完整原件在 source。",
+      "provenance": "角色/CrimsonKnight/来源记录.json"
     },
     "map.ground_tile": {
       "label": "地面模块",
@@ -435,8 +436,8 @@
     }
   },
   "animation_map": {
-    "idle": null,
-    "run": null,
+    "idle": "idle",
+    "run": "run",
     "attack": null,
     "damage": null,
     "buff": null,
@@ -445,6 +446,11 @@
     "death": null
   },
   "additional_artifacts": [
+    {
+      "kind": "runtime_screenshot",
+      "path": "参考图/暗黑骑士实机.png",
+      "note": "Crimson 免费版替换后，实际 Godot 训练场截图"
+    },
     {
       "kind": "runtime_screenshot",
       "path": "参考图/暗黑模型实机-第一版.png"

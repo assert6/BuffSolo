@@ -4,6 +4,7 @@ extends RefCounted
 
 const STONE: Material = preload("res://assets/styles/fresh_adventure/stone_path.tres")
 const ROAD: Material = preload("res://assets/styles/fresh_adventure/continuous_road.tres")
+const GRASS: Material = preload("res://assets/styles/fresh_adventure/grass_ground.tres")
 const WOOD: Material = preload("res://assets/styles/fresh_adventure/bridge_wood.tres")
 const ROCK: Material = preload("res://assets/styles/fresh_adventure/river_rock.tres")
 

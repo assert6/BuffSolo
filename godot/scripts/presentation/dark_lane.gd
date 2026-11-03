@@ -13,6 +13,7 @@ func build(definition: LaneDefinition, material_test: bool = true) -> void:
 	_batch("background_ground", [Transform3D.IDENTITY])
 	_build_road(definition, material_test)
 	_batch("bridge", [Transform3D(Basis.IDENTITY, Vector3(definition.river_x, 0, 0))])
+	WalkSurface.add_box(self, Vector3(definition.river_x, 0.06, 0.0), Vector3(5.6, 0.22, 9.6))
 	_water(definition.river_x)
 	for variant: int in range(2):
 		var trees: Array[Transform3D] = []
@@ -28,39 +29,59 @@ func build(definition: LaneDefinition, material_test: bool = true) -> void:
 		_batch("tree_%02d" % (variant + 1), trees)
 		_batch("rock_%02d" % (variant + 1), rocks)
 	for enemy: bool in [false, true]:
-		var towers: Array[Transform3D] = []
 		var positions: Array[Vector2] = definition.tower_positions if enemy else definition.friendly_tower_positions
 		for point: Vector2 in positions:
-			towers.append(Transform3D(Basis.IDENTITY, Vector3(point.x, 0, point.y)))
-		_batch("tower", towers, enemy)
-		var core: Vector2 = definition.enemy_core_position if enemy else definition.core_position
-		_batch("core", [Transform3D(Basis.IDENTITY, Vector3(core.x, 0, core.y))], enemy)
-	var banners: Array[Transform3D] = []
-	for x: float in [-26.0, -16.0, 16.0, 26.0]:
-		for z: float in [-5.9, 5.9]:
-			banners.append(Transform3D(Basis.IDENTITY, Vector3(x, 0, z)))
-	_batch("banner", banners)
+			_structure(point, not enemy, false)
+		var point: Vector2 = definition.enemy_core_position if enemy else definition.core_position
+		_structure(point, not enemy, true)
+	for enemy: bool in [false, true]:
+		var banners: Array[Transform3D] = []
+		for x: float in ([16.0, 26.0] if enemy else [-26.0, -16.0]):
+			for z: float in [-5.9, 5.9]:
+				banners.append(Transform3D(Basis.IDENTITY, Vector3(x, 0, z)))
+		_batch("banner", banners, enemy)
+
+
+func _structure(point: Vector2, friendly: bool, core: bool) -> void:
+	var structure: FactionStructure = FactionStructure.new()
+	structure.name = ("Friendly" if friendly else "Enemy") + ("Core" if core else "Tower")
+	structure.friendly = friendly
+	structure.core = core
+	structure.dark = true
+	structure.position = Vector3(point.x, 0, point.y)
+	add_child(structure)
 
 
 func _build_road(definition: LaneDefinition, material_test: bool) -> void:
 	# 一条连续网格；河道两侧各一段，桥下不铺石路。
 	var stone: Texture2D = load(ASSETS + "ground_tile_stone_albedo.png") as Texture2D
 	var earth: Texture2D = load(ASSETS + "ground_tile_earth_albedo.png") as Texture2D
+	var stone_normal: Texture2D
+	var stone_arm: Texture2D
+	var stone_tile_meters: float = 2.0
 	if material_test and _material_pack != null:
 		var test_stone: StandardMaterial3D = _material_pack.get_material("ground_tile/stone")
 		if test_stone != null:
 			stone = test_stone.albedo_texture
+			stone_normal = test_stone.normal_texture
+			stone_arm = test_stone.ao_texture
+			stone_tile_meters = 1.0 / test_stone.uv1_scale.x
 	var shader: Shader = load(ASSETS + "continuous_road.gdshader") as Shader
 	for limits: Vector2 in [Vector2(-35.0, definition.river_x - 2.8), Vector2(definition.river_x + 2.8, 35.0)]:
 		var material: ShaderMaterial = ShaderMaterial.new()
 		material.shader = shader
 		material.set_shader_parameter("stone_texture", stone)
+		material.set_shader_parameter("stone_normal_texture", stone_normal)
+		material.set_shader_parameter("stone_arm_texture", stone_arm)
 		material.set_shader_parameter("earth_texture", earth)
+		material.set_shader_parameter("stone_tile_meters", stone_tile_meters)
+		material.set_shader_parameter("use_stone_detail", stone_normal != null and stone_arm != null)
 		var road: MeshInstance3D = MeshInstance3D.new()
 		road.name = "ContinuousRoad%d" % (0 if limits.x < definition.river_x else 1)
 		road.mesh = ContinuousRoad.mesh(limits.x, limits.y, 0.10)
 		road.material_override = material
 		add_child(road)
+		WalkSurface.attach_mesh(road)
 
 func _batch(asset_name: String, transforms: Array, enemy: bool = false) -> void:
 	var scene: Node3D = (load(ASSETS + asset_name + ".glb") as PackedScene).instantiate() as Node3D
@@ -81,9 +102,13 @@ func _batch(asset_name: String, transforms: Array, enemy: bool = false) -> void:
 			var material: StandardMaterial3D = part.get_active_material(surface).duplicate() as StandardMaterial3D
 			if _material_pack != null:
 				material = _material_pack.resolve(asset_name, material)
-			if enemy and material.emission_enabled:
-				material.albedo_color = Color("e6a177")
-				material.emission = Color("e6a177")
+			var faction_surface: bool = (asset_name in ["tower", "core"] and material.resource_name == "rune") or (asset_name == "banner" and material.resource_name == "cloth")
+			if faction_surface:
+				# 原旗布贴图已烘焙蓝灰色；去掉底色贴图，避免乘色污染统一阵营色。
+				material.albedo_texture = null
+				material.albedo_color = FactionColors.color_for(not enemy)
+				if material.emission_enabled:
+					material.emission = material.albedo_color
 			mesh.surface_set_material(surface, material)
 		var multi: MultiMesh = MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D

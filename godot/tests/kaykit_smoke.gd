@@ -56,6 +56,8 @@ func _run() -> void:
 	for pair: Array in [["FreshStonePath0", FreshTerrain.ROAD], ["FreshStonePath1", FreshTerrain.ROAD], ["FreshBridgeBoard0", FreshTerrain.WOOD], ["FreshRiverBank", FreshTerrain.ROCK]]:
 		var mesh: GeometryInstance3D = app.map_view.get_node(pair[0]) as GeometryInstance3D
 		_check(mesh.material_override == pair[1], "地图材质绑定：" + pair[0])
+	_check((app.map_view.get_node("FreshGrassGround") as MeshInstance3D).material_override == FreshTerrain.GRASS, "清新草地使用免费草坪材质")
+	_check((FreshTerrain.ROAD as ShaderMaterial).get_shader_parameter("grass_texture") != null, "清新道路混入草坪纹理")
 	for road_name: String in ["FreshStonePath0", "FreshStonePath1"]:
 		var road_mesh: ArrayMesh = (app.map_view.get_node(road_name) as MeshInstance3D).mesh as ArrayMesh
 		var vertices: PackedVector3Array = road_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]

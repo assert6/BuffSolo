@@ -18,7 +18,7 @@ func _run() -> void:
 	root.add_child(app)
 	await process_frame
 	_check(app.visual_style == "dark_epic", "训练场默认使用暗黑模型")
-	_check(app.hero.find_child("Rig", true, false) != null, "暗黑战士 GLB 层级已实例化")
+	_check(app.hero.find_child("CrimsonKnight", true, false) != null, "暗黑 Crimson 骨骼角色已实例化")
 	app.movement.position = Vector2(-7, 1)
 	app.movement.previous_position = app.movement.position
 	app.movement.tick = 123
@@ -35,8 +35,8 @@ func _run() -> void:
 	_check(app.visual_style == "dark_epic", "四次切换后回到暗黑风")
 	app.hero.movement_speed = 5
 	app.hero._process(0.1)
-	var leg: Node3D = app.hero.find_child("LeftLeg", true, false) as Node3D
-	_check(leg != null and absf(leg.rotation.x) > 0.05, "GLB 关节随移动驱动行走")
+	var actor: CrimsonCharacter = app.hero.find_child("CrimsonKnight", true, false) as CrimsonCharacter
+	_check(actor != null and actor.animation_player.current_animation == "run", "暗黑角色移动播放基础跑步片段")
 	app.hud.open_settings()
 	app.set_visual_style("fresh_adventure")
 	_check(paused and not app.hud.joystick.enabled, "暂停时切换不解除暂停锁")

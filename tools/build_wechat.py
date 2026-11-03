@@ -151,7 +151,7 @@ def main():
         main_bytes = sum(p.stat().st_size for p in stage.rglob("*") if p.is_file() and "engine" not in p.relative_to(stage).parts)
         total_bytes = sum(p.stat().st_size for p in stage.rglob("*") if p.is_file())
         if main_bytes > 4 * 1024 * 1024 or total_bytes > 20 * 1024 * 1024:
-            raise RuntimeError("当前产物超过脚本采用的主包 4 MiB / 总包 20 MiB 门槛，请先配置分包。")
+            raise RuntimeError(f"当前主包 {main_bytes / 1024 / 1024:.2f} MiB / 总包 {total_bytes / 1024 / 1024:.2f} MiB，超过脚本采用的主包 4 MiB / 总包 20 MiB 门槛，请优化资源或配置分包。")
         # Keep the previous successful build until a complete new build exists.
         previous = output.with_name(output.name + ".previous")
         if previous.exists():
