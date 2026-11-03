@@ -3,6 +3,12 @@
   "style_id": "trendy_arena",
   "name": "潮流竞技风",
   "status": "collection_only",
+  "material_pack": {
+    "status": "missing",
+    "path": null,
+    "runtime_path": null,
+    "note": "按统一材质包交付规范提供，尚未接入运行时"
+  },
   "environment": null,
   "assets": {
     "hero.warrior": {

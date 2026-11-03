@@ -29,6 +29,8 @@ if __name__ == "__main__":
         run("--editor", "--import", "--log-file", "/tmp/buffsolo-import.log")
         run("--script", "res://tests/test_runner.gd", "--log-file", "/tmp/buffsolo-tests.log")
         run("--script", "res://tests/style_smoke.gd", "--log-file", "/tmp/buffsolo-style-tests.log")
+        run("--script", "res://tests/material_smoke.gd", "--log-file", "/tmp/buffsolo-material-tests.log")
+        run("--script", "res://tests/kaykit_smoke.gd", "--log-file", "/tmp/buffsolo-kaykit-tests.log")
     except (OSError, subprocess.TimeoutExpired) as error:
         print(f"Godot 检查失败：{error}", file=sys.stderr)
         raise SystemExit(1)

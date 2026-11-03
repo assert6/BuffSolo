@@ -1,12 +1,12 @@
 class_name LaneMap
 extends Node3D
-## 森林中路的占位美术；不包含攻击、塔保护或敌人 AI。
+## 森林中路表现层；共享清新材质，不包含攻击、塔保护或敌人 AI。
 
 var definition: LaneDefinition
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
-func build(map_definition: LaneDefinition, style_id: String = "fresh_adventure") -> void:
+func build(map_definition: LaneDefinition, style_id: String = "fresh_adventure", material_test: bool = true) -> void:
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -14,7 +14,7 @@ func build(map_definition: LaneDefinition, style_id: String = "fresh_adventure")
 	if style_id == "dark_epic":
 		var dark: Node3D = preload("res://scripts/presentation/dark_lane.gd").new()
 		add_child(dark)
-		dark.build(definition)
+		dark.build(definition, material_test)
 		return
 	_rng.seed = 271828
 	_build_light()
@@ -53,28 +53,18 @@ func _build_ground() -> void:
 	# 背景地形延伸出可玩区，近景斜俯视时不露出悬空棋盘边缘。
 	_add_box(Vector3(120.0, 0.65, 70.0), Vector3(0.0, -0.51, 0.0), Color("273d3b"))
 	_add_box(Vector3(118.0, 0.22, 68.0), Vector3(0.0, -0.12, 0.0), Color("506956"))
-	_add_box(Vector3(70.0, 0.07, 10.2), Vector3(0.0, 0.025, 0.0), Color("7d8b78"))
-	var tile: BoxMesh = BoxMesh.new()
-	tile.size = Vector3(1.92, 0.09, 1.9)
-	var transforms: Array[Transform3D] = []
-	var colors: Array[Color] = []
-	for column: int in range(-17, 18):
-		if absf(float(column) * 2.0 - definition.river_x) < 2.8:
-			continue
-		for row: int in range(-2, 3):
-			var x: float = float(column) * 2.0 + (0.12 if row % 2 == 0 else -0.12)
-			transforms.append(_transform(Vector3(x, 0.07, float(row) * 1.96)))
-			colors.append(Color("a6b19d").darkened(_rng.randf_range(0.0, 0.12)))
-	_add_multimesh(tile, transforms, colors)
-	for z: float in [-5.05, 5.05]:
-		_add_box(Vector3(68.0, 0.18, 0.24), Vector3(0.0, 0.08, z), Color("bbc2a9"))
-		_add_box(Vector3(68.0, 0.08, 0.1), Vector3(0.0, 0.2, z), Color("718a75"))
+	for limits: Vector2 in [Vector2(-35.0, definition.river_x - 2.8), Vector2(definition.river_x + 2.8, 35.0)]:
+		var road: MeshInstance3D = MeshInstance3D.new()
+		road.name = "FreshStonePath%d" % (0 if limits.x < definition.river_x else 1)
+		road.mesh = ContinuousRoad.mesh(limits.x, limits.y, 0.0)
+		road.material_override = FreshTerrain.ROAD
+		add_child(road)
 	# 路面纹章只提示行进方向，不代表技能或移动目标。
 	for x: float in [-17.0, -9.0, 7.0, 17.0, 28.0]:
 		for z: float in [-2.0, 2.0]:
-			var arrow: MeshInstance3D = _add_box(Vector3(0.65, 0.012, 0.13), Vector3(x, 0.125, z), Color("d0cbbb"))
+			var arrow: MeshInstance3D = _add_box(Vector3(0.65, 0.012, 0.13), Vector3(x, 0.012, z), Color("d0cbbb"))
 			arrow.rotation.y = -0.55
-			var second: MeshInstance3D = _add_box(Vector3(0.65, 0.012, 0.13), Vector3(x, 0.126, z + 0.3), Color("d0cbbb"))
+			var second: MeshInstance3D = _add_box(Vector3(0.65, 0.012, 0.13), Vector3(x, 0.013, z + 0.3), Color("d0cbbb"))
 			second.rotation.y = 0.55
 
 
@@ -82,7 +72,9 @@ func _build_bridge() -> void:
 	_add_box(Vector3(5.4, 0.035, 67.5), Vector3(definition.river_x, 0.07, 0.0), Color("428a92"))
 	for i: int in range(12):
 		var x: float = definition.river_x - 2.5 + float(i) * 0.45
-		_add_box(Vector3(0.4, 0.19, 9.6), Vector3(x, 0.11, 0.0), Color("91795b").lightened(float(i % 3) * 0.035))
+		var board: MeshInstance3D = _add_mesh(FreshTerrain.slab(Vector3(0.4, 0.19, 9.6), 0.035), Vector3(x, 0.11, 0.0), Color.WHITE)
+		board.name = "FreshBridgeBoard%d" % i
+		board.material_override = FreshTerrain.WOOD
 	for z: float in [-5.5, 5.5]:
 		_add_box(Vector3(5.7, 0.18, 0.2), Vector3(definition.river_x, 0.92, z), Color("695c4b"))
 		for offset: float in [-2.7, 0.0, 2.7]:
@@ -94,11 +86,7 @@ func _build_bridge() -> void:
 func _build_forest() -> void:
 	var trunk_mesh: CylinderMesh = _cylinder(0.18, 0.24, 1.8, 6)
 	var crown_mesh: CylinderMesh = _cylinder(0.0, 1.2, 2.5, 7)
-	var rock_mesh: SphereMesh = SphereMesh.new()
-	rock_mesh.radius = 0.75
-	rock_mesh.height = 1.3
-	rock_mesh.radial_segments = 7
-	rock_mesh.rings = 4
+	var rock_mesh: ArrayMesh = FreshTerrain.faceted_rock()
 	var trunks: Array[Transform3D] = []
 	var trunk_colors: Array[Color] = []
 	var crowns: Array[Transform3D] = []
@@ -126,7 +114,18 @@ func _build_forest() -> void:
 			rock_colors.append(Color("728478").darkened(_rng.randf_range(0.0, 0.16)))
 	_add_multimesh(trunk_mesh, trunks, trunk_colors)
 	_add_multimesh(crown_mesh, crowns, crown_colors)
-	_add_multimesh(rock_mesh, rocks, rock_colors)
+	_add_multimesh(rock_mesh, rocks, rock_colors, FreshTerrain.ROCK, "FreshForestRocks")
+	# Both banks, outside the bridge clearance; decorative only, no collision changes.
+	var bank_transforms: Array[Transform3D] = []
+	var bank_colors: Array[Color] = []
+	for side: float in [-1.0, 1.0]:
+		for i: int in range(-17, 18):
+			var z: float = i * 1.75
+			if absf(z) < 6.0:
+				continue
+			bank_transforms.append(_transform(Vector3(definition.river_x + side * _rng.randf_range(2.75, 3.2), 0.18, z), Vector3(_rng.randf_range(0.65, 1.15), _rng.randf_range(0.6, 1.0), 1.2), _rng.randf_range(-0.4, 0.4)))
+			bank_colors.append(Color.WHITE)
+	_add_multimesh(rock_mesh, bank_transforms, bank_colors, FreshTerrain.ROCK, "FreshRiverBank")
 
 
 func _build_structure(point: Vector2, friendly: bool, core: bool = false) -> void:
@@ -174,7 +173,7 @@ func _add_mesh(mesh: Mesh, point: Vector3, color: Color) -> MeshInstance3D:
 	return instance
 
 
-func _add_multimesh(mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color]) -> void:
+func _add_multimesh(mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color], surface: Material = null, node_name: String = "") -> void:
 	var multi: MultiMesh = MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_colors = true
@@ -189,6 +188,10 @@ func _add_multimesh(mesh: Mesh, transforms: Array[Transform3D], colors: Array[Co
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
 	instance.material_override = material
+	if surface != null:
+		instance.material_override = surface
+	if not node_name.is_empty():
+		instance.name = node_name
 	add_child(instance)
 
 

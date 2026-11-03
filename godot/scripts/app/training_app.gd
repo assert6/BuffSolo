@@ -19,6 +19,8 @@ var _focused: bool = true
 var _hud_accumulator: float = 0.0
 var visual_style: String = "dark_epic"
 var _style_button: Button
+var material_test_enabled: bool = true
+var _material_button: Button
 
 
 func _ready() -> void:
@@ -26,9 +28,9 @@ func _ready() -> void:
 	_register_input_actions()
 	runtime_settings = prototype_settings.duplicate(true) as PrototypeSettings
 	movement = PrototypeMovement.new(runtime_settings, lane_definition)
-	map_view.build(lane_definition, visual_style)
+	map_view.build(lane_definition, visual_style, material_test_enabled)
 	hero.set_style(visual_style)
-	hud.setup(runtime_settings, lane_definition)
+	hud.setup(runtime_settings)
 	hud.parameter_changed.connect(_on_parameter_changed)
 	hud.reset_requested.connect(reset_training)
 	hud.modal_changed.connect(_on_modal_changed)
@@ -51,6 +53,23 @@ func _build_style_switch() -> void:
 		set_visual_style("fresh_adventure" if visual_style == "dark_epic" else "dark_epic")
 	)
 	hud.add_child(_style_button)
+	_material_button = Button.new()
+	_material_button.name = "MaterialTestSwitch"
+	_material_button.position = Vector2(24, 386)
+	_material_button.custom_minimum_size = Vector2(244, 40)
+	_material_button.focus_mode = Control.FOCUS_NONE
+	_material_button.text = "材质：测试  /  切换原版"
+	_material_button.pressed.connect(func() -> void: set_material_test(not material_test_enabled))
+	hud.add_child(_material_button)
+
+
+func set_material_test(enabled: bool) -> void:
+	if material_test_enabled == enabled:
+		return
+	_clear_input()
+	material_test_enabled = enabled
+	map_view.build(lane_definition, visual_style, material_test_enabled)
+	_material_button.text = "材质：测试  /  切换原版" if enabled else "材质：原版  /  切换测试"
 
 
 func set_visual_style(value: String) -> void:
@@ -58,9 +77,10 @@ func set_visual_style(value: String) -> void:
 		return
 	_clear_input()
 	visual_style = value
-	map_view.build(lane_definition, visual_style)
+	map_view.build(lane_definition, visual_style, material_test_enabled)
 	hero.set_style(visual_style)
 	_style_button.text = "当前：暗黑  /  切换清新" if value == "dark_epic" else "当前：清新  /  切换暗黑"
+	_material_button.visible = value == "dark_epic"
 
 
 func _physics_process(delta: float) -> void:
@@ -87,7 +107,7 @@ func _process(delta: float) -> void:
 	_hud_accumulator += delta
 	if _hud_accumulator >= 0.1:
 		_hud_accumulator = 0.0
-		hud.update_state(float(movement.tick) / 60.0, movement.velocity.length(), movement.position.x)
+		hud.update_state(float(movement.tick) / 60.0, movement.velocity.length())
 
 
 func _input(event: InputEvent) -> void:
@@ -123,7 +143,7 @@ func reset_training() -> void:
 	hero.position = Vector3(movement.position.x, 0.0, movement.position.y)
 	hero.reset_pose()
 	camera_rig.position = _camera_target()
-	hud.update_state(0.0, 0.0, movement.position.x)
+	hud.update_state(0.0, 0.0)
 	hud.hero_health_bar.set_health(hud.hero_health_bar.max_health, hud.hero_health_bar.max_health)
 	if BuildConfig.DEBUG_TOOLS_ENABLED:
 		hud.set_preview_health(hud.hero_health_bar.max_health)
@@ -142,8 +162,6 @@ func _update_camera_pose() -> void:
 	var horizontal_distance: float = distance * cos(elevation)
 	camera.position = Vector3(-sin(angle) * horizontal_distance, sin(elevation) * distance, cos(angle) * horizontal_distance)
 	camera.look_at(camera_rig.global_position, Vector3.UP)
-	var lane_direction: Vector2 = Vector2(camera.global_basis.x.x, -camera.global_basis.y.x)
-	hud.set_lane_direction(lane_direction)
 
 
 func _screen_movement_direction(axis: Vector2) -> Vector2:

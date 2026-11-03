@@ -3,6 +3,14 @@
   "style_id": "dark_epic",
   "name": "暗黑史诗风",
   "status": "runtime_prototype",
+  "material_pack": {
+    "status": "visual_approved",
+    "approved_on": "2026-11-03",
+    "wechat_validation": "pending",
+    "path": "材质包/写实材质测试/材质包配置.json",
+    "runtime_path": "res://assets/styles/dark_epic/material_test/material_pack.json",
+    "note": "石路与木桥 CC0 材质已获用户视觉认可，作为正式交付参考包；真机待验证"
+  },
   "environment": {
     "source": "../../godot/scripts/presentation/dark_lane.gd",
     "note": "冷色环境光与桥边暖灯已接入，桌面验证通过"

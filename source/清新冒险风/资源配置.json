@@ -2,7 +2,13 @@
   "schema_version": 1,
   "style_id": "fresh_adventure",
   "name": "清新冒险风",
-  "status": "prototype_archived",
+  "status": "kaykit_integrated",
+  "material_pack": {
+    "status": "integrated",
+    "path": "材质包/KayKit配套/材质包配置.json",
+    "runtime_path": "godot/assets/styles/fresh_adventure/",
+    "note": "项目原创 Godot ShaderMaterial：石路、木桥、河岸岩石；不是 KayKit 官方材质包"
+  },
   "environment": {
     "source": "源工程/Godot原型快照/scripts/presentation/lane_map.gd",
     "note": "保留原型灯光参数，GLB 不包含完整 Godot 环境效果；尚未接入风格加载器"
@@ -12,12 +18,12 @@
       "label": "战士（含剑盾或挂点）",
       "priority": "P1",
       "suggested_path": "角色/warrior.glb",
-      "path": "角色/warrior.glb",
+      "path": "角色/KayKit/Knight.glb",
       "shared_asset_id": null,
       "status": "provided",
-      "stage": "procedural_placeholder",
-      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换",
-      "note": "静态层级网格，包含剑盾、选择圈和朝向标记；无蒙皮骨骼或动画片段。程序化行走保存在 Godot 原型快照中。"
+      "stage": "third_party_rigged",
+      "validation": "Godot 原生渲染与骨骼动画检查通过",
+      "note": "KayKit Adventurers 2.0 FREE，CC0；大厅与清新训练场共用。五个原作者动画已合并，原型 warrior.glb 保留为归档。"
     },
     "map.ground_tile": {
       "label": "地面模块",

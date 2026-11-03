@@ -55,7 +55,8 @@ func _run() -> void:
 
 func _capture(filename: String) -> void:
 	await process_frame
-	await RenderingServer.frame_post_draw
+	# A paused static scene may not schedule another frame; render explicitly for capture.
+	RenderingServer.force_draw(false)
 	var error: Error = root.get_texture().get_image().save_png(output.path_join(filename))
 	if error != OK:
 		push_error("Screenshot failed")

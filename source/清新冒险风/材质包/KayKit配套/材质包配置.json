@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "style_id": "fresh_adventure",
+  "kind": "godot_procedural_materials",
+  "origin": "project_authored",
+  "runtime_path": "godot/assets/styles/fresh_adventure/",
+  "materials": {
+    "stone_path": "stone_path.tres",
+    "bridge_wood": "bridge_wood.tres",
+    "river_rock": "river_rock.tres"
+  },
+  "note": "原始可编辑材质位于运行目录；不重复复制，不是外部扫描贴图。"
+}

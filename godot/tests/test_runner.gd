@@ -54,6 +54,7 @@ func _test_interface_and_input() -> void:
 	var app: TrainingApp = packed.instantiate() as TrainingApp
 	root.add_child(app)
 	await process_frame
+	_check(app.hud.find_children("*", "LaneMinimap", true, false).is_empty(), "训练 HUD 不显示多余的小地图")
 	var joystick: SoloJoystick = app.hud.joystick
 	var center: Vector2 = joystick.get_global_transform_with_canvas() * Vector2(120.0, joystick.size.y * 0.57)
 	_touch(joystick, 0, center, true)

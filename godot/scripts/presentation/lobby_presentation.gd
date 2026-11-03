@@ -29,7 +29,9 @@ func _ready() -> void:
 	var light: DirectionalLight3D = DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-35, 150, 0)
 	light.light_color = Color("fff0d0")
-	light.light_energy = 1.25
+	light.light_energy = 1.05
+	light.shadow_enabled = true
+	light.directional_shadow_max_distance = 10.0
 	viewport.add_child(light)
 	var fill: DirectionalLight3D = DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-20, -35, 0)
@@ -42,9 +44,9 @@ func _ready() -> void:
 	var camera: Camera3D = Camera3D.new()
 	viewport.add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 3.8
-	camera.position = Vector3(0, 2.3, -6)
-	camera.look_at(Vector3(0, 1.45, 0))
+	camera.size = 3.65
+	camera.position = Vector3(0, 2.8, -6)
+	camera.look_at(Vector3(0, 1.24, 0))
 	camera.current = true
 	image = TextureRect.new()
 	image.texture = viewport.get_texture()

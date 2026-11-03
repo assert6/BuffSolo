@@ -15,7 +15,6 @@ var hero_health_bar: HeroHealthBar
 var config: PrototypeSettings
 var _timer_label: Label
 var _speed_label: Label
-var _minimap: LaneMinimap
 var _backdrop: ColorRect
 var _settings_panel: PanelContainer
 var _pause_panel: PanelContainer
@@ -33,10 +32,9 @@ func _ready() -> void:
 	theme = ui_theme
 
 
-func setup(settings: PrototypeSettings, map_definition: LaneDefinition) -> void:
+func setup(settings: PrototypeSettings) -> void:
 	config = settings
 	_build_top()
-	_minimap.definition = map_definition
 	_build_controls()
 	hero_health_bar = HeroHealthBar.new()
 	add_child(hero_health_bar)
@@ -45,22 +43,15 @@ func setup(settings: PrototypeSettings, map_definition: LaneDefinition) -> void:
 	_build_overlays()
 
 
-func update_state(elapsed: float, speed: float, hero_x: float) -> void:
+func update_state(elapsed: float, speed: float) -> void:
 	var seconds: int = int(elapsed)
 	_timer_label.text = "%02d:%02d  ·  无时间限制" % [seconds / 60, seconds % 60]
 	if is_instance_valid(_speed_label):
 		_speed_label.text = "%.1f m/s  ·  %s" % [speed, "移动中" if speed > 0.1 else "待命"]
-	_minimap.hero_x = hero_x
-	_minimap.queue_redraw()
 
 
 func is_modal_open() -> bool:
 	return _manual_pause or (is_instance_valid(_settings_panel) and _settings_panel.visible)
-
-
-func set_lane_direction(direction: Vector2) -> void:
-	_minimap.lane_direction = direction.normalized()
-	_minimap.queue_redraw()
 
 
 func set_preview_health(value: float) -> void:
@@ -175,13 +166,6 @@ func _build_top() -> void:
 		tune.name = "DebugSettingsButton"
 		tune.pressed.connect(open_settings)
 		actions.add_child(tune)
-	var mini_panel: PanelContainer = _panel()
-	_place(mini_panel, Vector2(1.0, 0.0), Vector2(-246.0, 78.0), Vector2(222.0, 126.0))
-	var mini_box: VBoxContainer = _vbox(mini_panel, 2)
-	_label(mini_box, "中路  /  地图概览", 12, MUTED)
-	_minimap = LaneMinimap.new()
-	_minimap.custom_minimum_size = Vector2(180.0, 70.0)
-	mini_box.add_child(_minimap)
 
 
 func _build_controls() -> void:

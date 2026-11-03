@@ -31,6 +31,8 @@ func _show_home() -> void:
 
 func _show_training() -> void:
 	_replace(load("res://scenes/app/app.tscn").instantiate())
+	# The forest lobby enters its matching KayKit lane; the art comparison remains available.
+	(screen as TrainingApp).set_visual_style("fresh_adventure")
 	screen.home_requested.connect(return_home)
 
 

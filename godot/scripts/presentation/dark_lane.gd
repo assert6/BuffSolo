@@ -3,23 +3,15 @@ extends Node3D
 
 const ASSETS: String = "res://assets/styles/dark_epic/"
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _material_pack: RefCounted
 
-func build(definition: LaneDefinition) -> void:
+func build(definition: LaneDefinition, material_test: bool = true) -> void:
+	if material_test:
+		_material_pack = preload("res://scripts/presentation/material_pack.gd").new()
 	_rng.seed = 271828
 	_lighting()
 	_batch("background_ground", [Transform3D.IDENTITY])
-	var tiles: Array[Transform3D] = []
-	var edges: Array[Transform3D] = []
-	for column: int in range(-17, 18):
-		var x: float = float(column) * 2.0
-		if absf(x - definition.river_x) < 2.8:
-			continue
-		for row: int in range(-2, 3):
-			tiles.append(Transform3D(Basis(Vector3.UP, PI if (column + row) % 2 == 0 else 0.0), Vector3(x, 0.035, float(row) * 1.96)))
-		for side: float in [-1.0, 1.0]:
-			edges.append(Transform3D(Basis.IDENTITY, Vector3(x, 0.0, side * 5.05)))
-	_batch("ground_tile", tiles)
-	_batch("ground_edge", edges)
+	_build_road(definition, material_test)
 	_batch("bridge", [Transform3D(Basis.IDENTITY, Vector3(definition.river_x, 0, 0))])
 	_water(definition.river_x)
 	for variant: int in range(2):
@@ -49,6 +41,27 @@ func build(definition: LaneDefinition) -> void:
 			banners.append(Transform3D(Basis.IDENTITY, Vector3(x, 0, z)))
 	_batch("banner", banners)
 
+
+func _build_road(definition: LaneDefinition, material_test: bool) -> void:
+	# 一条连续网格；河道两侧各一段，桥下不铺石路。
+	var stone: Texture2D = load(ASSETS + "ground_tile_stone_albedo.png") as Texture2D
+	var earth: Texture2D = load(ASSETS + "ground_tile_earth_albedo.png") as Texture2D
+	if material_test and _material_pack != null:
+		var test_stone: StandardMaterial3D = _material_pack.get_material("ground_tile/stone")
+		if test_stone != null:
+			stone = test_stone.albedo_texture
+	var shader: Shader = load(ASSETS + "continuous_road.gdshader") as Shader
+	for limits: Vector2 in [Vector2(-35.0, definition.river_x - 2.8), Vector2(definition.river_x + 2.8, 35.0)]:
+		var material: ShaderMaterial = ShaderMaterial.new()
+		material.shader = shader
+		material.set_shader_parameter("stone_texture", stone)
+		material.set_shader_parameter("earth_texture", earth)
+		var road: MeshInstance3D = MeshInstance3D.new()
+		road.name = "ContinuousRoad%d" % (0 if limits.x < definition.river_x else 1)
+		road.mesh = ContinuousRoad.mesh(limits.x, limits.y, 0.10)
+		road.material_override = material
+		add_child(road)
+
 func _batch(asset_name: String, transforms: Array, enemy: bool = false) -> void:
 	var scene: Node3D = (load(ASSETS + asset_name + ".glb") as PackedScene).instantiate() as Node3D
 	var parts: Array[MeshInstance3D] = []
@@ -61,8 +74,13 @@ func _batch(asset_name: String, transforms: Array, enemy: bool = false) -> void:
 			ancestor = ancestor.get_parent()
 		var mesh: ArrayMesh = ArrayMesh.new()
 		for surface: int in range(part.mesh.get_surface_count()):
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.mesh.surface_get_arrays(surface))
+			var arrays: Array = part.mesh.surface_get_arrays(surface)
+			if asset_name in ["ground_tile", "bridge"]:
+				arrays = _flat_surface(part.mesh, surface)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			var material: StandardMaterial3D = part.get_active_material(surface).duplicate() as StandardMaterial3D
+			if _material_pack != null:
+				material = _material_pack.resolve(asset_name, material)
 			if enemy and material.emission_enabled:
 				material.albedo_color = Color("e6a177")
 				material.emission = Color("e6a177")
@@ -74,9 +92,28 @@ func _batch(asset_name: String, transforms: Array, enemy: bool = false) -> void:
 		for i: int in range(transforms.size()):
 			multi.set_instance_transform(i, transforms[i] * local)
 		var view: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		view.set_meta("asset_name", asset_name)
 		view.multimesh = multi
 		add_child(view)
 	scene.free()
+
+func _flat_surface(mesh: Mesh, surface: int) -> Array:
+	# 原型 GLB 把顶面与侧面法线平均，导致平面投射在砖面上拉伸。
+	# 两组对比均修复法线；顶点位置、轮廓和碰撞保持相同。
+	var tool: SurfaceTool = SurfaceTool.new()
+	tool.create_from(mesh, surface)
+	tool.deindex()
+	var arrays: Array = tool.commit_to_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = PackedVector3Array()
+	normals.resize(vertices.size())
+	for i: int in range(0, vertices.size(), 3):
+		var normal: Vector3 = (vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i]).normalized()
+		for corner: int in range(3):
+			normals[i + corner] = normal
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TANGENT] = null
+	return arrays
 
 func _collect(node: Node, parts: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D:

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "status": "visual_approved",
+  "approved_on": "2026-11-03",
+  "wechat_validation": "pending",
+  "normal_convention": "OpenGL",
+  "arm_channels": {"r": "ambient_occlusion", "g": "roughness", "b": "metallic"},
+  "slots": {
+    "ground_tile/stone": {
+      "directory": "cobblestone_floor_08",
+      "tile_meters": 2.0,
+      "tint": "777e80",
+      "normal_scale": 0.8
+    },
+    "bridge/wood": {
+      "directory": "wood_planks_grey",
+      "tile_meters": 1.5,
+      "tint": "b8b0a4",
+      "normal_scale": 0.65
+    }
+  }
+}

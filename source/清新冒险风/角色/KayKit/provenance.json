@@ -1,0 +1,15 @@
+{
+  "author": "Kay Lousberg",
+  "license": "CC0-1.0",
+  "version": "2.0 FREE",
+  "source": "https://kaylousberg.itch.io/kaykit-adventurers",
+  "archive_sha256": "abe48f4763fba0896bab486ee9e6d08ca6b5b3884b9601f235c8847ae94dc479",
+  "clips": [
+    "Idle_A",
+    "Idle_B",
+    "Interact",
+    "Running_B",
+    "Walking_A"
+  ],
+  "modifications": "Selected animations merged by bone name; geometry and textures unchanged."
+}

@@ -1,6 +1,6 @@
 class_name HeroView
 extends Node3D
-## 程序化占位战士；动画只表现移动，不改变逻辑位置。
+## 清新风使用 KayKit 骨骼角色；动画只表现移动，不改变逻辑位置。
 
 var movement_speed: float = 0.0
 var facing_direction: Vector2 = Vector2.RIGHT
@@ -12,6 +12,7 @@ var _right_arm: Node3D
 var _phase: float = 0.0
 var _cape: Node3D
 var style_id: String = "fresh_adventure"
+var _kaykit: KayKitCharacter
 
 
 func _ready() -> void:
@@ -24,6 +25,7 @@ func set_style(value: String) -> void:
 		remove_child(child)
 		child.queue_free()
 	_cape = null
+	_kaykit = null
 	if value == "dark_epic":
 		_build_dark()
 	else:
@@ -56,52 +58,22 @@ func _build_fresh() -> void:
 	ring.rings = 40
 	ring.ring_segments = 5
 	_mesh(self, ring, Vector3(0.0, 0.17, 0.0), Color("8bf5da"), true)
-	var shadow: CylinderMesh = CylinderMesh.new()
-	shadow.top_radius = 0.6
-	shadow.bottom_radius = 0.6
-	shadow.height = 0.013
-	_mesh(self, shadow, Vector3(0.0, 0.145, 0.0), Color("405b54"))
 	_body = Node3D.new()
 	add_child(_body)
-	_body.rotation.y = -PI / 2.0
-	var torso: CapsuleMesh = CapsuleMesh.new()
-	torso.radius = 0.32
-	torso.height = 0.92
-	torso.radial_segments = 8
-	torso.rings = 3
-	_mesh(_body, torso, Vector3(0.0, 1.02, 0.0), Color("438c92"))
-	_box(_body, Vector3(0.42, 0.47, 0.11), Vector3(0.0, 1.11, -0.28), Color("b6d4cc"))
-	_box(_body, Vector3(0.58, 0.1, 0.48), Vector3(0.0, 0.8, 0.0), Color("263e47"))
-	var helmet: SphereMesh = SphereMesh.new()
-	helmet.radius = 0.29
-	helmet.height = 0.57
-	helmet.radial_segments = 10
-	helmet.rings = 5
-	_mesh(_body, helmet, Vector3(0.0, 1.62, -0.015), Color("d0ded0"))
-	_box(_body, Vector3(0.38, 0.12, 0.09), Vector3(0.0, 1.62, -0.265), Color("233c43"))
-	_box(_body, Vector3(0.25, 0.035, 0.025), Vector3(0.0, 1.63, -0.32), Color("9bf4dc"), true)
-	_box(_body, Vector3(0.1, 0.31, 0.39), Vector3(0.0, 1.92, 0.025), Color("48b1ae"))
-	var cape: MeshInstance3D = _box(_body, Vector3(0.53, 0.78, 0.07), Vector3(0.0, 0.98, 0.3), Color("234f62"))
-	cape.rotation.x = -0.12
-	_left_leg = _limb(Vector3(-0.19, 0.73, 0.0), true)
-	_right_leg = _limb(Vector3(0.19, 0.73, 0.0), true)
-	_left_arm = _limb(Vector3(-0.43, 1.31, 0.0), false)
-	_right_arm = _limb(Vector3(0.43, 1.31, 0.0), false)
-	_box(_left_arm, Vector3(0.12, 0.46, 0.42), Vector3(-0.1, -0.23, -0.02), Color("b4cfc0"))
-	var blade: MeshInstance3D = _box(_right_arm, Vector3(0.09, 0.78, 0.08), Vector3(0.04, -0.13, -0.36), Color("e3ece1"))
-	blade.rotation.x = -0.35
-	_box(_right_arm, Vector3(0.32, 0.075, 0.14), Vector3(0.04, -0.48, -0.24), Color("d5ba78"))
-	# 朝向标记。
-	var triangle: ImmediateMesh = ImmediateMesh.new()
-	triangle.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	triangle.surface_add_vertex(Vector3(-0.16, 0.18, -0.91))
-	triangle.surface_add_vertex(Vector3(0.0, 0.18, -1.13))
-	triangle.surface_add_vertex(Vector3(0.16, 0.18, -0.91))
-	triangle.surface_end()
-	_mesh(_body, triangle, Vector3.ZERO, Color("a9f4dc"), true)
+	_kaykit = KayKitCharacter.new()
+	_kaykit.name = "KayKitKnight"
+	_kaykit.rotation.y = PI
+	_kaykit.scale = Vector3.ONE * 0.76
+	_kaykit.position.y = 0.15
+	_body.add_child(_kaykit)
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_kaykit):
+		_kaykit.locomote(movement_speed, delta)
+		var yaw: float = atan2(-facing_direction.x, -facing_direction.y)
+		_body.rotation.y = lerp_angle(_body.rotation.y, yaw, 1.0 - exp(-35.0 * delta))
+		return
 	var amount: float = clampf(movement_speed / 5.0, 0.0, 1.5)
 	_phase += delta * 10.0 * maxf(0.3, amount)
 	var stride: float = sin(_phase) * 0.53 * minf(amount, 1.0)
