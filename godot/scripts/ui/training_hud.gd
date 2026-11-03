@@ -3,6 +3,7 @@ extends Control
 
 signal parameter_changed(key: StringName, value: float)
 signal reset_requested
+signal home_requested
 signal modal_changed(open: bool)
 
 const TEXT: Color = Color("e4ede2")
@@ -223,7 +224,7 @@ func _build_overlays() -> void:
 	if BuildConfig.DEBUG_TOOLS_ENABLED:
 		_build_settings_panel()
 	_pause_panel = _panel()
-	_place(_pause_panel, Vector2(0.5, 0.5), Vector2(-170.0, -102.0), Vector2(340.0, 204.0))
+	_place(_pause_panel, Vector2(0.5, 0.5), Vector2(-170.0, -132.0), Vector2(340.0, 264.0))
 	var pause_box: VBoxContainer = _vbox(_pause_panel, 12)
 	var title: Label = _label(pause_box, "训练已暂停", 24, TEXT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -232,6 +233,10 @@ func _build_overlays() -> void:
 	var resume: Button = _button("继续训练", Vector2(0.0, 44.0), true)
 	resume.pressed.connect(toggle_pause)
 	pause_box.add_child(resume)
+	var home: Button = _button("返回主界面", Vector2(0.0, 44.0))
+	home.name = "ReturnHomeButton"
+	home.pressed.connect(func() -> void: home_requested.emit())
+	pause_box.add_child(home)
 	_pause_panel.hide()
 
 

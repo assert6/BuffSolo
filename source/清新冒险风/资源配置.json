@@ -2,112 +2,149 @@
   "schema_version": 1,
   "style_id": "fresh_adventure",
   "name": "清新冒险风",
-  "status": "collection_only",
-  "environment": null,
+  "status": "prototype_archived",
+  "environment": {
+    "source": "源工程/Godot原型快照/scripts/presentation/lane_map.gd",
+    "note": "保留原型灯光参数，GLB 不包含完整 Godot 环境效果；尚未接入风格加载器"
+  },
   "assets": {
     "hero.warrior": {
       "label": "战士（含剑盾或挂点）",
       "priority": "P1",
       "suggested_path": "角色/warrior.glb",
-      "path": null,
+      "path": "角色/warrior.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换",
+      "note": "静态层级网格，包含剑盾、选择圈和朝向标记；无蒙皮骨骼或动画片段。程序化行走保存在 Godot 原型快照中。"
     },
     "map.ground_tile": {
       "label": "地面模块",
       "priority": "P1",
       "suggested_path": "地图/ground_tile.glb",
-      "path": null,
+      "path": "地图/ground_tile.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换"
     },
     "map.ground_edge": {
       "label": "路沿模块",
       "priority": "P1",
       "suggested_path": "地图/ground_edge.glb",
-      "path": null,
+      "path": "地图/ground_edge.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换",
+      "note": "原型完整单侧路沿，长约 68 米；并非新增的短拼接模块。"
     },
     "map.background_ground": {
       "label": "道路外地表",
       "priority": "P1",
       "suggested_path": "地图/background_ground.glb",
-      "path": null,
+      "path": "地图/background_ground.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换",
+      "note": "原型背景地表整体，约 120 × 70 米。"
     },
     "map.bridge": {
       "label": "桥",
       "priority": "P1",
       "suggested_path": "地图/bridge.glb",
-      "path": null,
+      "path": "地图/bridge.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换"
     },
     "map.river": {
       "label": "河流或深渊参考/贴图",
       "priority": "P1",
       "suggested_path": "地图/river.png",
-      "path": null,
+      "path": "地图/river.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换",
+      "note": "纯色静态河道网格，无水面动画或外部贴图。"
     },
     "building.tower": {
       "label": "防御塔（可换阵营色）",
       "priority": "P1",
       "suggested_path": "建筑/tower.glb",
-      "path": null,
+      "path": "建筑/tower.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换",
+      "note": "导出友方配色；双方配色生成逻辑保存在原型快照，尚无统一换色参数接口。"
     },
     "building.core": {
       "label": "核心（可换阵营色）",
       "priority": "P1",
       "suggested_path": "建筑/core.glb",
-      "path": null,
+      "path": "建筑/core.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换",
+      "note": "导出友方配色；双方配色生成逻辑保存在原型快照，尚无统一换色参数接口。"
     },
     "decoration.tree_01": {
       "label": "树木一",
       "priority": "P1",
       "suggested_path": "装饰/tree_01.glb",
-      "path": null,
+      "path": "装饰/tree_01.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换"
     },
     "decoration.tree_02": {
       "label": "树木二",
       "priority": "P1",
       "suggested_path": "装饰/tree_02.glb",
-      "path": null,
+      "path": "装饰/tree_02.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换",
+      "note": "同一程序树形的尺寸/颜色变化，不是新设计。"
     },
     "decoration.rock_01": {
       "label": "岩石一",
       "priority": "P1",
       "suggested_path": "装饰/rock_01.glb",
-      "path": null,
+      "path": "装饰/rock_01.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换"
     },
     "decoration.rock_02": {
       "label": "岩石二",
       "priority": "P1",
       "suggested_path": "装饰/rock_02.glb",
-      "path": null,
+      "path": "装饰/rock_02.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换",
+      "note": "同一程序岩石的尺寸/颜色变化，不是新设计。"
     },
     "decoration.banner": {
       "label": "阵营旗帜",
       "priority": "P1",
       "suggested_path": "装饰/banner.glb",
-      "path": null,
+      "path": "装饰/banner.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "provided",
+      "stage": "procedural_placeholder",
+      "validation": "GLB 已导出并由 Godot 回读，未接入风格切换"
     },
     "decoration.brazier": {
       "label": "火盆或灯柱",
@@ -391,5 +428,37 @@
     "mobility": null,
     "hit": null,
     "death": null
-  }
+  },
+  "archive": {
+    "date": "2026-11-03",
+    "source_project": "../../godot/project.godot",
+    "snapshot": "源工程/Godot原型快照/project.godot",
+    "exporter": "../../tools/export_fresh_assets.gd",
+    "note": "当前生成内容归档；源工程快照和 GLB 不会随主工程自动更新。"
+  },
+  "additional_artifacts": [
+    {
+      "kind": "static_map",
+      "path": "地图/training_map.glb",
+      "note": "完整地图几何，不包含角色、UI、碰撞逻辑和完整环境效果"
+    },
+    {
+      "kind": "concept",
+      "path": "参考图/清新冒险风首页概念.png"
+    },
+    {
+      "kind": "existing_screenshot",
+      "path": "参考图/当前训练场实机.png",
+      "note": "复制已有截图，并非本次导出 GLB 的渲染图"
+    },
+    {
+      "kind": "game_avatar_master",
+      "path": "界面/双骑士对剑头像原图.png"
+    },
+    {
+      "kind": "game_avatar",
+      "path": "界面/双骑士对剑头像-144像素.jpg",
+      "note": "游戏头像，不等于资源清单中的单个战士头像"
+    }
+  ]
 }

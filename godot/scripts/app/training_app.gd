@@ -1,6 +1,8 @@
 class_name TrainingApp
 extends Node
 
+signal home_requested
+
 @export var prototype_settings: PrototypeSettings
 @export var lane_definition: LaneDefinition
 
@@ -27,6 +29,7 @@ func _ready() -> void:
 	hud.parameter_changed.connect(_on_parameter_changed)
 	hud.reset_requested.connect(reset_training)
 	hud.modal_changed.connect(_on_modal_changed)
+	hud.home_requested.connect(func() -> void: home_requested.emit())
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = runtime_settings.camera_fov_degrees
 	reset_training()
