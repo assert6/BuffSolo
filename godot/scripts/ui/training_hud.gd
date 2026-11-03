@@ -39,14 +39,16 @@ func setup(settings: PrototypeSettings, map_definition: LaneDefinition) -> void:
 	_build_controls()
 	hero_health_bar = HeroHealthBar.new()
 	add_child(hero_health_bar)
-	_build_health_debug()
+	if BuildConfig.DEBUG_TOOLS_ENABLED:
+		_build_health_debug()
 	_build_overlays()
 
 
 func update_state(elapsed: float, speed: float, hero_x: float) -> void:
 	var seconds: int = int(elapsed)
 	_timer_label.text = "%02d:%02d  ·  无时间限制" % [seconds / 60, seconds % 60]
-	_speed_label.text = "%.1f m/s  ·  %s" % [speed, "移动中" if speed > 0.1 else "待命"]
+	if is_instance_valid(_speed_label):
+		_speed_label.text = "%.1f m/s  ·  %s" % [speed, "移动中" if speed > 0.1 else "待命"]
 	_minimap.hero_x = hero_x
 	_minimap.queue_redraw()
 
@@ -61,12 +63,16 @@ func set_lane_direction(direction: Vector2) -> void:
 
 
 func set_preview_health(value: float) -> void:
+	if not BuildConfig.DEBUG_TOOLS_ENABLED:
+		return
 	hero_health_bar.set_health(roundf(value), hero_health_bar.max_health)
 	_health_slider.set_value_no_signal(hero_health_bar.current_health)
 	_health_debug_value.text = "%d / %d" % [int(hero_health_bar.current_health), int(hero_health_bar.max_health)]
 
 
 func set_preview_max_health(value: float) -> void:
+	if not BuildConfig.DEBUG_TOOLS_ENABLED:
+		return
 	var maximum: float = clampf(roundf(value), 100.0, 10000.0)
 	# 增加上限保留当前血量，降低上限时仅截断超出的部分。
 	hero_health_bar.set_health(hero_health_bar.current_health, maximum)
@@ -114,7 +120,7 @@ func _build_health_debug() -> void:
 
 
 func toggle_pause() -> void:
-	if _settings_panel.visible:
+	if is_instance_valid(_settings_panel) and _settings_panel.visible:
 		close_settings()
 		return
 	_manual_pause = not _manual_pause
@@ -122,11 +128,15 @@ func toggle_pause() -> void:
 
 
 func open_settings() -> void:
+	if not BuildConfig.DEBUG_TOOLS_ENABLED:
+		return
 	_settings_panel.show()
 	_refresh_modal()
 
 
 func close_settings() -> void:
+	if not is_instance_valid(_settings_panel):
+		return
 	_settings_panel.hide()
 	_refresh_modal()
 
@@ -137,10 +147,11 @@ func _build_top() -> void:
 	var brand_box: VBoxContainer = _vbox(brand, 0)
 	_label(brand_box, "不服 SOLO", 26, TEXT)
 	_label(brand_box, "觉醒之森  /  操作训练场", 12, MUTED)
-	var player: PanelContainer = _panel()
-	_place(player, Vector2.ZERO, Vector2(24.0, 111.0), Vector2(244.0, 42.0))
-	var player_box: VBoxContainer = _vbox(player, 4)
-	_speed_label = _label(player_box, "0.0 m/s  ·  待命", 12, MUTED)
+	if BuildConfig.DEBUG_TOOLS_ENABLED:
+		var player: PanelContainer = _panel()
+		_place(player, Vector2.ZERO, Vector2(24.0, 111.0), Vector2(244.0, 42.0))
+		var player_box: VBoxContainer = _vbox(player, 4)
+		_speed_label = _label(player_box, "0.0 m/s  ·  待命", 12, MUTED)
 	var mission: PanelContainer = _panel()
 	_place(mission, Vector2(0.5, 0.0), Vector2(-180.0, 22.0), Vector2(360.0, 77.0))
 	var mission_box: VBoxContainer = _vbox(mission, 1)
@@ -150,16 +161,19 @@ func _build_top() -> void:
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var actions: HBoxContainer = HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
-	_place(actions, Vector2(1.0, 0.0), Vector2(-322.0, 24.0), Vector2(298.0, 40.0))
+	var actions_width: float = 298.0 if BuildConfig.DEBUG_TOOLS_ENABLED else 168.0
+	_place(actions, Vector2(1.0, 0.0), Vector2(-actions_width - 24.0, 24.0), Vector2(actions_width, 40.0))
 	var reset: Button = _button("回到起点", Vector2(94.0, 40.0))
 	reset.pressed.connect(func() -> void: reset_requested.emit())
 	actions.add_child(reset)
 	var pause_button: Button = _button("暂停", Vector2(66.0, 40.0))
 	pause_button.pressed.connect(toggle_pause)
 	actions.add_child(pause_button)
-	var tune: Button = _button("调手感", Vector2(110.0, 40.0), true)
-	tune.pressed.connect(open_settings)
-	actions.add_child(tune)
+	if BuildConfig.DEBUG_TOOLS_ENABLED:
+		var tune: Button = _button("调手感", Vector2(110.0, 40.0), true)
+		tune.name = "DebugSettingsButton"
+		tune.pressed.connect(open_settings)
+		actions.add_child(tune)
 	var mini_panel: PanelContainer = _panel()
 	_place(mini_panel, Vector2(1.0, 0.0), Vector2(-246.0, 78.0), Vector2(222.0, 126.0))
 	var mini_box: VBoxContainer = _vbox(mini_panel, 2)
@@ -206,6 +220,22 @@ func _build_overlays() -> void:
 	add_child(_backdrop)
 	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_backdrop.hide()
+	if BuildConfig.DEBUG_TOOLS_ENABLED:
+		_build_settings_panel()
+	_pause_panel = _panel()
+	_place(_pause_panel, Vector2(0.5, 0.5), Vector2(-170.0, -102.0), Vector2(340.0, 204.0))
+	var pause_box: VBoxContainer = _vbox(_pause_panel, 12)
+	var title: Label = _label(pause_box, "训练已暂停", 24, TEXT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var detail: Label = _label(pause_box, "歇一下，再试试新的走位。", 14, MUTED)
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var resume: Button = _button("继续训练", Vector2(0.0, 44.0), true)
+	resume.pressed.connect(toggle_pause)
+	pause_box.add_child(resume)
+	_pause_panel.hide()
+
+
+func _build_settings_panel() -> void:
 	_settings_panel = _panel()
 	_place(_settings_panel, Vector2(0.5, 0.5), Vector2(-220.0, -314.0), Vector2(440.0, 628.0))
 	var box: VBoxContainer = _vbox(_settings_panel, 12)
@@ -222,23 +252,12 @@ func _build_overlays() -> void:
 	close.pressed.connect(close_settings)
 	box.add_child(close)
 	_settings_panel.hide()
-	_pause_panel = _panel()
-	_place(_pause_panel, Vector2(0.5, 0.5), Vector2(-170.0, -102.0), Vector2(340.0, 204.0))
-	var pause_box: VBoxContainer = _vbox(_pause_panel, 12)
-	var title: Label = _label(pause_box, "训练已暂停", 24, TEXT)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var detail: Label = _label(pause_box, "歇一下，再试试新的走位。", 14, MUTED)
-	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var resume: Button = _button("继续训练", Vector2(0.0, 44.0), true)
-	resume.pressed.connect(toggle_pause)
-	pause_box.add_child(resume)
-	_pause_panel.hide()
 
 
 func _refresh_modal() -> void:
 	var modal: bool = is_modal_open()
 	_backdrop.visible = modal
-	_pause_panel.visible = _manual_pause and not _settings_panel.visible
+	_pause_panel.visible = _manual_pause and not (is_instance_valid(_settings_panel) and _settings_panel.visible)
 	joystick.set_enabled(not modal)
 	modal_changed.emit(modal)
 

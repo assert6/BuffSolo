@@ -15,11 +15,10 @@
 
 ### 1.2 当前仓库
 
-- 原有根目录保留微信官方 JavaScript 射击示例；当前 Godot 原型在 `godot/`。
-- 根 `game.js` 引用 `js/main`，`js/render.js` 创建 Canvas；根 `game.json` 当前为竖屏。
+- 原空战示例代码、素材及私有配置已删除；当前 Godot 原型在 `godot/`。
 - 现有根 `project.config.json` 保存微信项目身份；新工程入口为 `godot/project.godot`，通过 `tools/build_wechat.py` 生成 `build/wechat/`，构建与调试见 `docs/wechat-debugging.md`。
-- 新 Godot 源码放入 `godot/`，微信导出放入 `build/wechat/`，原示例暂保留，不并入新运行时。
-- 微信开发者工具以后打开 **`build/wechat/`**，不再打开原示例根目录；Godot 编辑器打开 **`godot/project.godot`**。
+- 新 Godot 源码放入 `godot/`，微信导出放入 `build/wechat/`，根目录不再包含旧示例入口。
+- 微信开发者工具以后打开 **`build/wechat/`**，不直接打开仓库根目录；Godot 编辑器打开 **`godot/project.godot`**。
 - AppID 从现有配置读取并显式传给导出配置，不手写另一套身份、不把私有设置提交到公开资源。
 - 导出文件由模板/工具生成，不将旧 `game.js` 与 Godot 启动脚本混用。
 - 本机编辑器为 `/Applications/Godot.app/Contents/MacOS/Godot`，版本输出 `4.7.2.stable.official.ed1daf0bf`；通用二进制包含 arm64，匹配本机 Apple Silicon。暂保留该版本，微信模板仍须单独验证，不能据此标记 T00/T01 完成。
@@ -133,9 +132,9 @@ BuffSolo/
 │   └── tests/                     # headless runner、规则与场景用例
 ├── tools/
 │   ├── check_project.py           # 导入检查 + headless 测试，失败非零退出
-│   └── export_wechat              # T01 按实测导出工具实现，不含完整引擎二进制
+│   └── build_wechat.py            # 固定模板、导出资源包并生成微信工程
 ├── build/wechat/                  # 生成产物，微信工具打开这里
-└── 原有微信射击示例文件           # 暂保留，不被新项目引用
+└── project.config.json            # 微信 AppID 构建配置
 ```
 
 路径统一 snake_case，场景 `.tscn`、资源 `.tres` 使用文本格式；`class_name` 用 PascalCase。不要一次创建所有空管理器，随任务生成必要模块。
@@ -776,7 +775,7 @@ boot → compatibility_check → home → build_select → loading
 
 - 干净导出在临时目录完成校验后替换生成目录，保留上一个可用产物，避免半次导出混入旧模板。
 - 不手工修改 `build/wechat` 来修功能；需要的改动回到导出配置、桥接源码或受版本控制的后处理脚本。
-- 导出预设只选实际场景/资源，测试、文档、原示例和大体积原始素材不进入正式包；保留必要许可证。
+- 导出预设只选实际场景/资源，测试、文档和大体积原始素材不进入正式包；保留必要许可证。
 - 网络合法域名、下载、分包、iOS 模式和平台能力按实测 Godot 模板及当时平台要求配置。
 - 用户授权本次仅为技术文档，后续生成代码时可以构建和准备可审查产物；提交审核、付费工具购买、账号变更等需按届时授权执行。
 - 1.0 发布前，路线/版本、首发资源、最低机型范围、已知问题、重现步骤与 QA 状态必须可查。
@@ -804,7 +803,7 @@ T01 真机未通过时，T02/T03 等不依赖微信渲染的任务可继续；T0
 
 | ID | 依赖 | 实现内容与主要文件 | 验收与可见结果 |
 | --- | --- | --- | --- |
-| T00 | 无 | `project.godot`、`scenes/app/app.tscn`、`scripts/app/app.gd`、测试 runner、`tools/check_project.py`、忽略规则、`docs/implementation-status.md`；核对配套编辑器/模板来源与 macOS 可用性 | 锁定候选版本，工程可打开，空主场景可退出，headless 能明确通过/失败；保留原示例 |
+| T00 | 无 | `project.godot`、`scenes/app/app.tscn`、`scripts/app/app.gd`、测试 runner、`tools/check_project.py`、忽略规则、`docs/implementation-status.md`；核对配套编辑器/模板来源与 macOS 可用性 | 锁定候选版本，工程可打开，空主场景可退出，headless 能明确通过/失败 |
 | T01 | T00 | `scenes/debug/compatibility_probe.tscn`、PlatformService/Desktop/Wechat 适配、导出预设、`tools/export_wechat`、兼容报告 | 3D/动画/字体/触摸/音频/保存真实微信导出与真机验证，记录准确版本和未通过项 |
 | T02 | T00 | `scripts/contracts/`、`core/`、Resource 定义与 Catalog、配置校验、纯 World 最小对象 | 无界面创建 World，输入/ID/序列化/配置边界可测；不会修改共享 Resource |
 | T03 | T02 | `app/battle_session.gd`、模拟时钟、流水线、事件队列、PauseCoordinator | 固定 tick、稳定事件顺序、多原因暂停；暂停后选卡控制通道可工作，世界不推进 |
@@ -850,7 +849,7 @@ T01 真机未通过时，T02/T03 等不依赖微信渲染的任务可继续；T0
 以及存在时的 docs/implementation-status.md。
 
 按技术文档实施 T00：只完成 Godot 工程基础建设与最小测试链路。
-保留原微信示例，不生成完整战斗系统，不安装/购买未经授权的付费导出工具。
+不生成完整战斗系统，不安装/购买未经授权的付费导出工具。
 采用 Compatibility 和静态类型 GDScript；核对与微信 3D 导出路线匹配的编辑器/模板。
 若准确导出版本或真机条件尚未具备，如实记录，不标记 T01 通过。
 完成后执行可用的导入/解析与 headless 检查，更新实施状态文档，说明下一项任务。

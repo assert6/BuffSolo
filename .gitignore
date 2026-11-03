@@ -5,3 +5,4 @@ build/
 .godot/
 __pycache__/
 .cache/
+python3 tools/build_wechat.py --open

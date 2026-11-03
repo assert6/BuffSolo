@@ -18,6 +18,7 @@ var _hud_accumulator: float = 0.0
 
 
 func _ready() -> void:
+	BuildConfig.debug_log("BuffSolo build: " + BuildConfig.MODE)
 	_register_input_actions()
 	runtime_settings = prototype_settings.duplicate(true) as PrototypeSettings
 	movement = PrototypeMovement.new(runtime_settings, lane_definition)
@@ -93,7 +94,9 @@ func reset_training() -> void:
 	hero.reset_pose()
 	camera_rig.position = _camera_target()
 	hud.update_state(0.0, 0.0, movement.position.x)
-	hud.set_preview_health(hud.hero_health_bar.max_health)
+	hud.hero_health_bar.set_health(hud.hero_health_bar.max_health, hud.hero_health_bar.max_health)
+	if BuildConfig.DEBUG_TOOLS_ENABLED:
+		hud.set_preview_health(hud.hero_health_bar.max_health)
 
 
 func _camera_target() -> Vector3:
@@ -128,6 +131,8 @@ func _screen_movement_direction(axis: Vector2) -> Vector2:
 
 
 func _on_parameter_changed(key: StringName, value: float) -> void:
+	if not BuildConfig.DEBUG_TOOLS_ENABLED:
+		return
 	match key:
 		&"move_speed": runtime_settings.move_speed = clampf(value, 2.0, 8.0)
 		&"camera_size":

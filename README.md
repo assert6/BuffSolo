@@ -8,39 +8,16 @@
 
 双击根目录的 **`编译微信小游戏.command`**，或运行 `python3 tools/build_wechat.py --open`，即可重新生成 `build/wechat/` 并打开微信开发者工具。首次需在工具的「设置 → 安全设置」开启服务端口。[微信调试说明](docs/wechat-debugging.md)
 
-目前已生成微信工程，微信模拟器与真机运行尚待首次验证；战斗尚未接入。下方保留原始微信示例说明，其根目录 `game.js` 不是新原型入口。
+目前已通过微信模拟器启动验证，可显示地图、角色与操作界面；真机尚未验证，战斗尚未接入。原空战示例已删除，微信开发者工具请导入 `build/wechat/`。
 
-## 原微信示例（保留）
+默认构建为 **debug**，保留血量和手感调试。生成 **release** 使用 `python3 tools/build_wechat.py --mode release`，产物位于 `build/wechat-release/`，不显示血量调节、调手感和速度读数。两种模式独立输出；Godot F5 始终保留调试功能。
 
-示例相关说明查阅[新手教程](https://developers.weixin.qq.com/minigame/dev/guide/develop/start.html)
+## 目录说明
 
-## 源码目录介绍
-
-```
-├── audio                                      // 音频资源
-├── images                                     // 图片资源
-├── js
-│   ├── base
-│   │   ├── animatoin.js                       // 帧动画的简易实现
-│   │   ├── pool.js                            // 对象池的简易实现
-│   │   └── sprite.js                          // 游戏基本元素精灵类
-│   ├── libs
-│   │   └── tinyemitter.js                     // 事件监听和触发
-│   ├── npc
-│   │   └── enemy.js                           // 敌机类
-│   ├── player
-│   │   ├── bullet.js                          // 子弹类
-│   │   └── index.js                           // 玩家类
-│   ├── runtime
-│   │   ├── background.js                      // 背景类
-│   │   ├── gameinfo.js                        // 用于展示分数和结算界面
-│   │   └── music.js                           // 全局音效管理器
-│   ├── databus.js                             // 管控游戏状态
-│   ├── main.js                                // 游戏入口主函数
-│   └── render.js                              // 基础渲染信息
-├── .eslintrc.js                               // 代码规范
-├── game.js                                    // 游戏逻辑主入口
-├── game.json                                  // 游戏运行时配置
-├── project.config.json                        // 项目配置
-└── project.private.config.json                // 项目个人配置
-```
+- `godot/`：Godot 游戏源码、场景和资源。
+- `tools/`：检查、字体处理与微信构建脚本。
+- `docs/`：设计、技术方案、调试说明和实施状态。
+- `build/wechat/`：生成的微信小游戏工程。
+- `build/wechat-release/`：生成的发布模式微信小游戏工程。
+- `project.config.json`：构建脚本读取的 AppID 配置。
+- `编译微信小游戏.command`：一键构建并打开微信开发者工具。
