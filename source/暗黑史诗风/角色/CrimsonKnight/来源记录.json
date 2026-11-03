@@ -1,0 +1,14 @@
+{
+  "asset": "Crimson Knight Warrior — Free Version",
+  "author": "PolyReady",
+  "source_url": "https://www.fab.com/listings/1fc0baa6-fc4f-487b-92e2-0d369709d819",
+  "license": "Fab Standard License",
+  "license_url": "https://www.fab.com/eula",
+  "acquired_on": "2026-11-03",
+  "acquisition": "User downloaded; user approved Fab EULA in chat",
+  "archive_sha256": "129d597998777b5b816b602614aee69cd741a46b1ed8d0c95ef0fe2e562e2665",
+  "original_animation": "Idle",
+  "texture_variant": "White Texture",
+  "modifications": "Runtime color/normal maps resized to 512px, unused spec maps to 128px; FBX texture paths repaired via directory layout; original Idle plus project-authored basic run in CrimsonCharacter",
+  "redistribution": "Do not distribute standalone source assets publicly; not CC0"
+}

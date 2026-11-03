@@ -1,0 +1,22 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_disabled;
+
+uniform sampler2D atlas : source_color, filter_linear_mipmap;
+uniform float phase = 0.0;
+uniform float wind_strength = 0.055;
+varying vec4 instance_tint;
+
+void vertex() {
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float bend = pow(clamp(VERTEX.y, 0.0, 1.1), 1.4);
+	float wave = sin(phase * 1.4 + world.x * 0.52 + world.z * 0.31);
+	wave += sin(phase * 2.1 + world.z * 0.7) * 0.35;
+	VERTEX.x += wave * wind_strength * bend;
+	VERTEX.z += wave * wind_strength * bend * 0.3;
+	instance_tint = COLOR;
+}
+
+void fragment() {
+	ALBEDO = texture(atlas, UV).rgb * instance_tint.rgb;
+	ROUGHNESS = 0.95;
+}

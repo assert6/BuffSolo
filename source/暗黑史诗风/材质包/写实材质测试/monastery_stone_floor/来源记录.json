@@ -1,0 +1,32 @@
+{
+  "provider": "Poly Haven",
+  "asset": "monastery_stone_floor",
+  "source_url": "https://polyhaven.com/a/monastery_stone_floor",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "resolution": "1K",
+  "downloaded_on": "2026-11-03",
+  "files": {
+    "albedo": {
+      "file": "albedo.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/monastery_stone_floor/monastery_stone_floor_diff_1k.jpg",
+      "bytes": 766525,
+      "md5": "8e748f767d8e478438ef748833365754",
+      "sha256": "8e52ec982469ce9da312cefe3126c1dff05b7150234971bc6dff6e31c3c584ae"
+    },
+    "normal_gl": {
+      "file": "normal_gl.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/monastery_stone_floor/monastery_stone_floor_nor_gl_1k.png",
+      "bytes": 5752153,
+      "md5": "6c71df7edca7120a011c03d5d3866355",
+      "sha256": "5e22b0c576d40db57c03dab34fb973522dcea9ff662b10e1f65bbf7f76759f9f"
+    },
+    "arm": {
+      "file": "arm.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/monastery_stone_floor/monastery_stone_floor_arm_1k.png",
+      "bytes": 4155974,
+      "md5": "fbf01c48b7af8378d9cf66cd37a2bfc2",
+      "sha256": "ba22d614fb27c5bf7b8073e57b6b98d30fa26618cd1781ac298700ec027ce13d"
+    }
+  }
+}

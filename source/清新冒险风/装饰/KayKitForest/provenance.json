@@ -1,0 +1,17 @@
+{
+  "author": "Kay Lousberg",
+  "version": "Forest Nature Pack 1.0 FREE",
+  "license": "CC0-1.0",
+  "source": "https://kaylousberg.itch.io/kaykit-forest",
+  "archive_sha256": "2ee83e63bb7695f2d884ec27ddf6fce020789a452e7d5c5b0bbdfc4f6ea1fc8c",
+  "assets": [
+    "Grass_1_B_Color1",
+    "Grass_1_C_Color1",
+    "Grass_2_B_Color1",
+    "Grass_2_C_Color1",
+    "Bush_1_E_Color1",
+    "Bush_3_A_Color1"
+  ],
+  "runtime": "godot/assets/styles/fresh_adventure/kaykit_forest/",
+  "modifications": "Original meshes/texture unchanged. Runtime shader adds wind and mild instance tint."
+}
