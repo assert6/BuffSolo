@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Check the authored Godot prototype without requiring a desktop window."""
+from pathlib import Path
+import os
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+GODOT = os.environ.get("BUFFSOLO_GODOT", "/Applications/Godot.app/Contents/MacOS/Godot")
+
+
+def run(*arguments: str) -> None:
+    command = [GODOT, "--headless", "--path", str(ROOT / "godot"), *arguments]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=90)
+    output = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout + result.stderr)
+    lines = output.splitlines()
+    if len(lines) > 110:
+        print("\n".join(lines[:65] + ["…完整日志见 /tmp/buffsolo-*.log…"] + lines[-35:]))
+    else:
+        print(output, end="", flush=True)
+    # Godot can exit 0 even after a runtime error; do not accept that as a pass.
+    if result.returncode or re.search(r"(?m)^(?:SCRIPT ERROR:|ERROR:)", output) or "Parse Error:" in output:
+        raise SystemExit(result.returncode or 1)
+
+
+if __name__ == "__main__":
+    try:
+        run("--editor", "--import", "--log-file", "/tmp/buffsolo-import.log")
+        run("--script", "res://tests/test_runner.gd", "--log-file", "/tmp/buffsolo-tests.log")
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"Godot 检查失败：{error}", file=sys.stderr)
+        raise SystemExit(1)
+    print("Godot 导入与原型行为检查通过。")
