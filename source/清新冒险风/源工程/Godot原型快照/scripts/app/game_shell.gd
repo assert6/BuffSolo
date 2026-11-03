@@ -1,0 +1,47 @@
+class_name GameShell
+extends Node
+## Owns the lobby/training lifecycle; only one screen is alive at a time.
+
+var screen: Node
+var _switching: bool = false
+
+
+func _ready() -> void:
+	_show_home()
+
+
+func enter_training() -> void:
+	if _switching:
+		return
+	_switching = true
+	_show_training.call_deferred()
+
+
+func return_home() -> void:
+	if _switching:
+		return
+	_switching = true
+	_show_home.call_deferred()
+
+
+func _show_home() -> void:
+	_replace(load("res://scenes/home/home.tscn").instantiate())
+	screen.training_requested.connect(enter_training)
+
+
+func _show_training() -> void:
+	_replace(load("res://scenes/app/app.tscn").instantiate())
+	screen.home_requested.connect(return_home)
+
+
+func _replace(next: Node) -> void:
+	if is_instance_valid(screen):
+		remove_child(screen)
+		screen.queue_free()
+	get_tree().paused = false
+	for action: StringName in [&"move_left", &"move_right", &"move_up", &"move_down"]:
+		if InputMap.has_action(action):
+			Input.action_release(action)
+	screen = next
+	add_child(screen)
+	_switching = false

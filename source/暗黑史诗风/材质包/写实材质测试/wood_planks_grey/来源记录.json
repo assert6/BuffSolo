@@ -1,0 +1,32 @@
+{
+  "provider": "Poly Haven",
+  "asset": "wood_planks_grey",
+  "source_url": "https://polyhaven.com/a/wood_planks_grey",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "resolution": "1K",
+  "downloaded_on": "2026-11-03",
+  "files": {
+    "albedo": {
+      "file": "albedo.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks_grey/wood_planks_grey_diff_1k.jpg",
+      "bytes": 228279,
+      "md5": "f2b4a70fed329c13850917c5f2d1498c",
+      "sha256": "d758be23e8fe7bfbd73bc4ab257cfd59406e1835f6557c12a67cd4fdb15de0d8"
+    },
+    "normal_gl": {
+      "file": "normal_gl.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_planks_grey/wood_planks_grey_nor_gl_1k.png",
+      "bytes": 5350344,
+      "md5": "0133a783487fff34b45edd8196878465",
+      "sha256": "a9f2ad602eca2d59e84f203b1087e819e62ae517532bb25f7eb02a13c826e08b"
+    },
+    "arm": {
+      "file": "arm.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wood_planks_grey/wood_planks_grey_arm_1k.png",
+      "bytes": 3281348,
+      "md5": "8ae154827e5336c02e2c731ab7217476",
+      "sha256": "9b81e9a0b4f9db0a920c4c2ce8ff13e0411b3624d4de455acdabe41e3fafe20e"
+    }
+  }
+}
