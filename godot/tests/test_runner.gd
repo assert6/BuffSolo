@@ -11,6 +11,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_test_movement()
 	await _test_interface_and_input()
+	await _test_lobby_flow()
 	print("\n原型检查：%d 项，失败 %d 项" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -105,6 +106,70 @@ func _touch(joystick: SoloJoystick, index: int, point: Vector2, pressed: bool) -
 	event.position = point
 	event.pressed = pressed
 	joystick._input(event)
+
+
+func _test_lobby_flow() -> void:
+	var shell: GameShell = load("res://scenes/app/game.tscn").instantiate() as GameShell
+	root.add_child(shell)
+	await process_frame
+	var home: HomeLobby = shell.screen as HomeLobby
+	_check(home != null, "启动默认进入主界面")
+	_check(home.presentation.viewport.own_world_3d and home.presentation.viewport.transparent_bg, "大厅使用独立透明 3D 展示视口")
+	var hero_button: Button = home.find_child("LobbyHeroButton", true, false) as Button
+	hero_button.pressed.emit()
+	await create_timer(0.12).timeout
+	_check(home.presentation.knight.reaction_left > 0.0 and home.presentation.knight.phase > 0.0, "点击骑士触发回应且待机时间推进")
+	var friend: Button = home.find_child("FriendDuelButton", true, false) as Button
+	_check(friend.disabled, "未开放的好友对战不可点击")
+	home.open_info(&"skills")
+	home.enter_training()
+	await process_frame
+	_check(shell.screen == home and is_instance_valid(home.modal), "弹窗阻挡进入训练场")
+	home.close_modal()
+	home.open_settings()
+	var toggle: CheckButton = home.find_child("LobbyMotionToggle", true, false) as CheckButton
+	toggle.button_pressed = false
+	_check(not home.motion_enabled, "设置开关可关闭界面动效")
+	home.close_modal()
+	var frozen: float = home.presentation.knight.phase
+	var frozen_sky: float = home.atmosphere.phase
+	await create_timer(0.12).timeout
+	_check(home.presentation.knight.phase == frozen and home.atmosphere.phase == frozen_sky, "关闭动效后角色与背景同时停止")
+	_check(home.presentation.viewport.render_target_update_mode != SubViewport.UPDATE_ALWAYS, "静态模式不持续刷新 3D 视口")
+	home.enter_training()
+	home.enter_training()
+	await process_frame
+	await process_frame
+	_check(shell.screen is TrainingApp and shell.get_child_count() == 1, "重复点击只创建一个训练场")
+	_check(not is_instance_valid(home), "进入训练场后释放主界面")
+	var training: TrainingApp = shell.screen as TrainingApp
+	training.hud.toggle_pause()
+	_check(paused, "训练场暂停后可返回主界面")
+	var back: Button = training.hud.find_child("ReturnHomeButton", true, false) as Button
+	back.pressed.emit()
+	await process_frame
+	await process_frame
+	_check(shell.screen is HomeLobby and not paused, "返回主界面清除全局暂停")
+	_check(not is_instance_valid(training), "返回时释放旧训练场")
+	(shell.screen as HomeLobby).enter_training()
+	(shell.screen as HomeLobby).enter_training()
+	_check(shell.screen is HomeLobby, "开启动效时先播放出发动作")
+	await create_timer(0.8).timeout
+	# 大厅开启动效时有离场过渡，等待实际完成而不是假定两帧完成。
+	for attempt: int in range(30):
+		if shell.screen is TrainingApp:
+			break
+		await create_timer(0.05).timeout
+	training = shell.screen as TrainingApp
+	if training == null:
+		_check(false, "大厅离场过渡应在 1.5 秒内进入训练场")
+		shell.queue_free()
+		await process_frame
+		return
+	training.set_window_active(true)
+	_check(training.movement.position == training.lane_definition.spawn and training.hud.joystick.enabled, "再次进入训练场从出生点正常开始")
+	shell.queue_free()
+	await process_frame
 
 
 func _drag(joystick: SoloJoystick, index: int, point: Vector2) -> void:

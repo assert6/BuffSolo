@@ -10,9 +10,46 @@ var _right_leg: Node3D
 var _left_arm: Node3D
 var _right_arm: Node3D
 var _phase: float = 0.0
+var _cape: Node3D
+var style_id: String = "fresh_adventure"
 
 
 func _ready() -> void:
+	_build_fresh()
+
+
+func set_style(value: String) -> void:
+	style_id = value
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
+	_cape = null
+	if value == "dark_epic":
+		_build_dark()
+	else:
+		_build_fresh()
+	_phase = 0.0
+	_body.rotation.y = atan2(-facing_direction.x, -facing_direction.y)
+
+
+func _build_dark() -> void:
+	var model: Node3D = (load("res://assets/styles/dark_epic/warrior.glb") as PackedScene).instantiate() as Node3D
+	add_child(model)
+	_body = model.find_child("Rig", true, false) as Node3D
+	_left_leg = model.find_child("LeftLeg", true, false) as Node3D
+	_right_leg = model.find_child("RightLeg", true, false) as Node3D
+	_left_arm = model.find_child("LeftArm", true, false) as Node3D
+	_right_arm = model.find_child("RightArm", true, false) as Node3D
+	_cape = model.find_child("Cape", true, false) as Node3D
+	var ring: TorusMesh = TorusMesh.new()
+	ring.inner_radius = 0.65
+	ring.outer_radius = 0.68
+	ring.rings = 40
+	ring.ring_segments = 4
+	_mesh(self, ring, Vector3(0, 0.17, 0), Color("73c4c3"), true)
+
+
+func _build_fresh() -> void:
 	var ring: TorusMesh = TorusMesh.new()
 	ring.inner_radius = 0.67
 	ring.outer_radius = 0.71
@@ -73,6 +110,9 @@ func _process(delta: float) -> void:
 	_left_arm.rotation.x = -stride * 0.5
 	_right_arm.rotation.x = stride * 0.5
 	_body.position.y = absf(sin(_phase)) * 0.045 * minf(amount, 1.0)
+	if is_instance_valid(_cape):
+		_cape.rotation.x = -0.08 - absf(stride) * 0.2
+		_cape.rotation.z = sin(_phase) * 0.035 * minf(amount, 1.0)
 	var yaw: float = atan2(-facing_direction.x, -facing_direction.y)
 	_body.rotation.y = lerp_angle(_body.rotation.y, yaw, 1.0 - exp(-35.0 * delta))
 

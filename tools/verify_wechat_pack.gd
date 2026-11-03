@@ -18,9 +18,16 @@ func _run() -> void:
 	if not debug:
 		for path: String in ["debug", "scripts/debug", "scenes/debug", "assets/debug"]:
 			_check(not DirAccess.dir_exists_absolute("res://" + path), "debug resources excluded: " + path)
-	var app = load("res://scenes/app/app.tscn").instantiate()
-	root.add_child(app)
+	var shell = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	root.add_child(shell)
 	await process_frame
+	_check(shell.screen.name == "HomeLobby", "exported game starts at lobby")
+	_check(shell.screen.find_child("StartTrainingButton", true, false) != null, "lobby has working training entry")
+	shell.screen.enter_training()
+	await create_timer(0.8).timeout
+	await process_frame
+	await process_frame
+	var app = shell.screen
 	var hud = app.hud
 	_check((hud.find_child("HealthPreviewSlider", true, false) != null) == debug, "health debug UI matches mode")
 	_check((hud.find_child("MaxHealthPreviewSlider", true, false) != null) == debug, "max health debug UI matches mode")
@@ -47,7 +54,12 @@ func _run() -> void:
 	_check(app.movement.position == app.lane_definition.spawn, "normal reset restores position")
 	app.movement.step(Vector2.RIGHT, 1.0 / 60.0)
 	_check(app.movement.velocity.length() > 0.0, "movement works in both modes")
-	app.queue_free()
+	hud.toggle_pause()
+	hud.home_requested.emit()
+	await process_frame
+	await process_frame
+	_check(shell.screen.name == "HomeLobby" and not paused, "return to lobby clears pause in both modes")
+	shell.queue_free()
 	await process_frame
 	print("Pack mode checks: %s, failures: %d" % [expected, failures])
 	quit(1 if failures else 0)

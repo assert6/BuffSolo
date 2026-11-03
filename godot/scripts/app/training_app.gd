@@ -17,6 +17,8 @@ var runtime_settings: PrototypeSettings
 var movement: PrototypeMovement
 var _focused: bool = true
 var _hud_accumulator: float = 0.0
+var visual_style: String = "dark_epic"
+var _style_button: Button
 
 
 func _ready() -> void:
@@ -24,16 +26,41 @@ func _ready() -> void:
 	_register_input_actions()
 	runtime_settings = prototype_settings.duplicate(true) as PrototypeSettings
 	movement = PrototypeMovement.new(runtime_settings, lane_definition)
-	map_view.build(lane_definition)
+	map_view.build(lane_definition, visual_style)
+	hero.set_style(visual_style)
 	hud.setup(runtime_settings, lane_definition)
 	hud.parameter_changed.connect(_on_parameter_changed)
 	hud.reset_requested.connect(reset_training)
 	hud.modal_changed.connect(_on_modal_changed)
 	hud.home_requested.connect(func() -> void: home_requested.emit())
+	_build_style_switch()
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = runtime_settings.camera_fov_degrees
 	reset_training()
 	_update_camera_pose()
+
+
+func _build_style_switch() -> void:
+	_style_button = Button.new()
+	_style_button.name = "VisualStyleSwitch"
+	_style_button.position = Vector2(24, 340)
+	_style_button.custom_minimum_size = Vector2(244, 40)
+	_style_button.focus_mode = Control.FOCUS_NONE
+	_style_button.text = "当前：暗黑  /  切换清新"
+	_style_button.pressed.connect(func() -> void:
+		set_visual_style("fresh_adventure" if visual_style == "dark_epic" else "dark_epic")
+	)
+	hud.add_child(_style_button)
+
+
+func set_visual_style(value: String) -> void:
+	if value not in ["dark_epic", "fresh_adventure"] or value == visual_style:
+		return
+	_clear_input()
+	visual_style = value
+	map_view.build(lane_definition, visual_style)
+	hero.set_style(visual_style)
+	_style_button.text = "当前：暗黑  /  切换清新" if value == "dark_epic" else "当前：清新  /  切换暗黑"
 
 
 func _physics_process(delta: float) -> void:

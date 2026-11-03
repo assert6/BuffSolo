@@ -2,112 +2,156 @@
   "schema_version": 1,
   "style_id": "dark_epic",
   "name": "暗黑史诗风",
-  "status": "collection_only",
-  "environment": null,
+  "status": "runtime_prototype",
+  "environment": {
+    "source": "../../godot/scripts/presentation/dark_lane.gd",
+    "note": "冷色环境光与桥边暖灯已接入，桌面验证通过"
+  },
   "assets": {
     "hero.warrior": {
       "label": "战士（含剑盾或挂点）",
       "priority": "P1",
       "suggested_path": "角色/warrior.glb",
-      "path": null,
+      "path": "角色/warrior.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/warrior.glb",
+      "note": "GLB 保留 Rig、LeftLeg、RightLeg、LeftArm、RightArm、Cape 节点；HeroView 驱动行走，无蒙皮或内嵌动画片段。"
     },
     "map.ground_tile": {
       "label": "地面模块",
       "priority": "P1",
       "suggested_path": "地图/ground_tile.glb",
-      "path": null,
+      "path": "地图/ground_tile.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/ground_tile.glb"
     },
     "map.ground_edge": {
       "label": "路沿模块",
       "priority": "P1",
       "suggested_path": "地图/ground_edge.glb",
-      "path": null,
+      "path": "地图/ground_edge.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/ground_edge.glb"
     },
     "map.background_ground": {
       "label": "道路外地表",
       "priority": "P1",
       "suggested_path": "地图/background_ground.glb",
-      "path": null,
+      "path": "地图/background_ground.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/background_ground.glb"
     },
     "map.bridge": {
       "label": "桥",
       "priority": "P1",
       "suggested_path": "地图/bridge.glb",
-      "path": null,
+      "path": "地图/bridge.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/bridge.glb"
     },
     "map.river": {
       "label": "河流或深渊参考/贴图",
       "priority": "P1",
       "suggested_path": "地图/river.png",
-      "path": null,
+      "path": "地图/river.gdshader",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/river.gdshader",
+      "note": "着色器配合运行时平面构成水面，不是 PNG 或独立水面 GLB。"
     },
     "building.tower": {
       "label": "防御塔（可换阵营色）",
       "priority": "P1",
       "suggested_path": "建筑/tower.glb",
-      "path": null,
+      "path": "建筑/tower.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/tower.glb"
     },
     "building.core": {
       "label": "核心（可换阵营色）",
       "priority": "P1",
       "suggested_path": "建筑/core.glb",
-      "path": null,
+      "path": "建筑/core.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/core.glb"
     },
     "decoration.tree_01": {
       "label": "树木一",
       "priority": "P1",
       "suggested_path": "装饰/tree_01.glb",
-      "path": null,
+      "path": "装饰/tree_01.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/tree_01.glb"
     },
     "decoration.tree_02": {
       "label": "树木二",
       "priority": "P1",
       "suggested_path": "装饰/tree_02.glb",
-      "path": null,
+      "path": "装饰/tree_02.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/tree_02.glb"
     },
     "decoration.rock_01": {
       "label": "岩石一",
       "priority": "P1",
       "suggested_path": "装饰/rock_01.glb",
-      "path": null,
+      "path": "装饰/rock_01.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/rock_01.glb"
     },
     "decoration.rock_02": {
       "label": "岩石二",
       "priority": "P1",
       "suggested_path": "装饰/rock_02.glb",
-      "path": null,
+      "path": "装饰/rock_02.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/rock_02.glb"
     },
     "decoration.banner": {
       "label": "阵营旗帜",
       "priority": "P1",
       "suggested_path": "装饰/banner.glb",
-      "path": null,
+      "path": "装饰/banner.glb",
       "shared_asset_id": null,
-      "status": "missing"
+      "status": "verified",
+      "stage": "procedural_prototype",
+      "validation": "桌面 Godot 导入与双风格渲染验证通过；微信真机未验证",
+      "runtime_path": "res://assets/styles/dark_epic/banner.glb"
     },
     "decoration.brazier": {
       "label": "火盆或灯柱",
@@ -391,5 +435,16 @@
     "mobility": null,
     "hit": null,
     "death": null
-  }
+  },
+  "additional_artifacts": [
+    {
+      "kind": "runtime_screenshot",
+      "path": "参考图/暗黑模型实机-第一版.png"
+    },
+    {
+      "kind": "concept",
+      "path": "参考图/暗黑写实训练场-第一版.png",
+      "note": "概念图细节高于本轮程序化模型"
+    }
+  ]
 }

@@ -6,8 +6,16 @@ var definition: LaneDefinition
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
-func build(map_definition: LaneDefinition) -> void:
+func build(map_definition: LaneDefinition, style_id: String = "fresh_adventure") -> void:
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
 	definition = map_definition
+	if style_id == "dark_epic":
+		var dark: Node3D = preload("res://scripts/presentation/dark_lane.gd").new()
+		add_child(dark)
+		dark.build(definition)
+		return
 	_rng.seed = 271828
 	_build_light()
 	_build_ground()
