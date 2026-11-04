@@ -1,12 +1,14 @@
 # 不服Solo · 爬层玩法第一版
 
-当前使用已有战士模型，在单线地图上完成推进、普攻/三技能、升级选卡、Boss 战与结算。大厅“开始冲层”直接进入对局，没有独立训练模式。其他职业、更多技能与完整数值平衡留待后续。
+当前使用已有战士模型，在单线地图上完成推进、普攻/三技能、升级选卡、Boss 战与结算。大厅“开始爬塔”直接进入对局，没有独立训练模式。其他职业、更多技能与完整数值平衡留待后续。
 
 ## 打开与试玩
 
 1. 用 Godot 4.7.2 导入本目录 `project.godot`，按 F5。
-2. 在清新森林大厅选择已解锁层数，点击“开始冲层”。
+2. 在清新森林大厅选择已解锁层数，点击“开始爬塔”。
 3. 跟随友方兵线推进，升级三选一；击败 Boss 后可进入下一层、重试或回大厅。
+
+大厅底部可打开职业、技能和强化图鉴。三页共用标题、返回与导航素材；左右石块箭头浏览内容，图鉴每次展示 3 张浮动卡片。技能页底部的被动、伤害、增益、位移槽可切换浏览目录。未来职业与技能目前仅供预览，出战仍使用战士、旋风斩、狂暴和飞踢；无需确认搭配。
 
 也可双击仓库根目录 `start_godot.command`，或运行：
 
@@ -73,6 +75,7 @@ python3 tools/check_project.py
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --script res://tests/combat_test.gd
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --script res://tests/climb_ui_test.gd
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --script res://tests/battle_integration_test.gd
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --script res://tests/lobby_pages_test.gd
 ```
 
 真实渲染/模拟输入检查会打开窗口、截图并退出：
@@ -83,8 +86,10 @@ python3 tools/check_project.py
 
 截图默认位于 `/tmp/buffsolo-prototype/`，已使用爬层场景和真实战斗血量。大厅点击与尺寸检查为 `res://tests/home_visual_smoke.gd`，截图位于 `/tmp/buffsolo-home/`。
 
+三页界面的真实点击、1280/1024/1560 宽度及浮动动画截图检查为 `res://tests/lobby_pages_visual_smoke.gd`，结果保存在 `docs/previews/lobby-pages-implemented/`。
+
 ## 微信验证边界
 
 `python3 tools/build_wechat.py --open` 生成 debug 包，`--mode release` 生成独立 release 包。微信开发者工具导入 `build/wechat/`；首次在「设置 → 安全设置」开启服务端口。详见 [微信调试说明](../docs/微信调试说明.md)。
 
-本轮 debug/release 构建成功，独立包加载和模式检查均 0 失败；两种包主包约 100 KiB、总包约 20.0 MiB。先前大厅/地图版本通过过微信模拟器启动，本轮未重新人工检查微信模拟器。桌面 headless、原生窗口、微信模拟器与手机真机是不同验证层级；手机双指触屏、安全区、性能和生命周期尚未实测。
+大厅三页更新后的 debug/release 构建成功，独立包加载和模式检查均 0 失败；两种包主包约 100 KiB、总包约 18.3 MiB。先前大厅/地图版本通过过微信模拟器启动，本轮未重新人工检查微信模拟器。桌面 headless、原生窗口、微信模拟器与手机真机是不同验证层级；手机双指触屏、安全区、性能和生命周期尚未实测。

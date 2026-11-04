@@ -13,7 +13,7 @@ var _phase: float = 0.0
 var _cape: Node3D
 var style_id: String = "fresh_adventure"
 var _kaykit: KayKitCharacter
-var _crimson: CrimsonCharacter
+var _crimson: Node3D
 var _ring: MeshInstance3D
 var _combat_visual: String = ""
 var _combat_stage: String = ""
@@ -33,6 +33,8 @@ func _ready() -> void:
 
 
 func set_style(value: String) -> void:
+	if value not in BuildConfig.VISUAL_STYLES:
+		value = "fresh_adventure"
 	cancel_combat()
 	style_id = value
 	for child: Node in get_children():
@@ -59,7 +61,7 @@ func _build_dark() -> void:
 	_body = Node3D.new()
 	_body.name = "DarkWarriorPivot"
 	add_child(_body)
-	_crimson = CrimsonCharacter.new()
+	_crimson = load("res://scripts/presentation/crimson_character.gd").new()
 	_crimson.name = "CrimsonKnight"
 	_crimson.rotation.y = PI
 	_crimson.position.y = 0.15

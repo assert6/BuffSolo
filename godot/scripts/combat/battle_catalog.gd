@@ -3,7 +3,7 @@ extends RefCounted
 ## Immutable templates: callers always receive copies. Definitions never hold combat state.
 
 const SKILLS: Dictionary = {
-	"whirlwind": {"id": "whirlwind", "visual": "whirlwind", "name": "旋风斩", "slot": "damage", "cooldown": 6.0, "windup": 0.15, "radius": 2.5, "range": 0.0, "tags": ["area", "physical"], "effects": [{"type": "area_damage", "coefficient": 1.5}]},
+	"whirlwind": {"id": "whirlwind", "visual": "whirlwind", "name": "旋风斩", "slot": "damage", "cooldown": 6.0, "windup": 0.15, "cast_while_moving": true, "radius": 2.5, "range": 0.0, "tags": ["area", "physical"], "effects": [{"type": "area_damage", "coefficient": 1.5}]},
 	"rage": {"id": "rage", "visual": "rage", "name": "狂暴", "slot": "buff", "cooldown": 12.0, "windup": 0.0, "radius": 4.0, "range": 0.0, "tags": ["ally_buff"], "effects": [{"type": "attack_buff", "amount": 0.3, "duration": 5.0}]},
 	"flying_kick": {"id": "flying_kick", "visual": "flying_kick", "name": "飞踢", "slot": "mobility", "cooldown": 8.0, "windup": 0.0, "radius": 0.65, "range": 4.0, "tags": ["dash", "physical"], "effects": [{"type": "dash_damage", "coefficient": 0.8, "knockback": 1.0}]},
 }

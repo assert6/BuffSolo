@@ -1,0 +1,21 @@
+Tool: built-in image_gen edit.
+Edit target: profession-selection-v2.png
+Floating layout reference: upgrade-encyclopedia-v3.png
+
+Use case: ui-mockup edit. Create ONE revised 16:9 profession-selection screen for 不服 SOLO.
+Input 1 is the EDIT TARGET: current 职业选择 screen.
+Input 2 is the APPROVED FLOATING-LAYOUT REFERENCE: use its independent floating UI elements and continuous forest backdrop, NOT its cards or content.
+
+Make these exact changes to Input 1:
+1. REMOVE the enormous shared stone enclosure/backing frame around the character and right panel, including its enclosing top/side/bottom rim. The forest must be visibly continuous through the space between all independently arranged elements. Do not introduce another container behind them.
+2. LEFT: keep the recognizable cute full-body silver-armored warrior with red scarf/belt, sword and shield, standing naturally on the existing small mossy forest stone pedestal. Keep ONE gold left chevron and ONE gold right chevron flanking the character at torso height, for cycling professions. Leave the character directly in the forest environment, without any panel behind him. Keep the small 战士 nameplate at his feet. The character is grounded naturally; the INTERFACE elements float.
+3. RIGHT: keep exactly ONE independent floating rune-stone INFORMATION PANEL. Keep its faceted slate material, subtle moss corners, fine warm gold edge and restrained soft individual shadow, like the floating cards in Input 2. This panel is separate from the header, bottom navigation and character. Preserve the small sword-and-shield profession emblem next to the large 战士 title. Contents remain only:
+生命 1100
+攻击 90
+被动 · 嗜血
+普攻造成非建筑生命伤害后
+恢复已损生命的 2%
+Preserve a small red droplet icon beside the passive. Give these contents ample breathing room and make the panel a little shorter to eliminate the space formerly occupied by the confirmation button.
+4. REMOVE the emerald 确认选择 button completely. NO confirmation button of any wording, no 确认搭配, no 使用 or 装备 button, no selected-status badge. The interaction is that the profession currently displayed is already selected; the arrows perform both preview and selection. Express this through a simple buttonless layout, NOT by adding a new explanatory sentence or instructional plaque.
+Keep the separate compact 职业选择 title plaque at top center, small 不服 SOLO logo upper left, 返回 control upper right, and separate bottom navigation 职业 / 技能 / 强化图鉴 with 职业 active. These are separate floating components, never joined by a giant stone rim.
+Preserve the forest/floating-island setting, character identity, readable cream Chinese typography and low-poly art style. Keep the right panel readable with quiet dark interior; behind it and around the character show the softened forest continuously. No extra ornaments, no class list, no 当前选择, no 近战 / 持续换血 tags, no new character, no page counter, no watermark. Final composition: airy left character + arrows, independent right information tablet, no shared backplate and NO CONFIRMATION ACTION.

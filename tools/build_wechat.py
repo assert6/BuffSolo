@@ -20,6 +20,30 @@ TEMPLATE_URL = "https://github.com/godothub/godot-minigame/releases/download/4.7
 CACHE = ROOT / ".cache" / "wechat"
 OUTPUT = ROOT / "build" / "wechat"
 CLI_DEFAULT = "/Applications/wechatwebdevtools.app/Contents/MacOS/cli"
+VISUAL_STYLE = "fresh_adventure"
+# These belong exclusively to the desktop dark style. Keep the originals;
+# omit them before import so their generated resources cannot enter the pack.
+STYLE_EXCLUSIONS = (
+    "assets/characters/crimson_knight",
+    "scripts/presentation/crimson_character.gd",
+    "scripts/presentation/crimson_character.gd.uid",
+    "scripts/presentation/dark_lane.gd",
+    "scripts/presentation/dark_lane.gd.uid",
+    "scripts/presentation/material_pack.gd",
+    "scripts/presentation/material_pack.gd.uid",
+)
+
+
+def source_ignores(directory, names):
+    relative = Path(directory).relative_to(ROOT / "godot")
+    ignored = {name for name in names if name in (".godot", ".DS_Store")}
+    for name in names:
+        path = (relative / name).as_posix()
+        if path == "tests" or path in STYLE_EXCLUSIONS:
+            ignored.add(name)
+        if relative.as_posix() == "assets/styles" and name != VISUAL_STYLE:
+            ignored.add(name)
+    return ignored
 
 
 def run(command, timeout=180):
@@ -86,13 +110,21 @@ def main():
         stage = Path(temporary)
         # Export an isolated project so release builds never change editor defaults.
         source = Path(source_directory) / "godot"
-        shutil.copytree(ROOT / "godot", source, ignore=shutil.ignore_patterns(".godot", ".DS_Store"))
+        print("构建风格：清新冒险（其他风格保留在仓库，不导入、不打包）", flush=True)
+        shutil.copytree(ROOT / "godot", source, ignore=source_ignores)
+        # The shared editor preset includes the dark material manifest. Only
+        # the isolated WeChat preset should omit that editor-only include.
+        preset = source / "export_presets.cfg"
+        preset.write_text(preset.read_text().replace(
+            ",assets/styles/dark_epic/material_test/material_pack.json", ""))
         build_config = source / "scripts/app/build_config.gd"
         build_config.write_text(
             'class_name BuildConfig\nextends RefCounted\n\n'
             f'const MODE: String = "{args.mode}"\n'
             f'const DEBUG_TOOLS_ENABLED: bool = {str(args.mode == "debug").lower()}\n'
-            f'const VERBOSE_LOGGING: bool = {str(args.mode == "debug").lower()}\n\n'
+            f'const VERBOSE_LOGGING: bool = {str(args.mode == "debug").lower()}\n'
+            f'const VISUAL_STYLES: Array[String] = ["{VISUAL_STYLE}"]\n'
+            f'const DEFAULT_VISUAL_STYLE: String = "{VISUAL_STYLE}"\n\n'
             'static func debug_log(message: String) -> void:\n'
             '\tif VERBOSE_LOGGING:\n\t\tprint(message)\n')
         if args.mode == "release":
@@ -128,7 +160,7 @@ def main():
         pack = pack.rename(pack.with_suffix(".bin"))
         print("检查导出包能否独立加载…", flush=True)
         run([godot, "--headless", "--path", stage, "--main-pack", pack, "--quit-after", "5"])
-        print("检查构建模式与调试入口…", flush=True)
+        print("检查构建模式、清新冒险资源与调试入口…", flush=True)
         print(run([godot, "--headless", "--path", stage, "--main-pack", pack,
                    "--script", ROOT / "tools/verify_wechat_pack.gd", "--", args.mode]).strip())
         (stage / "engine" / "game.js").write_text(
@@ -143,6 +175,8 @@ def main():
         write_json(stage / "game.json", game)
         manifest = {"editor": version, "template": TEMPLATE, "template_sha256": TEMPLATE_SHA,
                     "mode": args.mode, "debug_tools_enabled": args.mode == "debug",
+                    "visual_styles": [VISUAL_STYLE], "default_visual_style": VISUAL_STYLE,
+                    "style_checks_passed": True, "pack_bytes": pack.stat().st_size,
                     "verbose_logging": args.mode == "debug", "mode_checks_passed": True,
                     "template_kernel": "4.7.2-rc (upstream)", "pack_sha256": hashlib.sha256(pack.read_bytes()).hexdigest(),
                     "runtime_verified": False, "rendering": "wxglx" if args.wxglx else "webgl2"}

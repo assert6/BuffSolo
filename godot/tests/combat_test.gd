@@ -12,6 +12,7 @@ func _initialize() -> void:
 	_test_extension_contract()
 	_test_boss_and_results()
 	_test_death_pause_retry()
+	_test_tower_traffic()
 	_test_full_session()
 	print("Combat: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -166,6 +167,22 @@ func _test_death_pause_retry() -> void:
 	battle.restart(2)
 	check(battle.level == 1 and battle.modifiers.counts.is_empty() and battle.deaths == 0 and battle.result.is_empty(), "Retry resets local growth and result")
 	check(battle.cooldowns.damage == 0.0 and battle.cooldowns.buff == 0.0 and battle.cooldowns.mobility == 0.0, "Fresh floor starts with ready skills")
+
+func _test_tower_traffic() -> void:
+	var battle = Battle.new()
+	battle.hero_hp = 0.0
+	var red_minions: Array[Dictionary] = []
+	for unit: Dictionary in battle.units:
+		unit.attack = 0.0
+		unit.cooldown = 10000.0
+		if int(unit.team) == 1 and unit.kind in ["melee", "ranged"]:
+			red_minions.append(unit)
+	for frame: int in range(180):
+		battle._step_units(1.0 / 60.0)
+		battle._separate_units()
+	for unit: Dictionary in red_minions:
+		check(float(unit.position.x) < 8.0, "Red minion passes its own outer tower with the wave")
+		check(unit.position.distance_to(Vector2(10, 0)) >= 1.2 + float(unit.radius), "Red minion stays outside the tower")
 
 func _test_full_session() -> void:
 	var battle = Battle.new()

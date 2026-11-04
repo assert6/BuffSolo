@@ -29,7 +29,7 @@ var runtime_settings: PrototypeSettings
 var movement: PrototypeMovement
 var _focused: bool = true
 var _hud_accumulator: float = 0.0
-var visual_style: String = "dark_epic"
+var visual_style: String = BuildConfig.DEFAULT_VISUAL_STYLE
 var _style_button: Button
 var material_test_enabled: bool = true
 var _material_button: Button
@@ -69,6 +69,8 @@ func _ready() -> void:
 
 
 func _build_style_switch() -> void:
+	if BuildConfig.VISUAL_STYLES.size() < 2:
+		return
 	_style_button = Button.new()
 	_style_button.name = "VisualStyleSwitch"
 	_style_button.position = Vector2(24, 340)
@@ -97,13 +99,14 @@ func set_material_test(enabled: bool) -> void:
 	_clear_input()
 	material_test_enabled = enabled
 	map_view.build(lane_definition, visual_style, material_test_enabled)
-	_material_button.text = "材质：测试  /  切换原版" if enabled else "材质：原版  /  切换测试"
+	if is_instance_valid(_material_button):
+		_material_button.text = "材质：测试  /  切换原版" if enabled else "材质：原版  /  切换测试"
 	_update_visual_surface()
 	_sync_structure_life(battle.snapshot(), false)
 
 
 func set_visual_style(value: String) -> void:
-	if value not in ["dark_epic", "fresh_adventure"] or value == visual_style:
+	if value not in BuildConfig.VISUAL_STYLES or value == visual_style:
 		return
 	_clear_input()
 	visual_style = value
@@ -111,8 +114,10 @@ func set_visual_style(value: String) -> void:
 	hero.set_style(visual_style)
 	_update_visual_surface()
 	_sync_structure_life(battle.snapshot(), false)
-	_style_button.text = "当前：暗黑  /  切换清新" if value == "dark_epic" else "当前：清新  /  切换暗黑"
-	_material_button.visible = false
+	if is_instance_valid(_style_button):
+		_style_button.text = "当前：暗黑  /  切换清新" if value == "dark_epic" else "当前：清新  /  切换暗黑"
+	if is_instance_valid(_material_button):
+		_material_button.visible = false
 
 
 func _physics_process(delta: float) -> void:

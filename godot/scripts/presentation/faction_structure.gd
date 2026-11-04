@@ -26,6 +26,7 @@ var _hit_overlay: StandardMaterial3D
 var _hit_meshes: Array[MeshInstance3D] = []
 
 func _ready() -> void:
+	dark = dark and "dark_epic" in BuildConfig.VISUAL_STYLES
 	var color: Color = FactionColors.color_for(friendly)
 	_stone = _material(Color("343e49") if dark else Color("80949a"))
 	_edge = _material(Color("63717b") if dark else Color("c3cfca"))
@@ -109,7 +110,7 @@ func _build_core() -> void:
 
 func _build_tower() -> void:
 	if dark:
-		var model: Node3D = preload("res://assets/styles/dark_epic/tower.glb").instantiate() as Node3D
+		var model: Node3D = load("res://assets/styles/dark_epic/tower.glb").instantiate() as Node3D
 		model.name = "TowerBody"
 		add_child(model)
 		# The GLB merges its runes and top crystal: keep the static body, replace energy parts.

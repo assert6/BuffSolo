@@ -14,6 +14,11 @@ func _run() -> void:
 	var config = load("res://scripts/app/build_config.gd")
 	_check(config.MODE == expected, "pack mode matches requested mode")
 	_check(config.DEBUG_TOOLS_ENABLED == debug and config.VERBOSE_LOGGING == debug, "debug flags match mode")
+	_check(config.VISUAL_STYLES == ["fresh_adventure"] and config.DEFAULT_VISUAL_STYLE == "fresh_adventure", "WeChat only enables fresh adventure")
+	for path: String in ["assets/styles/dark_epic", "assets/characters/crimson_knight", "tests"]:
+		_check(not DirAccess.dir_exists_absolute("res://" + path), "unused directory excluded: " + path)
+	for path: String in ["crimson_character.gd", "dark_lane.gd", "material_pack.gd"]:
+		_check(not ResourceLoader.exists("res://scripts/presentation/" + path), "dark implementation excluded: " + path)
 	_check(not FileAccess.file_exists("res://tests/test_runner.gd"), "test runner excluded")
 	if not debug:
 		for path: String in ["debug", "scripts/debug", "scenes/debug", "assets/debug"]:
@@ -29,6 +34,13 @@ func _run() -> void:
 	await process_frame
 	var app = shell.screen
 	var hud = app.hud
+	_check(app.visual_style == "fresh_adventure" and app.hero.style_id == "fresh_adventure", "battle starts with fresh map and hero")
+	_check(app.map_view.find_child("FreshGrassGround", true, false) != null, "fresh terrain loaded")
+	_check(app.map_view.find_child("KayKitFoliage", true, false) != null, "fresh foliage loaded")
+	_check(app.hero.find_child("KayKitKnight", true, false) != null, "fresh character loaded")
+	_check(hud.find_child("VisualStyleSwitch", true, false) == null, "single-style build has no style switch")
+	app.set_visual_style("dark_epic")
+	_check(app.visual_style == "fresh_adventure", "excluded style cannot be selected")
 	_check(hud.find_child("HealthPreviewSlider", true, false) == null, "battle has no health preview slider in either mode")
 	_check(hud.find_child("MaxHealthPreviewSlider", true, false) == null, "battle has no max-health preview slider in either mode")
 	_check((hud.find_child("DebugSettingsButton", true, false) != null) == debug, "settings button matches mode")

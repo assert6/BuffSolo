@@ -1,0 +1,4 @@
+Tool: built-in image_gen, targeted text edit after visual QA.
+Input: initial generated upgrade encyclopedia screen.
+
+Edit only the small text line inside the right detail panel of this game UI image, immediately below “适用：范围技能” and immediately above the lower informational plaque. That line currently contains malformed Chinese. Replace that single line with exactly: “每层最多选择 2 次”. It must clearly read 每 层 最 多 选 择 2 次 in correct Simplified Chinese, on one line, in the same cream font, same size and same left alignment. Preserve every other pixel as much as possible: entire 16:9 composition, all card titles and numbers, all icons and colors, character, panels, background, typography elsewhere, tabs, borders and highlights. Do not add any new content, do not change the meaning or wording of any other labels. Finished UI screen, no annotations or watermark.

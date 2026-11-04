@@ -1,0 +1,14 @@
+Tool: built-in image_gen edit.
+Inputs: /Users/a10982/WeChatProjects/BuffSolo/docs/design-concepts/lobby-subpages/profession-selection.png
+
+Use case: ui-mockup edit. Create ONE revised polished 16:9 landscape mobile-game UI image from the supplied design. This is version 2: SIMPLIFY THE INTERFACE according to the explicit changes, preserving its approved forest fantasy visual identity. Keep the recognizable small 不服 SOLO wordmark, forest/floating-island background, dark faceted slate, small moss corners, restrained gold edging, cream Simplified Chinese, emerald actions, and chunky readable icon illustration. Keep the page title in the header, 返回 at top-right, and the simple bottom navigation 职业 / 技能 / 强化图鉴 with the current page active. Reduce ornamental and panel density where content is removed; fill freed space with breathing room rather than new widgets. Keep large touch targets and readable text. No phone frame, collage, notes, watermark or extra interface labels. Do not preserve any original element explicitly requested for removal.
+Input 1 is the edit target. Page title stays 职业选择.
+Required changes:
+1. DELETE the entire five-item class list on the left. No row or thumbnail for 战士/坦克/刺客/法师/射手 remains.
+2. Expand the knight preview to occupy roughly the left 56% of the main content. Keep the same cute silver-armored full-body knight with red scarf, sword, shield and mossy pedestal. Put ONE gold left-chevron button immediately to the left of the model and ONE gold right-chevron immediately to the right of the model, both around torso-height, clearly for cycling professions. Exactly two chevron controls in the preview area.
+3. DELETE the floating 当前选择 plaque above the model completely. Leave open forest space above the character; no replacement badge.
+4. In the right attribute tablet, move the class emblem (crossed gold sword and silver shield) next to the 战士 heading, on the same header line. This is the only class-emblem placement in the main content; do not create an emblem list.
+5. DELETE the two chips 近战 and 持续换血. Do not replace them with new chips.
+Keep a clean right detail layout with the emblem + 战士 heading, attribute rows 生命 1100 and 攻击 90, then 被动 · 嗜血 with small crimson droplet and exactly “普攻造成非建筑生命伤害后” / “恢复已损生命的 2%”. Keep the emerald 确认选择 button. A small 战士 nameplate below the model may remain, but no other model labels or status plaques. Bottom navigation 职业 selected.
+The final image must clearly have only TWO main regions: large model carousel and right attributes. No class list, no 当前选择, no 近战, no 持续换血, no lock labels or 敬请期待 anywhere.
+

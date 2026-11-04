@@ -25,11 +25,12 @@ var selected_floor: int = 1
 var _highest_floor: int = 1
 var _previous_floor: Button
 var _next_floor: Button
+var _page_hidden_controls: Array[CanvasItem] = []
 
 
 func _ready() -> void:
 	var ui_theme: Theme = Theme.new()
-	ui_theme.default_font = load("res://assets/fonts/buffsolo_ui.ttf") as Font
+	ui_theme.default_font = load("res://assets/fonts/buffsolo_ui_bold.ttf") as Font
 	ui_theme.default_font_size = 18
 	theme = ui_theme
 	var backdrop: TextureRect = TextureRect.new()
@@ -50,7 +51,7 @@ func _ready() -> void:
 	_put(atmosphere, stage, Rect2(Vector2.ZERO, DESIGN_SIZE))
 	presentation = LobbyPresentation.new()
 	presentation.name = "LobbyPresentation"
-	_put(presentation, stage, Rect2(370, 100, 530, 495))
+	_put(presentation, stage, Rect2(370, 118, 530, 495))
 	presentation.hero_pressed.connect(_on_hero_pressed)
 	_build_header()
 	_build_challenge()
@@ -76,6 +77,8 @@ func _process(delta: float) -> void:
 		if _departure_left <= 0.0:
 			training_requested.emit()
 	if not motion_enabled or not _focused or is_instance_valid(modal):
+		if motion_enabled and _focused and modal is LobbyPages:
+			modal.advance(delta)
 		return
 	_phase += delta
 	atmosphere.advance(delta)
@@ -113,6 +116,8 @@ func set_motion_enabled(enabled: bool) -> void:
 
 func _refresh_motion() -> void:
 	presentation.set_active(motion_enabled and _focused and not is_instance_valid(modal))
+	if modal is LobbyPages:
+		modal.set_motion_active(motion_enabled and _focused)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -164,37 +169,40 @@ func _build_challenge() -> void:
 
 func _build_skills() -> void:
 	# The skill tablet occupies the old duel entry as well, matching the left tablet.
-	var card: Panel = _stone_panel(stage, Rect2(890, 170, 354, 404))
+	var card: Panel = _stone_panel(stage, Rect2(840, 170, 404, 404))
 	card.name = "LobbySkillsPanel"
-	_ornament(card, Rect2(0, -20, 354, 122))
-	_label(card, "准备你的招式", Rect2(27, 41, 300, 52), 30, INK, true)
-	_label(card, "三个技能位，无限种可能", Rect2(28, 111, 298, 32), 17, MUTED, true)
+	_ornament(card, Rect2(0, -20, 404, 122))
+	_label(card, "准备你的招式", Rect2(27, 41, 350, 52), 34, INK, true)
+	_label(card, "三个技能位，无限种可能", Rect2(28, 111, 348, 32), 18, MUTED, true)
 	var titles: Array[String] = ["伤害", "增益", "位移"]
 	var indices: Array[int] = [0, 4, 2]
 	for i: int in range(3):
-		var button: Button = _button(card, "", Rect2(27 + i * 103, 186, 94, 98), false)
+		var button: Button = _button(card, "", Rect2(27 + i * 120, 181, 110, 110), false)
 		button.name = "SkillSlot%d" % i
 		_stone_slot(button)
-		_art_icon(button, indices[i], Rect2(2, 3, 90, 90), true)
-		_label(card, titles[i], Rect2(27 + i * 103, 296, 94, 40), 24, INK, true)
+		_art_icon(button, indices[i], Rect2(2, 2, 106, 106), true)
+		_label(card, titles[i], Rect2(27 + i * 120, 300, 110, 40), 24, INK, true)
 		button.pressed.connect(open_info.bind(&"skills"))
 
 
 func _build_navigation() -> void:
-	_panel(stage, Rect2(36, 616, 618, 78), CREAM, 28)
+	_panel(stage, Rect2(36, 598, 414, 104), CREAM, 28)
 	var items: Array[String] = ["职业", "技能", "强化图鉴"]
 	var keys: Array[StringName] = [&"class", &"skills", &"cards"]
 	for i: int in range(3):
-		var button: Button = _button(stage, "", Rect2(56 + i * 197, 625, 183, 58), false)
+		var button: Button = _button(stage, "", Rect2(53 + i * 130, 606, 120, 88), false)
 		button.name = "Nav_" + keys[i]
 		_flat_button(button)
-		_art_icon(button, i, Rect2(13, 7, 44, 44))
-		_label(button, items[i], Rect2(64, 0, 112, 58), 22, INK, true)
+		_art_icon(button, i, Rect2(33, -2, 54, 54))
+		_label(button, items[i], Rect2(0, 46, 120, 30), 22, INK, true)
 		button.pressed.connect(open_info.bind(keys[i]))
-	var start: Button = _button(stage, "开始冲层", Rect2(852, 602, 392, 96), true)
+	var start: Button = _button(stage, "开始爬塔", Rect2(824, 582, 420, 120), true)
 	start.name = "StartTrainingButton"
-	start.add_theme_font_size_override("font_size", 36)
-	_art_icon(start, 4, Rect2(327, 30, 36, 36))
+	start.add_theme_font_size_override("font_size", 40)
+	# Center the text and chevron as one group, rather than pinning the chevron to the rim.
+	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+		start.get_theme_stylebox(state).set_content_margin(SIDE_RIGHT, 48)
+	_art_icon(start, 4, Rect2(278, 42, 36, 36))
 	start.pressed.connect(enter_training)
 
 
@@ -260,19 +268,20 @@ func enter_training() -> void:
 func open_info(section: StringName) -> void:
 	if _entering:
 		return
-	var title: String
-	var body: String
-	match section:
-		&"class":
-			title = "战士 · 无畏向前"
-			body = "当前出战角色为战士。\n\n挥剑、走位，找到适合自己的战斗节奏。\n更多职业与专属被动将在后续开放。"
-		&"skills":
-			title = "技能 · 自由搭配"
-			body = "伤害 / 增益 / 位移，三个主动技能位。\n\n当前招式：旋风斩、狂暴、飞踢。\n点按施法，拖动指向；拖至取消区松手取消。"
-		_:
-			title = "强化图鉴 · 构筑你的流派"
-			body = "升级后从三张强化卡中选择一张。\n\n更快的冷却、更广的范围、更强的招式。\n本层强化随死亡保留，进入下一层重新构筑。"
-	_open_modal(title, body)
+	if modal is LobbyPages:
+		modal.show_section(section)
+		return
+	close_modal()
+	for child: Node in stage.get_children():
+		if child is CanvasItem and child.visible:
+			_page_hidden_controls.append(child)
+			child.hide()
+	var pages: LobbyPages = LobbyPages.new()
+	pages.active_section = section
+	modal = pages
+	_put(pages, stage, Rect2(Vector2.ZERO, DESIGN_SIZE))
+	pages.closed.connect(close_modal)
+	_refresh_motion()
 
 
 func open_settings() -> void:
@@ -318,6 +327,10 @@ func close_modal() -> void:
 		stage.remove_child(modal)
 		modal.queue_free()
 		modal = null
+		for control: CanvasItem in _page_hidden_controls:
+			if is_instance_valid(control):
+				control.show()
+		_page_hidden_controls.clear()
 		_refresh_motion()
 
 

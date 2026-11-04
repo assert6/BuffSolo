@@ -1,0 +1,16 @@
+Tool: built-in image_gen edit.
+Inputs: /Users/a10982/WeChatProjects/BuffSolo/docs/design-concepts/lobby-subpages/upgrade-encyclopedia.png, /Users/a10982/WeChatProjects/BuffSolo/docs/design-concepts/upgrade-cards/c-rune-stones.png
+
+Use case: ui-mockup edit. Create ONE revised polished 16:9 landscape mobile-game UI image from the supplied design. This is version 2: SIMPLIFY THE INTERFACE according to the explicit changes, preserving its approved forest fantasy visual identity. Keep the recognizable small 不服 SOLO wordmark, forest/floating-island background, dark faceted slate, small moss corners, restrained gold edging, cream Simplified Chinese, emerald actions, and chunky readable icon illustration. Keep the page title in the header, 返回 at top-right, and the simple bottom navigation 职业 / 技能 / 强化图鉴 with the current page active. Reduce ornamental and panel density where content is removed; fill freed space with breathing room rather than new widgets. Keep large touch targets and readable text. No phone frame, collage, notes, watermark or extra interface labels. Do not preserve any original element explicitly requested for removal.
+Input 1 is the page to simplify and the source of the header, forest backdrop and bottom navigation.
+Input 2 is the APPROVED IN-GAME UPGRADE CARD STYLE to reuse directly: three equally sized tall faceted rune-stone cards with large central low-poly icons, restrained gold rims, small moss corners, simple cream title and one effect sentence. Use its card silhouettes, proportions and artwork language, but NOT its battle background and NOT its 升级！ heading.
+Page title remains 强化图鉴.
+DELETE the category tabs 全部/攻击/技能/生存/机动, the six-tile grid, the right detail panel, the little knight, the selected-card checkmark, the 18 张强化 header count, and all related extra information. No sidebar, no details panel, no selected card.
+The entire main area is now exactly THREE LARGE UPRIGHT CARDS in ONE horizontal row, equal size, evenly spaced, styled like Input 2. They are a paginated encyclopedia, not an active upgrade choice. Each card has only icon, title, short gold divider and ONE effect sentence:
+Left card: gold chunky sword; title 普攻强化; sentence 普攻伤害增加 25%.
+Middle card: mint-green chunky boots; title 灵巧; sentence 移动速度增加 10%.
+Right card: icy-blue dash arrow; title 位移加速; sentence 位移技能冷却缩短 30%.
+Put one generous gold LEFT chevron in a small dark stone button to the outside left of the card row, and one RIGHT chevron to the outside right, vertically centered. Exactly two pagination controls, no arrows inside the cards. Beneath the cards centered, a small quiet page count 1 / 6.
+Keep the recognizable forest background from Input 1 softly dimmed behind the cards for contrast; do not show a battle HUD. Retain the simple bottom navigation, 强化图鉴 selected.
+Only these three cards, paging arrows and page count occupy the content area. No descriptions elsewhere, no extra action button, no 选择/购买/抽取/升级 button, no filter controls, no percentages repeated outside the cards, no lock or rarity badges. Let the three cards and their clear artwork be the focus. This must feel much simpler than Input 1.
+

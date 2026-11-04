@@ -291,7 +291,8 @@ func apply_dash_effect(context: Dictionary, effect: Dictionary) -> void:
 
 func _step_hero(delta: float, moving: bool, attack_held: bool) -> void:
 	if not _pending_cast.is_empty():
-		if moving:
+		# Skill definitions decide whether movement interrupts their accepted windup.
+		if moving and not bool(_pending_cast.definition.get("cast_while_moving", false)):
 			_event("action_cancel", hero_position, 0, 0.0, Vector2.INF, {"source_id": HERO_ID})
 			_pending_cast.clear()
 		else:
@@ -704,9 +705,17 @@ func _move_unit(unit: Dictionary, goal: Vector2, delta: float) -> void:
 		var away: Vector2 = next - obstacle.position
 		var gap: float = float(unit.radius) + float(obstacle.radius) + 0.02
 		if away.length_squared() < gap * gap:
-			# Give blocked AI a stable side preference instead of sitting on a centerline.
-			var side: float = 1.0 if int(unit.id) % 2 == 0 else -1.0
-			next = unit.position + Vector2(0, side * 2.0 * delta)
+			# Slide along the obstacle instead of stepping toward a fixed world axis.
+			var normal: Vector2 = (unit.position - Vector2(obstacle.position)).normalized()
+			if normal.length_squared() < 0.00001:
+				normal = Vector2.RIGHT
+			var slide: Vector2 = motion - normal * motion.dot(normal)
+			if slide.length_squared() < 0.00001:
+				slide = normal.orthogonal() * (1.0 if int(unit.id) % 2 == 0 else -1.0)
+			next = unit.position + slide.normalized() * motion.length()
+			away = next - obstacle.position
+			if away.length_squared() < gap * gap:
+				next = obstacle.position + away.normalized() * gap
 	unit.position = _clamp_point(next, float(unit.radius))
 
 func _separate_units() -> void:

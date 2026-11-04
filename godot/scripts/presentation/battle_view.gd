@@ -54,6 +54,8 @@ func sync(state: Dictionary) -> void:
 			bodies[id] = _body(unit)
 		var body: Node3D = bodies[id]
 		var point: Vector2 = unit.position
+		var previous: Vector2 = body.get_meta("last_position", point)
+		body.set_meta("last_position", point)
 		body.position = Vector3(point.x, 0.24, point.y)
 		var bar: MeshInstance3D = body.get_node("HealthBar")
 		var bar_material: ShaderMaterial = bar.material_override as ShaderMaterial
@@ -62,6 +64,8 @@ func sync(state: Dictionary) -> void:
 		if model != null:
 			var facing: Vector2 = unit.get("facing", Vector2.RIGHT)
 			model.rotation.y = atan2(-facing.x, -facing.y)
+			if model is KayKitBattleUnit:
+				(model as KayKitBattleUnit).set_moving(previous.distance_to(point) > 0.002)
 	for id: int in bodies.keys():
 		if not live.has(id):
 			_retire_body(bodies[id])
@@ -121,7 +125,9 @@ func handle_event(event: Dictionary) -> void:
 		var source_id: int = int(event.get("source_id", -1))
 		if bodies.has(source_id):
 			var model: Node3D = bodies[source_id].get_node_or_null("Model")
-			if model != null:
+			if model is KayKitBattleUnit:
+				(model as KayKitBattleUnit).play_attack()
+			elif model != null:
 				_reactions.append({"model": model, "left": 0.25})
 
 func _process(delta: float) -> void:
@@ -163,15 +169,18 @@ func _retire_body(body: Node3D) -> void:
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_overlay = null
 	model.rotation.x = 0.0
+	if model is KayKitBattleUnit:
+		(model as KayKitBattleUnit).play_death()
 	if _corpses.size() >= 32:
 		_corpses.pop_front().body.queue_free()
-	_corpses.append({"body": body, "model": model, "base": model.transform, "clearance": model.get_meta("death_clearance", 0.26), "time": 0.0})
+	_corpses.append({"body": body, "model": model, "base": model.transform, "clearance": model.get_meta("death_clearance", 0.26), "animated": model is KayKitBattleUnit, "time": 0.0})
 
 func advance_deaths(delta: float) -> void:
 	for i: int in range(_corpses.size() - 1, -1, -1):
 		var corpse: Dictionary = _corpses[i]
 		corpse.time += maxf(0.0, delta)
-		DeathMotion.apply(corpse.model, corpse.base, corpse.time, corpse.clearance)
+		if not corpse.animated:
+			DeathMotion.apply(corpse.model, corpse.base, corpse.time, corpse.clearance)
 		if corpse.time >= DeathMotion.DURATION:
 			corpse.body.queue_free()
 			_corpses.remove_at(i)
@@ -190,21 +199,10 @@ func _body(unit: Dictionary) -> Node3D:
 	var building: bool = str(unit.kind) in ["tower", "core"]
 	var color: Color = Color("e27365") if int(unit.team) == 1 else Color("71d8cf")
 	if not building:
-		var model: Node3D = Node3D.new()
+		var model: KayKitBattleUnit = KayKitBattleUnit.new()
 		model.name = "Model"
-		model.set_meta("death_clearance", 0.85 if boss else 0.26)
+		model.kind = str(unit.kind)
 		node.add_child(model)
-		var mesh: CapsuleMesh = CapsuleMesh.new()
-		mesh.radius = 0.32 if not boss else 1.0
-		mesh.height = 0.95 if not boss else 2.6
-		_mesh(model, mesh, Vector3.UP * mesh.height * 0.5, color.darkened(0.15))
-		var head: SphereMesh = SphereMesh.new()
-		head.radius = 0.24 if not boss else 0.65
-		head.height = head.radius * 2.0
-		_mesh(model, head, Vector3(0, mesh.height, 0), color.lightened(0.25))
-		var weapon: BoxMesh = BoxMesh.new()
-		weapon.size = Vector3(0.12, 0.9 if str(unit.kind) == "ranged" else 0.5, 0.12)
-		_mesh(model, weapon, Vector3(mesh.radius + 0.12, 0.55, 0), Color("e5d7b6"))
 	var ring: TorusMesh = TorusMesh.new()
 	ring.inner_radius = float(unit.radius)
 	ring.outer_radius = float(unit.radius) + 0.045
@@ -215,7 +213,7 @@ func _body(unit: Dictionary) -> Node3D:
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2(2.0, 0.22) if boss or building else Vector2(1.25, 0.17)
 	bar.mesh = quad
-	bar.position = Vector3.UP * (3.4 if boss or building else 1.5)
+	bar.position = Vector3.UP * (3.7 if boss else (3.4 if building else 1.7))
 	var bar_material: ShaderMaterial = ShaderMaterial.new()
 	bar_material.shader = _health_shader
 	bar_material.set_shader_parameter("segment_count", 12 if boss or building else 8)

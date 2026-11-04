@@ -1,0 +1,22 @@
+Tool: built-in image_gen edit.
+Inputs: /Users/a10982/WeChatProjects/BuffSolo/docs/design-concepts/lobby-subpages/skill-selection.png
+
+Use case: ui-mockup edit. Create ONE revised polished 16:9 landscape mobile-game UI image from the supplied design. This is version 2: SIMPLIFY THE INTERFACE according to the explicit changes, preserving its approved forest fantasy visual identity. Keep the recognizable small 不服 SOLO wordmark, forest/floating-island background, dark faceted slate, small moss corners, restrained gold edging, cream Simplified Chinese, emerald actions, and chunky readable icon illustration. Keep the page title in the header, 返回 at top-right, and the simple bottom navigation 职业 / 技能 / 强化图鉴 with the current page active. Reduce ornamental and panel density where content is removed; fill freed space with breathing room rather than new widgets. Keep large touch targets and readable text. No phone frame, collage, notes, watermark or extra interface labels. Do not preserve any original element explicitly requested for removal.
+Input 1 is the edit target. Page title stays 技能选择.
+Rebuild the vertical hierarchy: header at top, skill browser and detail panel in the large middle area, selected-loadout strip BELOW these panels and ABOVE the bottom navigation.
+1. REMOVE the little knight/character illustration from the original upper-left loadout area. There must be NO character figure anywhere on this page. Replace its role with a passive skill slot, crimson blood-drop icon labelled 被动 and 嗜血.
+2. MOVE the entire original upper equipped-skill strip to the lower part of the screen. This bottom strip is one compact horizontal row of exactly FOUR slots: 被动 / 嗜血 (blood droplet), 伤害 / 旋风斩 (swirling sword), 增益 / 狂暴 (fiery fist), 位移 / 飞踢 (blue armored boot). Passive plus three actives, not four actives. The 旋风斩 slot has a restrained emerald outline. Do not repeat this strip at the top. No 当前搭配 title or extra portrait needed.
+3. DELETE the large category/filter tabs 伤害 / 增益 / 位移 above the browser. Those words may appear ONLY as the small labels on the three bottom equipped slots, not as top category controls.
+4. Keep a clean 3-column by 2-row skill grid in the left approx 63% of the middle area. Each tile has a large icon, a readable name, and exactly two small restrained descriptive tags under the name, with these exact texts:
+旋风斩 — 范围 / 爆发
+火球术 — 单体 / 持续
+寒冰箭 — 单体 / 爆发
+箭雨 — 范围 / 持续
+水弹 — 范围 / 爆发
+地裂 — 范围 / 爆发
+DELETE all 已装备 and 敬请期待 texts, all status badges and lock glyphs from these tiles. The selected 旋风斩 tile is indicated only by an emerald edge. These semantic tags replace the previous status-label area. Do not add rarity or extra categories.
+5. Simplify the right detail panel: large swirling sword icon next to 旋风斩 heading. Directly beneath the heading, in the precise upper area previously occupied by the two 范围 / 物理 chips, place ONE compact gold badge reading 150% 攻击力. REMOVE those two old chips. REMOVE the old giant central 150% number and its duplicate caption; only ONE 150% appears in the image, in this upper badge.
+6. Below, keep just two clean aligned stat rows 半径 2.5 码 and 冷却 6 秒, one short sentence 对周围敌人造成一次伤害, and a smaller emerald 确认搭配 button. Use 码 exactly, never 米; do not change the numeric radius.
+Bottom navigation 技能 selected. Remove the previous extra footer explanation so there is room for the bottom four-slot strip.
+All text must be crisp, readable, naturally spaced, never crowded. The central browser now starts directly below the page header, not below a giant top strip. No character, no top equipped strip, no filter tabs, no 已装备, no 敬请期待, no 物理 badge, no large 150% in the center, and no 米 unit.
+

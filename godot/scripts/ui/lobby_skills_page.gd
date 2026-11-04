@@ -1,0 +1,208 @@
+class_name LobbySkillsPage
+extends Control
+## A browsable skill carousel. The four slots always show the current warrior loadout.
+
+const Catalog = preload("res://scripts/ui/lobby_skill_catalog.gd")
+const Art = preload("res://scripts/ui/lobby_page_art.gd")
+const CREAM: Color = Color("fff5d4")
+const GOLD: Color = Color("ffda79")
+const MUTED: Color = Color("d6dfb8")
+
+var active_slot: String = "damage"
+var preview_index: int = 0
+var _items: Array[Dictionary] = []
+var _carousel: Control
+var _slots: Control
+var _motion_active: bool = true
+var _transition: float = 1.0
+var _transition_direction: int = 1
+var _center: Control
+var _left: Control
+var _right: Control
+var _slot_buttons: Dictionary = {}
+var _slot_indices: Dictionary = {"passive": 0, "damage": 0, "buff": 0, "mobility": 0}
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name = "LobbySkillsPage"
+	_carousel = Control.new()
+	_carousel.name = "SkillCarousel"
+	_carousel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Art.put(_carousel, self, Rect2(0, 0, 1280, 620))
+	_slots = Control.new()
+	_slots.name = "CurrentSkillSlots"
+	_slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Art.put(_slots, self, Rect2(0, 0, 1280, 620))
+	_rebuild()
+
+func set_motion_active(active: bool) -> void:
+	_motion_active = active
+	if not active:
+		_transition = 1.0
+		_apply_motion()
+
+func advance(delta: float) -> void:
+	if not _motion_active or not is_visible_in_tree():
+		return
+	_transition = minf(1.0, _transition + maxf(0.0, delta) * 5.5)
+	_apply_motion()
+
+func select_slot(slot: String) -> void:
+	if slot not in ["passive", "damage", "buff", "mobility"]:
+		return
+	_slot_indices[active_slot] = preview_index
+	active_slot = slot
+	preview_index = int(_slot_indices.get(slot, 0))
+	_transition = 0.0 if _motion_active else 1.0
+	_transition_direction = 1
+	_rebuild()
+
+func browse(direction: int) -> void:
+	if _items.size() <= 1:
+		return
+	preview_index = posmod(preview_index + direction, _items.size())
+	_slot_indices[active_slot] = preview_index
+	_transition = 0.0 if _motion_active else 1.0
+	_transition_direction = direction
+	_rebuild_carousel()
+
+func current_preview() -> Dictionary:
+	return _items[preview_index].duplicate(true) if not _items.is_empty() else {}
+
+func _rebuild() -> void:
+	_items = Catalog.slot_items(active_slot)
+	preview_index = posmod(preview_index, _items.size())
+	_rebuild_carousel()
+	_rebuild_slots()
+
+func _rebuild_carousel() -> void:
+	_clear_children(_carousel)
+	var previous: Button = Art.arrow(_carousel, Rect2(89, 263, 69, 78), -1)
+	previous.name = "PreviousSkill"
+	previous.tooltip_text = "上一个技能"
+	previous.disabled = _items.size() <= 1
+	previous.pressed.connect(func() -> void: browse(-1))
+	var next: Button = Art.arrow(_carousel, Rect2(1122, 263, 69, 78), 1)
+	next.name = "NextSkill"
+	next.tooltip_text = "下一个技能"
+	next.disabled = _items.size() <= 1
+	next.pressed.connect(func() -> void: browse(1))
+	_center = _detail_card(_items[preview_index])
+	_left = null
+	_right = null
+	if _items.size() > 1:
+		_left = _preview_card(_items[posmod(preview_index - 1, _items.size())], Rect2(190, 184, 205, 244), -1)
+		_right = _preview_card(_items[posmod(preview_index + 1, _items.size())], Rect2(885, 184, 205, 244), 1)
+		_carousel.move_child(_center, _carousel.get_child_count() - 1)
+	_apply_motion()
+
+func _detail_card(item: Dictionary) -> Control:
+	var panel: Panel = Art.panel(_carousel, Rect2(420, 125, 440, 340))
+	panel.name = "SelectedSkillCard"
+	Art.picture(panel, _texture(item), Rect2(20, 28, 160, 160))
+	var title_size: int = 35 if str(item.name).length() <= 3 else 30
+	var title: Label = Art.label(panel, item.name, Rect2(194, 30, 225, 51), title_size, CREAM)
+	title.name = "SkillName"
+	_badge(panel, str(item.badge), Rect2(195, 91, 214, 38), true)
+	var tags: Array = item.tags
+	for index: int in range(mini(2, tags.size())):
+		_badge(panel, str(tags[index]), Rect2(195 + index * 108, 143, 99, 35), false)
+	if bool(item.get("preview", false)):
+		var marker: Label = Art.label(panel, "预览", Rect2(358, 8, 58, 22), 15, MUTED, true)
+		marker.name = "PreviewMarker"
+	Art.divider(panel, Rect2(27, 194, 386, 10))
+	var stats: Label = Art.label(panel, str(item.stats), Rect2(20, 209, 400, 34), 22, CREAM, true)
+	stats.name = "SkillStats"
+	Art.divider(panel, Rect2(27, 246, 386, 8))
+	# Establish wrapping before text so intrinsic line width cannot resize the card.
+	# The two-line area ends 26 px above the stone frame's bottom edge.
+	var description: Label = Art.label(panel, "", Rect2(26, 258, 388, 56), 19, CREAM, true)
+	description.name = "SkillDescription"
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.max_lines_visible = 2
+	description.clip_text = true
+	description.text = str(item.description)
+	description.size = Vector2(388, 56)
+	return panel
+
+func _preview_card(item: Dictionary, rectangle: Rect2, direction: int) -> Control:
+	var panel: Panel = Art.panel(_carousel, rectangle)
+	panel.name = "PreviousSkillCard" if direction < 0 else "NextSkillCard"
+	Art.picture(panel, _texture(item), Rect2(34, 22, 137, 137))
+	Art.label(panel, item.name, Rect2(10, 159, 185, 39), 27 if str(item.name).length() < 4 else 24, CREAM, true)
+	var tags: Array = item.tags
+	for index: int in range(mini(2, tags.size())):
+		_badge(panel, str(tags[index]), Rect2(18 + index * 87, 205, 81, 29), false)
+	# The whole small card browses; its label and image remain purely decorative.
+	var target: Button = Button.new()
+	target.flat = true
+	target.focus_mode = Control.FOCUS_NONE
+	target.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	target.tooltip_text = "查看" + str(item.name)
+	var empty: StyleBoxEmpty = StyleBoxEmpty.new()
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		target.add_theme_stylebox_override(state, empty)
+	Art.put(target, panel, Rect2(0, 0, rectangle.size.x, rectangle.size.y))
+	target.pressed.connect(func() -> void: browse(direction))
+	return panel
+
+func _rebuild_slots() -> void:
+	_clear_children(_slots)
+	_slot_buttons.clear()
+	var definitions: Array[Dictionary] = [
+		{"slot": "passive", "label": "被动"},
+		{"slot": "damage", "label": "伤害"},
+		{"slot": "buff", "label": "增益"},
+		{"slot": "mobility", "label": "位移"},
+	]
+	for index: int in range(definitions.size()):
+		var slot: String = definitions[index].slot
+		var current: Dictionary = Catalog.current_slot(slot)
+		var rectangle: Rect2 = Rect2(226 + index * 213, 505, 198, 92)
+		var button: Button = Art.button(_slots, "", rectangle, slot == active_slot)
+		button.name = "SkillSlot" + slot.capitalize()
+		button.tooltip_text = str(definitions[index].label) + "技能"
+		button.pressed.connect(func() -> void: select_slot(slot))
+		Art.picture(button, _texture(current), Rect2(4, 7, 78, 78))
+		Art.label(button, str(definitions[index].label), Rect2(86, 10, 102, 27), 20, CREAM, true)
+		Art.divider(button, Rect2(94, 40, 86, 8))
+		var current_name: Label = Art.label(button, str(current.name), Rect2(85, 53, 103, 29), 22, CREAM, true)
+		current_name.name = "CurrentSlotName"
+		_slot_buttons[slot] = button
+
+func _badge(parent: Control, value: String, rectangle: Rect2, gold_fill: bool) -> void:
+	var panel: Panel = Panel.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color("e6bd64") if gold_fill else Color("294235")
+	style.border_color = Color("ffdf88")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(5)
+	style.shadow_color = Color(0.02, 0.08, 0.04, 0.28)
+	style.shadow_size = 2
+	style.shadow_offset = Vector2(0, 2)
+	panel.add_theme_stylebox_override("panel", style)
+	Art.put(panel, parent, rectangle)
+	var font_size: int = 24 if gold_fill else (18 if rectangle.size.y < 32 else 21)
+	Art.label(panel, value, Rect2(3, -1, rectangle.size.x - 6, rectangle.size.y + 1), font_size, Color("233629") if gold_fill else CREAM, true)
+
+func _texture(item: Dictionary) -> Texture2D:
+	return Art.icon(str(item.icon)) if item.has("icon") else Art.rune_icon(int(item.get("rune", 0)))
+
+func _apply_motion() -> void:
+	if not is_instance_valid(_center):
+		return
+	var remaining: float = pow(1.0 - _transition, 3.0)
+	_center.position = Vector2(420 + remaining * 24.0 * _transition_direction, 125)
+	_center.modulate.a = 1.0 - remaining * 0.35
+	if is_instance_valid(_left):
+		_left.position = Vector2(190 + remaining * 12.0 * _transition_direction, 184)
+		_left.modulate.a = 1.0 - remaining * 0.25
+	if is_instance_valid(_right):
+		_right.position = Vector2(885 + remaining * 12.0 * _transition_direction, 184)
+		_right.modulate.a = 1.0 - remaining * 0.25
+
+func _clear_children(parent: Node) -> void:
+	for child: Node in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()

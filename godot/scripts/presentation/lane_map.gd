@@ -11,8 +11,8 @@ func build(map_definition: LaneDefinition, style_id: String = "fresh_adventure",
 		remove_child(child)
 		child.queue_free()
 	definition = map_definition
-	if style_id == "dark_epic":
-		var dark: Node3D = preload("res://scripts/presentation/dark_lane.gd").new()
+	if style_id == "dark_epic" and style_id in BuildConfig.VISUAL_STYLES:
+		var dark: Node3D = load("res://scripts/presentation/dark_lane.gd").new()
 		add_child(dark)
 		dark.build(definition, material_test)
 		return

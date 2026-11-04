@@ -1,0 +1,14 @@
+Generated with built-in image_gen. Runtime atlas: 3x3, transparent; labels are native Godot UI.
+
+Use case: game sprite atlas asset extraction/redesign. Use the supplied approved UI mockups ONLY as visual style and icon references. Create ONE truly TRANSPARENT square 3 by 3 sprite atlas of exactly NINE isolated game UI assets on a rigorously uniform equal-size grid, with generous empty transparent padding within every cell. No text, labels, numbers, sheet outlines, shadows outside cells or background of any kind. Straight-on orthographic front view, no perspective camera. Each asset centered in its cell, at most 75% of cell width/height. Keep icons fully separate and complete.
+Read order top-left to bottom-right:
+1. Gold sword encircled by two elegant turquoise whirlwind crescent strokes, same recognizable 旋风斩 emblem as the skill reference; no square backing tile.
+2. Bright warm orange fireball with flame trail pointing upper-right; no backing.
+3. Three sharp icy blue ice-arrow shards pointing upper-right; no backing.
+4. Chunky clenched orange/gold fist surrounded by restrained flame tongues, rage ability; no backing.
+5. Blue armored boot angled toward upper-right with three cyan movement streaks, flying kick ability; no backing.
+6. Sculpted crimson red blood droplet with one restrained curved red energy stroke, warrior passive; no backing.
+7. Crossed gold short sword and silver-blue shield, same warrior profession emblem as the profession reference; no backing.
+8. ONE complete stone LEFT pagination button: dark desaturated green-gray octagonal beveled stone tile with a single raised warm-gold LEFT chevron centered on it. Match exactly the chunky stone arrow button in the encyclopedia reference. Entire button fits in its cell, no text or plants.
+9. The matching stone RIGHT pagination button, identical shape, scale, stone shading and gold trim to cell 8 but raised RIGHT chevron.
+Style all nine as cohesive premium playful low-poly fantasy game assets: faceted hand-sculpted planes, creamy gold specular highlights, restrained ambient shading, saturated but readable elemental colors, simple clean silhouettes. Avoid photorealistic materials, shiny plastic, tiny noise, extra runes, extra weapons, complex filigree and UI frames. The two arrow BUTTONS intentionally have their stone base; the seven ability/emblem icons DO NOT have surrounding tiles. Preserve true alpha transparency. Output one square sprite atlas only, exactly 3 equal columns and 3 equal rows.

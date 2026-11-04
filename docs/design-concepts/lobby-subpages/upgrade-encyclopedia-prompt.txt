@@ -1,0 +1,20 @@
+Tool: built-in image_gen (reference-based redesign).
+Reference: docs/design-concepts/home-ui/d-rune-forest.png
+
+Use case: ui-mockup.
+Asset type: a finished high-fidelity landscape mobile game secondary-menu UI concept, one standalone screen at 16:9, ideally 2048x1152.
+Edit/redesign the supplied main lobby reference image into a new secondary menu for the same Chinese game 不服 SOLO. The input is the visual identity and material reference. Keep its premium playful low-poly forest fantasy, faceted dark slate stone panels, moss only at corners, thin warm gold edges, emerald crystals, cream Chinese lettering, chunky 3D pictogram icons, soft forest daylight and the cute armored knight identity. Replace the main lobby composition completely with the specified secondary-page composition, while retaining a softly defocused forest and floating-island background as depth around the panel. Use spacious professional game UI hierarchy, quiet dark readable interiors, touch-friendly controls, large legible Simplified Chinese, precise alignment. Emerald is selection/action, warm gold is title/emphasis. Do not let decoration overpower content.
+Shared shell: generous safe margins, compact small 不服 SOLO wordmark in the upper-left header, an inset stone back control labelled 返回, clear page title across the header, three compact navigation tabs along the bottom labelled 职业, 技能, 强化图鉴 with only this screen's tab highlighted. No device bezel, no collage, no annotations, no watermark, no currencies, purchase buttons, rarity stars, red notification badges, account level, gacha or invented English labels. All quoted Chinese must be exact and easily readable. Render only the explicitly provided UI copy. 
+Primary request: create the 强化图鉴 page, a readable encyclopedia of in-run upgrade cards. This is a browse-and-read page, not a choose-one battle modal and not a card shop.
+Header page title 强化图鉴; a small secondary count 18 张强化 (total catalog count, never collection progress). Under header a row of five tabs 全部 (selected), 攻击, 技能, 生存, 机动.
+Main layout: left 64% a two-row three-column grid of exactly six generously sized rune-stone cards; right 31% a tall selected-card detail tablet. Each small card has a prominent chunky 3D emblem in its upper half and one large title and one short effect line below, NO star ratings, no ownership counts:
+攻击强化 — 攻击力 +15% (gold sword)
+普攻强化 — 普攻伤害 +25% (crossed blades)
+狂热 — 攻速 +20% (orange flame gauntlet)
+技能强化 — 伤害技能 +30% (cyan magic sword)
+范围扩张 — 基础尺寸 +50% (mint concentric expanding arcs around gemstone)
+坚甲 — 护甲 +30 (heavy shield).
+The 范围扩张 card in the second-row middle is selected with a restrained emerald border and tiny corner checkmark; all others remain ordinary dark stone, not disabled or differently rare.
+Right detail: enlarged mint expanding-arcs icon, clear heading 范围扩张, tag 技能强化, very large +50%, caption 伤害技能基础尺寸, gold separator, two short rows 适用：范围技能 and 每层最多选择 2 次. At the bottom a modest informational plaque reading 升级时三选一获得 and 仅本层生效. Do not put an equip, purchase, draw, upgrade or choose button on this encyclopedia. Bottom navigation 强化图鉴 selected.
+All cards use the same visual rarity/quality. Maintain readable text, generous gutters and crisp stone silhouettes; decorative cracks only around borders.
+
