@@ -3,10 +3,12 @@ extends Control
 ## Shared header, return control and navigation; each page owns only its content.
 
 signal closed
+signal profession_selected(id: String)
 
 const Art = preload("res://scripts/ui/lobby_page_art.gd")
 const TITLES: Dictionary = {&"class": "职业选择", &"skills": "技能选择", &"cards": "强化图鉴"}
 var active_section: StringName = &"class"
+var selected_profession: String = "warrior"
 var content: Control
 var _pages: Dictionary = {}
 var _title: Label
@@ -64,8 +66,13 @@ func show_section(section: StringName) -> void:
 	if not _pages.has(section):
 		var page: Control
 		match section:
-			&"class": page = LobbyProfessionPage.new()
-			&"skills": page = LobbySkillsPage.new()
+			&"class":
+				page = LobbyProfessionPage.new()
+				page.selected_profession = selected_profession
+				page.preview_changed.connect(set_profession)
+			&"skills":
+				page = LobbySkillsPage.new()
+				page.profession_id = selected_profession
 			&"cards": page = LobbyCardsPage.new()
 		Art.put(page, self, Rect2(0, 0, 1280, 620))
 		# Content is always behind the shared chrome and cannot cover its input.
@@ -79,6 +86,16 @@ func show_section(section: StringName) -> void:
 		var button: Button = _nav[key]
 		for state: String in ["normal", "hover", "pressed", "focus"]:
 			button.add_theme_stylebox_override(state, LobbyRuneArt.style(LobbyRuneArt.bar(key == section), Color(1.12, 1.10, 1.04) if state in ["hover", "focus"] else Color.WHITE))
+
+func set_profession(id: String) -> void:
+	if not ProfessionCatalog.is_available(id) or selected_profession == id:
+		return
+	selected_profession = id
+	if _pages.has(&"class"):
+		_pages[&"class"].show_profession(id)
+	if _pages.has(&"skills"):
+		_pages[&"skills"].set_profession(id)
+	profession_selected.emit(id)
 
 func set_motion_active(active: bool) -> void:
 	_motion_active = active

@@ -1,14 +1,16 @@
 class_name LobbySkillsPage
 extends Control
-## A browsable skill carousel. The four slots always show the current warrior loadout.
+## A browsable skill carousel: profession passive plus the three current active skills.
 
 const Catalog = preload("res://scripts/ui/lobby_skill_catalog.gd")
 const Art = preload("res://scripts/ui/lobby_page_art.gd")
+const GoldOutline: Shader = preload("res://assets/shaders/lobby_stone_gold_outline.gdshader")
 const CREAM: Color = Color("fff5d4")
 const GOLD: Color = Color("ffda79")
 const MUTED: Color = Color("d6dfb8")
 
 var active_slot: String = "damage"
+var profession_id: String = "warrior"
 var preview_index: int = 0
 var _items: Array[Dictionary] = []
 var _carousel: Control
@@ -41,6 +43,13 @@ func set_motion_active(active: bool) -> void:
 		_transition = 1.0
 		_apply_motion()
 
+func set_profession(id: String) -> void:
+	if profession_id == id or not ProfessionCatalog.is_available(id):
+		return
+	profession_id = id
+	if is_node_ready():
+		_rebuild()
+
 func advance(delta: float) -> void:
 	if not _motion_active or not is_visible_in_tree():
 		return
@@ -70,7 +79,7 @@ func current_preview() -> Dictionary:
 	return _items[preview_index].duplicate(true) if not _items.is_empty() else {}
 
 func _rebuild() -> void:
-	_items = Catalog.slot_items(active_slot)
+	_items = Catalog.slot_items(active_slot, profession_id)
 	preview_index = posmod(preview_index, _items.size())
 	_rebuild_carousel()
 	_rebuild_slots()
@@ -99,11 +108,17 @@ func _rebuild_carousel() -> void:
 func _detail_card(item: Dictionary) -> Control:
 	var panel: Panel = Art.panel(_carousel, Rect2(420, 125, 440, 340))
 	panel.name = "SelectedSkillCard"
+	var outline: TextureRect = Art.picture(panel, LobbyRuneArt.PANEL, Rect2(0, 0, 440, 340))
+	outline.name = "SelectedSkillGoldOutline"
+	outline.stretch_mode = TextureRect.STRETCH_SCALE
+	var outline_material: ShaderMaterial = ShaderMaterial.new()
+	outline_material.shader = GoldOutline
+	outline.material = outline_material
 	Art.picture(panel, _texture(item), Rect2(20, 28, 160, 160))
 	var title_size: int = 35 if str(item.name).length() <= 3 else 30
-	var title: Label = Art.label(panel, item.name, Rect2(194, 30, 225, 51), title_size, CREAM)
+	var title: Label = Art.label(panel, _spaced(str(item.name)), Rect2(194, 30, 225, 51), title_size, CREAM)
 	title.name = "SkillName"
-	_badge(panel, str(item.badge), Rect2(195, 91, 214, 38), true)
+	_badge(panel, str(item.badge), Rect2(195, 91, 184, 38), true)
 	var tags: Array = item.tags
 	for index: int in range(mini(2, tags.size())):
 		_badge(panel, str(tags[index]), Rect2(195 + index * 108, 143, 99, 35), false)
@@ -111,18 +126,20 @@ func _detail_card(item: Dictionary) -> Control:
 		var marker: Label = Art.label(panel, "预览", Rect2(358, 8, 58, 22), 15, MUTED, true)
 		marker.name = "PreviewMarker"
 	Art.divider(panel, Rect2(27, 194, 386, 10))
-	var stats: Label = Art.label(panel, str(item.stats), Rect2(20, 209, 400, 34), 22, CREAM, true)
+	var stats: Label = Art.label(panel, str(item.stats), Rect2(20, 203, 400, 34), 22, CREAM, true)
 	stats.name = "SkillStats"
 	Art.divider(panel, Rect2(27, 246, 386, 8))
 	# Establish wrapping before text so intrinsic line width cannot resize the card.
-	# The two-line area ends 26 px above the stone frame's bottom edge.
-	var description: Label = Art.label(panel, "", Rect2(26, 258, 388, 56), 19, CREAM, true)
+	# Two bold CJK lines need 62 px including spacing; leave 18 px inside the frame.
+	var description: Label = Art.label(panel, "", Rect2(26, 258, 388, 64), 19, CREAM, true)
 	description.name = "SkillDescription"
+	description.add_theme_font_override("font", Art.BOLD)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	description.max_lines_visible = 2
 	description.clip_text = true
 	description.text = str(item.description)
-	description.size = Vector2(388, 56)
+	description.size = Vector2(388, 64)
 	return panel
 
 func _preview_card(item: Dictionary, rectangle: Rect2, direction: int) -> Control:
@@ -157,20 +174,26 @@ func _rebuild_slots() -> void:
 	]
 	for index: int in range(definitions.size()):
 		var slot: String = definitions[index].slot
-		var current: Dictionary = Catalog.current_slot(slot)
-		var rectangle: Rect2 = Rect2(226 + index * 213, 505, 198, 92)
+		var current: Dictionary = Catalog.current_slot(slot, profession_id)
+		var rectangle: Rect2 = Rect2(238 + index * 209, 493, 188, 88)
 		var button: Button = Art.button(_slots, "", rectangle, slot == active_slot)
 		button.name = "SkillSlot" + slot.capitalize()
 		button.tooltip_text = str(definitions[index].label) + "技能"
 		button.pressed.connect(func() -> void: select_slot(slot))
-		Art.picture(button, _texture(current), Rect2(4, 7, 78, 78))
-		Art.label(button, str(definitions[index].label), Rect2(86, 10, 102, 27), 20, CREAM, true)
-		Art.divider(button, Rect2(94, 40, 86, 8))
-		var current_name: Label = Art.label(button, str(current.name), Rect2(85, 53, 103, 29), 22, CREAM, true)
+		Art.picture(button, _texture(current), Rect2(4, 6, 76, 76))
+		Art.label(button, str(definitions[index].label), Rect2(82, 7, 99, 27), 20, CREAM, true)
+		_slot_divider(button, Vector2(109, 41), 46.0)
+		var current_name: Label = Art.label(button, str(current.name), Rect2(81, 46, 101, 30), 22, CREAM, true)
 		current_name.name = "CurrentSlotName"
 		_slot_buttons[slot] = button
 
 func _badge(parent: Control, value: String, rectangle: Rect2, gold_fill: bool) -> void:
+	if gold_fill:
+		var badge: LobbySkillBadge = LobbySkillBadge.new()
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Art.put(badge, parent, rectangle)
+		Art.label(badge, value, Rect2(5, -1, rectangle.size.x - 10, rectangle.size.y + 1), 24, Color("233629"), true)
+		return
 	var panel: Panel = Panel.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style: StyleBoxFlat = StyleBoxFlat.new()
@@ -185,6 +208,30 @@ func _badge(parent: Control, value: String, rectangle: Rect2, gold_fill: bool) -
 	Art.put(panel, parent, rectangle)
 	var font_size: int = 24 if gold_fill else (18 if rectangle.size.y < 32 else 21)
 	Art.label(panel, value, Rect2(3, -1, rectangle.size.x - 6, rectangle.size.y + 1), font_size, Color("233629") if gold_fill else CREAM, true)
+
+func _spaced(value: String) -> String:
+	var spaced: String = ""
+	for index: int in range(value.length()):
+		if index > 0:
+			spaced += " "
+		spaced += value[index]
+	return spaced
+
+func _slot_divider(parent: Control, point: Vector2, width: float) -> void:
+	var left: ColorRect = ColorRect.new()
+	left.color = GOLD
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Art.put(left, parent, Rect2(point, Vector2(width * 0.5 - 4.0, 1.0)))
+	var right: ColorRect = ColorRect.new()
+	right.color = GOLD
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Art.put(right, parent, Rect2(point + Vector2(width * 0.5 + 4.0, 0), Vector2(width * 0.5 - 4.0, 1.0)))
+	var diamond: ColorRect = ColorRect.new()
+	diamond.color = GOLD
+	diamond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Art.put(diamond, parent, Rect2(point + Vector2(width * 0.5 - 3.0, -3.0), Vector2(6, 6)))
+	diamond.pivot_offset = Vector2(3, 3)
+	diamond.rotation = PI * 0.25
 
 func _texture(item: Dictionary) -> Texture2D:
 	return Art.icon(str(item.icon)) if item.has("icon") else Art.rune_icon(int(item.get("rune", 0)))

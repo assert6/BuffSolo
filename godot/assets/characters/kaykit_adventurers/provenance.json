@@ -1,0 +1,122 @@
+{
+  "author": "Kay Lousberg",
+  "license": "CC0-1.0",
+  "version": "2.0 FREE",
+  "source": "https://kaylousberg.itch.io/kaykit-adventurers",
+  "free_ranger_release_note": "https://itch.io/e/35257060/kay-lousberg-updated-kaykit-character-pack-adventurers",
+  "archive_filename": "KayKit_Adventurers_2.0_FREE.zip",
+  "archive_sha256": "abe48f4763fba0896bab486ee9e6d08ca6b5b3884b9601f235c8847ae94dc479",
+  "archive_bytes": 13024345,
+  "models": {
+    "Mage": {
+      "source_character": "Mage.glb",
+      "source_sha256": "1f7d891bde50b879c70965f155b7b765b166dc3f8518e5abb86c0002f191a26e",
+      "output_sha256": "4062b1c15dca3ebf0ba747cd36e45995bb265e662754f0140f286be107f4436f",
+      "source_bytes": 352472,
+      "output_bytes": 496432,
+      "selected_animation_buffer_bytes": 66848,
+      "clips": [
+        "Idle_A",
+        "Idle_B",
+        "Interact",
+        "Running_B",
+        "Walking_A"
+      ],
+      "attachment_bones": [
+        "handslot.l",
+        "handslot.r"
+      ],
+      "geometry_skin_material_texture_preserved": true
+    },
+    "Rogue": {
+      "source_character": "Rogue_Hooded.glb",
+      "source_sha256": "e8f3233c6db190506fbef3ad855683e6cb8bd7350de637d923e14a08aef088dc",
+      "output_sha256": "b399ac5ea4580ae3d3d3a1a7985cc33082e1f94d6aaaf1f3df5020a10ada5288",
+      "source_bytes": 381432,
+      "output_bytes": 525396,
+      "selected_animation_buffer_bytes": 66848,
+      "clips": [
+        "Idle_A",
+        "Idle_B",
+        "Interact",
+        "Running_B",
+        "Walking_A"
+      ],
+      "attachment_bones": [
+        "handslot.l",
+        "handslot.r"
+      ],
+      "geometry_skin_material_texture_preserved": true
+    },
+    "Ranger": {
+      "source_character": "Ranger.glb",
+      "source_sha256": "3a0b0166b9d61d58dcaaa739c3cc0538be46e00d2928dd5cb513d9a41770d2e9",
+      "output_sha256": "dcdfd0155da3687465f85e2ab66cd657cb75a3440134e0cac9a1130bcee7125c",
+      "source_bytes": 484712,
+      "output_bytes": 628672,
+      "selected_animation_buffer_bytes": 66848,
+      "clips": [
+        "Idle_A",
+        "Idle_B",
+        "Interact",
+        "Running_B",
+        "Walking_A"
+      ],
+      "attachment_bones": [
+        "handslot.r",
+        "handslot.l"
+      ],
+      "geometry_skin_material_texture_preserved": true
+    }
+  },
+  "accessories": [
+    "staff",
+    "wand",
+    "dagger",
+    "bow_withString",
+    "quiver",
+    "arrow_bow_bundle"
+  ],
+  "accessory_dependencies": [
+    "LICENSE.txt",
+    "arrow_bow_bundle.bin",
+    "arrow_bow_bundle.gltf",
+    "bow_withString.bin",
+    "bow_withString.gltf",
+    "dagger.bin",
+    "dagger.gltf",
+    "mage_texture.png",
+    "quiver.bin",
+    "quiver.gltf",
+    "ranger_texture.png",
+    "rogue_texture.png",
+    "staff.bin",
+    "staff.gltf",
+    "wand.bin",
+    "wand.gltf"
+  ],
+  "runtime_asset_sha256": {
+    "LICENSE.txt": "d4adc31660d1db22eb60eba648e01db41577548f6fa1a3576cb4a6283dae0a58",
+    "Mage.glb": "4062b1c15dca3ebf0ba747cd36e45995bb265e662754f0140f286be107f4436f",
+    "Ranger.glb": "dcdfd0155da3687465f85e2ab66cd657cb75a3440134e0cac9a1130bcee7125c",
+    "Rogue.glb": "b399ac5ea4580ae3d3d3a1a7985cc33082e1f94d6aaaf1f3df5020a10ada5288",
+    "arrow_bow_bundle.bin": "a2b181785297befb8b9e4a48141fdc627162aa3ceaf35f363a33998ed6cdab45",
+    "arrow_bow_bundle.gltf": "bdff6b1f573110f1704d4e33201600bba6140c7d750f928ebf6037feb1c16b24",
+    "bow_withString.bin": "2ae583e6089eddf48f78ddffe1decd4b05f9d9ce47360a113d44856946d78d5a",
+    "bow_withString.gltf": "c55e025638cfbdac33e117a83abac8d01b8d7056a0f7514c72daf937512de932",
+    "dagger.bin": "da7857e41d902cdd39e894563a544719901a9af55053f2b96b21019ed6717677",
+    "dagger.gltf": "db324dd13443d48b736fe4dba5e24090f4b476dd8d9ee53cf7c6718f00c47e1a",
+    "mage_texture.png": "9ef9672e93b231fc4e0e19238edfae3be22513aaf634df1898f45842ce6e4b5f",
+    "quiver.bin": "2091b19054c9b97d5ebd71329ed78068ae9825a0aedf18ae8b6302f6cec97969",
+    "quiver.gltf": "543c2abf89eee3bf8a3e1a4d066fd47e105c65b318c3f48e0dbc20dfb027dcf4",
+    "ranger_texture.png": "639cd0ba5106fbdf65370b52b9290091d3bd92fe267693abc8dc474471bb800f",
+    "rogue_texture.png": "2e2fc741e20e7e2c85b176c8143b49b769bca0d2ed1a1cfc1807a758a0e4d3e1",
+    "staff.bin": "578911e8317bfceb428f801ea2701c8ab4e06cce70beeeaaf965ee9a7186ca62",
+    "staff.gltf": "25646537632555f2a4e5ae90320bce251bbc5af541e8897960ad4514122110b9",
+    "wand.bin": "abdecfe3fa864286eb91a9befd5c455770a5443dc01fa22052c634702d0e698a",
+    "wand.gltf": "6392f619655a0869a5255dc9702e50027c72c19de6b17b3eecec1492bfd2a800"
+  },
+  "modifications": "Only five Rig_Medium animation clips merged by target node name. Original mesh geometry, nodes, skinning, materials, embedded textures and accessory bytes unchanged. Rogue.glb is the official Rogue_Hooded.glb variant. No paid content.",
+  "rig_notes": "All three characters expose handslot.r and handslot.l; there is no backslot. A quiver needs an explicit chest-relative attachment transform in presentation code.",
+  "reimport": "python3 tools/import_kaykit_adventurers.py"
+}

@@ -1,6 +1,6 @@
 class_name HeroView
 extends Node3D
-## 两套战士骨架共享动作时序；所有跳跃、旋转和挥剑仅影响表现。
+## 职业模型共享动作时序；所有跳跃、旋转和出手仅影响表现。
 
 var movement_speed: float = 0.0
 var facing_direction: Vector2 = Vector2.RIGHT
@@ -12,6 +12,7 @@ var _right_arm: Node3D
 var _phase: float = 0.0
 var _cape: Node3D
 var style_id: String = "fresh_adventure"
+var profession_id: String = "warrior"
 var _kaykit: KayKitCharacter
 var _crimson: Node3D
 var _ring: MeshInstance3D
@@ -29,7 +30,15 @@ var _death_base: Transform3D
 
 
 func _ready() -> void:
-	_build_fresh()
+	set_style(style_id)
+
+
+func set_profession(value: String) -> void:
+	if not KayKitCharacter.supports_character(value) or profession_id == value:
+		return
+	profession_id = value
+	if is_node_ready():
+		set_style(style_id)
 
 
 func set_style(value: String) -> void:
@@ -37,6 +46,8 @@ func set_style(value: String) -> void:
 		value = "fresh_adventure"
 	cancel_combat()
 	style_id = value
+	if not is_inside_tree():
+		return
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -44,7 +55,7 @@ func set_style(value: String) -> void:
 	_kaykit = null
 	_crimson = null
 	_ring = null
-	if value == "dark_epic":
+	if value == "dark_epic" and profession_id == "warrior":
 		_build_dark()
 	else:
 		_build_fresh()
@@ -84,7 +95,8 @@ func _build_fresh() -> void:
 	_body = Node3D.new()
 	add_child(_body)
 	_kaykit = KayKitCharacter.new()
-	_kaykit.name = "KayKitKnight"
+	_kaykit.character_id = profession_id
+	_kaykit.name = "KayKitKnight" if profession_id == "warrior" else "KayKit_" + profession_id
 	_kaykit.rotation.y = PI
 	_kaykit.scale = Vector3.ONE * 0.76
 	_kaykit.position.y = 0.15
@@ -130,7 +142,9 @@ func play_combat(event: Dictionary) -> void:
 	if kind not in ["attack_start", "attack", "cast"]:
 		return
 	var visual: String = str(event.get("visual", "sword" if kind.begins_with("attack") else ""))
-	if visual not in ["sword", "whirlwind", "rage", "flying_kick"]:
+	if visual == "projectile":
+		visual = "bow_shot" if str(event.get("profession_id", profession_id)) == "archer" else "magic_shot"
+	if visual not in ["sword", "whirlwind", "rage", "flying_kick", "magic_shot", "bow_shot"]:
 		return
 	_dash_visual_offset = Vector3.ZERO
 	if visual == "flying_kick":
@@ -141,7 +155,7 @@ func play_combat(event: Dictionary) -> void:
 	_combat_visual = visual
 	_combat_stage = "windup" if kind == "attack_start" else "active"
 	_combat_time = 0.0
-	var defaults: Dictionary = {"sword": 0.30, "whirlwind": 0.52, "rage": 0.45, "flying_kick": 0.38}
+	var defaults: Dictionary = {"sword": 0.30, "whirlwind": 0.52, "rage": 0.45, "flying_kick": 0.38, "magic_shot": 0.28, "bow_shot": 0.24}
 	_combat_duration = maxf(0.06, float(event.get("duration", defaults[visual])))
 	var direction: Vector2 = event.get("direction", facing_direction)
 	_combat_direction = direction.normalized() if direction.is_finite() and direction.length_squared() > 0.0001 else facing_direction
@@ -202,7 +216,9 @@ func _advance_combat(delta: float) -> void:
 			direction = _combat_direction
 			var visual: String = _combat_visual
 			var pose_phase: float = phase
-			if _combat_stage == "windup":
+			if _combat_stage == "windup" and visual in ["magic_shot", "bow_shot"]:
+				visual += "_ready"
+			elif _combat_stage == "windup":
 				# The last part of the accepted windup crosses the blade into the
 				# hit pose. The damage event continues from there into recovery.
 				visual = "sword_ready" if phase <= 0.7 else "sword"

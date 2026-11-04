@@ -1,6 +1,6 @@
 class_name LobbyKnight
 extends Node3D
-## KayKit 2.0 knight: original skinning and authored animation, shared with training.
+## KayKit character display: one actor and the author's idle/interaction clips.
 
 var actor: KayKitCharacter
 var phase: float = 0.0
@@ -16,6 +16,17 @@ func _ready() -> void:
 	actor.rotation.y = PI - 0.25
 	actor.position.y = 0.035
 	add_child(actor)
+
+func show_profession(id: String) -> void:
+	if not KayKitCharacter.supports_character(id) or actor.character_id == id:
+		return
+	reaction_left = 0.0
+	departing = false
+	departure_time = 0.0
+	phase = 0.0
+	actor.set_character(id)
+	actor.scale = Vector3.ONE * (1.05 if id == "mage" else 1.296)
+	actor.rotation.y = PI - 0.25
 
 func _build_paving() -> void:
 	var shadow: MeshInstance3D = MeshInstance3D.new()

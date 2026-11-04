@@ -28,6 +28,8 @@ var _manual_pause: bool = false
 var _mission_label: Label
 var _progress_label: Label
 var _boss_label: Label
+var _boss_locator: Label
+var _boss_position: Vector2 = Vector2.INF
 var _battle_panel: PanelContainer
 var _battle_modal_kind: String = ""
 var _draft_signature: String = ""
@@ -115,7 +117,7 @@ func _build_top() -> void:
 	var mission: PanelContainer = _panel()
 	_place(mission, Vector2(0.5, 0.0), Vector2(-180.0, 22.0), Vector2(360.0, 77.0))
 	var mission_box: VBoxContainer = _vbox(mission, 1)
-	_mission_label = _label(mission_box, "第 1 层 · 战士", 18, ACCENT)
+	_mission_label = _label(mission_box, "第 1 层 · 秘境爬层", 18, ACCENT)
 	_mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_timer_label = _label(mission_box, "05:00  ·  击败 Boss", 12, MUTED)
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -174,6 +176,16 @@ func _build_controls() -> void:
 	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(_boss_label, Vector2(0.5, 0), Vector2(-240, 105), Vector2(480, 50))
+	_boss_locator = Label.new()
+	_boss_locator.name = "BossLocator"
+	_boss_locator.add_theme_font_size_override("font_size", 16)
+	_boss_locator.add_theme_color_override("font_color", Color("ffe39a"))
+	_boss_locator.add_theme_color_override("font_shadow_color", Color("16221f"))
+	_boss_locator.add_theme_constant_override("shadow_offset_y", 2)
+	_boss_locator.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_locator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_boss_locator, Vector2(0.5, 0), Vector2(-240, 157), Vector2(480, 30))
+	_boss_locator.hide()
 
 
 func _build_overlays() -> void:
@@ -277,6 +289,7 @@ func _add_skill(parent: Control, point: Vector2, dimensions: Vector2, title: Str
 	skill.hotkey = hotkey
 	skill.accent = color
 	skill.hold_action = slot == "attack"
+	skill.icon_id = "sword" if skill.hold_action else str(BattleCatalog.warrior_loadout().get(slot, "sword"))
 	parent.add_child(skill)
 	_skill_buttons[slot] = skill
 	if skill.hold_action:
@@ -387,12 +400,22 @@ func update_battle(state: Dictionary) -> void:
 	_timer_label.text = "%02d:%02d  ·  守住核心，击败 Boss" % [remaining / 60, remaining % 60]
 	hero_health_bar.set_health(float(state.get("hero_hp", 1100.0)), float(state.get("max_hp", 1100.0)))
 	var level: int = int(state.get("level", 1))
-	hero_health_bar.set_level(level)
+	var profession_id: String = str(state.get("profession_id", "warrior"))
+	var profession_name: String = str(ProfessionCatalog.definition(profession_id).name)
+	hero_health_bar.set_level(level, profession_id)
 	var respawn: float = float(state.get("respawn_left", 0.0))
-	_progress_label.text = "战士 Lv.%d  ·  经验 %d / %d\n我方核心  %d / %d" % [level, int(state.get("xp", 0)), int(state.get("xp_needed", 20)), int(state.get("core_hp", 0)), int(state.get("core_max_hp", 0))]
+	_progress_label.text = "%s Lv.%d  ·  经验 %d / %d\n我方核心  %d / %d" % [profession_name, level, int(state.get("xp", 0)), int(state.get("xp_needed", 20)), int(state.get("core_hp", 0)), int(state.get("core_max_hp", 0))]
 	if respawn > 0.0:
 		_progress_label.text += "\n%.1f 秒后满血复活" % respawn
 	var boss_state: String = str(state.get("boss_state", "waiting"))
+	_boss_position = Vector2.INF
+	if boss_state == "active" and str(state.get("result", "")).is_empty():
+		for unit: Dictionary in state.get("units", []):
+			if unit.get("kind", "") == "boss" and float(unit.get("hp", 0.0)) > 0.0:
+				_boss_position = unit.position
+				break
+	if not _boss_position.is_finite():
+		_boss_locator.hide()
 	if boss_state == "active":
 		_boss_label.text = "丛林巨兽  ·  阶段 %d\n%d / %d" % [int(state.get("boss_phase", 1)), int(state.get("boss_hp", 0)), int(state.get("boss_max_hp", 0))]
 	elif boss_state == "warning":
@@ -407,14 +430,36 @@ func update_battle(state: Dictionary) -> void:
 			var data: Dictionary = info[slot]
 			var button: BattleSkillButton = _skill_buttons[slot]
 			button.title = str(data.get("name", slot))
+			button.icon_id = str(data.get("id", button.icon_id))
 			button.cooldown = float(data.get("cooldown", 0.0))
+			button.cooldown_duration = float(data.get("duration", 0.0))
 			button.refresh()
+	var attack_button: BattleSkillButton = _skill_buttons.attack
+	attack_button.icon_id = str({"warrior": "sword", "assassin": "daggers", "mage": "wand", "archer": "bow"}.get(state.get("profession_id", "warrior"), "sword"))
+	attack_button.refresh()
 	var can_act: bool = respawn <= 0.0 and str(state.get("result", "")).is_empty()
 	if _combat_enabled != can_act:
 		_combat_enabled = can_act
 		if not can_act:
 			clear_combat_input()
 		_update_input_enabled()
+
+
+func update_boss_locator(camera: Camera3D, hero_position: Vector2) -> void:
+	if not _boss_position.is_finite():
+		_boss_locator.hide()
+		return
+	var point: Vector3 = Vector3(_boss_position.x, 1.5, _boss_position.y)
+	if camera.is_position_in_frustum(point):
+		_boss_locator.hide()
+		return
+	var direction: Vector2 = camera.unproject_position(point) - camera.get_viewport().get_visible_rect().get_center()
+	if camera.is_position_behind(point):
+		direction = -direction
+	var directions: Array[String] = ["右", "右下", "下", "左下", "左", "左上", "上", "右上"]
+	var index: int = posmod(roundi(direction.angle() / (PI / 4.0)), 8)
+	_boss_locator.text = "Boss 在%s方 · 距离 %d 米" % [directions[index], ceili(hero_position.distance_to(_boss_position))]
+	_boss_locator.show()
 
 
 func show_card_choices(options: Array) -> void:

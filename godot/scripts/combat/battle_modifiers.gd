@@ -2,6 +2,8 @@ class_name BattleModifiers
 extends RefCounted
 ## Cards contribute typed modifiers; derived stats are rebuilt, never compounded in place.
 
+const Professions = preload("res://scripts/combat/profession_catalog.gd")
+
 var counts: Dictionary = {}
 var values: Dictionary = {}
 
@@ -26,14 +28,18 @@ func multiplier(stat: String) -> float:
 func cooldown(slot: String, base: float) -> float:
 	return maxf(0.5, base * maxf(0.25, multiplier("global_cooldown") * multiplier(slot + "_cooldown")))
 
-func hero_stats(level: int) -> Dictionary:
+func hero_stats(level: int, profession_id: String = "warrior") -> Dictionary:
+	var base: Dictionary = Professions.level_stats(profession_id, level)
+	var speed_multiplier: float = minf(1.8, 1.0 + bonus("move_speed"))
 	return {
-		"max_hp": (1100.0 + 90.0 * (level - 1)) * (1.0 + bonus("health")),
-		"attack": (90.0 + 7.0 * (level - 1)) * (1.0 + bonus("attack")),
-		"armor": 80.0 + 5.0 * (level - 1) + bonus("armor"),
-		"resistance": 50.0 + 3.0 * (level - 1) + bonus("resistance"),
-		"attack_speed": minf(3.0, 1.0 + 0.01 * (level - 1) + bonus("attack_speed")),
+		"max_hp": float(base.max_hp) * (1.0 + bonus("health")),
+		"base_attack": float(base.attack),
+		"attack": float(base.attack) * (1.0 + bonus("attack")),
+		"armor": float(base.armor) + bonus("armor"),
+		"attack_speed": minf(3.0, float(base.attack_speed) * (1.0 + float(base.attack_speed_bonus) + bonus("attack_speed"))),
 		"crit": minf(1.0, 0.05 + bonus("crit")),
 		"crit_damage": 1.5 + bonus("crit_damage"),
-		"move_speed_multiplier": minf(1.8, 1.0 + bonus("move_speed")),
+		"move_speed_multiplier": speed_multiplier,
+		"move_speed": float(base.move_speed) * speed_multiplier,
+		"basic_range": float(base.basic_range),
 	}

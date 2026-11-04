@@ -46,6 +46,40 @@ func _run() -> void:
 	check(paused and app.hud._battle_modal_kind == "result", "timeout opens actionable result")
 	app.reset_training()
 	check(not paused and app.battle.level == 1 and app.battle.modifiers.counts.is_empty() and app.battle.elapsed == 0, "retry resets complete battle and modal state")
+	# Real tower kills award XP and open drafts; the Boss must survive that pause
+	# and remain discoverable when the hero has already advanced to the inner tower.
+	app.movement.position = Vector2(18, 0)
+	app.battle.hero_position = app.movement.position
+	app.camera_rig.position = app._camera_target()
+	for unit: Dictionary in app.battle.units:
+		if unit.kind == "tower":
+			app.battle._damage_unit(unit, 100000.0, true, 0)
+	for i: int in range(70):
+		while not app.battle.draft_options.is_empty():
+			app.battle.choose_card(app.battle.draft_options[0].id)
+		app.battle.step(1.0 / 60, app.movement.position, Vector2.RIGHT, false, false)
+		app.battle.take_motion_request()
+	app._update_battle()
+	check(app.battle.boss_state == "active" and app.battle.elapsed < 2.0, "actual tower kills summon Boss after drafts without waiting 60 seconds")
+	var boss: Dictionary = {}
+	for unit: Dictionary in app.battle.units:
+		if unit.kind == "boss":
+			boss = unit
+	check(not boss.is_empty() and app.battle_view.bodies.has(boss.id), "spawned Boss has a presentation body")
+	check(float(boss.position.x) > 20.0, "Boss appears beyond the inner tower after breaking the defense")
+	app.movement.position = Vector2(-5, 0)
+	app.camera_rig.position = app._camera_target()
+	app.hud.update_boss_locator(app.camera, app.movement.position)
+	check(app.hud._boss_locator.visible and "距离" in app.hud._boss_locator.text, "Boss outside the camera still has direction and distance guidance")
+	app.movement.position = boss.position
+	app.camera_rig.position = app._camera_target()
+	app.hud.update_boss_locator(app.camera, app.movement.position)
+	check(not app.hud._boss_locator.visible, "guidance hides when Boss enters view")
+	app.battle._damage_unit(boss, 1e9, true)
+	app._update_battle()
+	check(not app.hud._boss_locator.visible, "defeated Boss leaves no stale guidance")
+	app.reset_training()
+	check(not app.hud._boss_locator.visible, "retry clears Boss guidance")
 	app.queue_free()
 	await process_frame
 	check(not paused, "leaving battle releases pause")

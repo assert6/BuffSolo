@@ -1,5 +1,5 @@
 extends SceneTree
-## Exercise the real lobby flow: page previews must never become combat selections.
+## Real profession selection alongside read-only skill previews and card browsing.
 
 var checks: int = 0
 var failures: int = 0
@@ -68,7 +68,7 @@ func _run() -> void:
 
 	_press(pages, "PageNav_class")
 	_check(pages.active_section == &"class" and pages.content is LobbyProfessionPage, "The profession tab opens its real content page")
-	_test_professions(pages.content as LobbyProfessionPage)
+	await _test_professions(home, pages, pages.content as LobbyProfessionPage)
 	_check(pages.get_instance_id() == shell_id and pages.find_child("TitlePlate", true, false) == title_plate and pages.find_child("PageNavigation", true, false) == navigation, "All three pages retain the original shell nodes")
 	_check(_texture(pages.find_child("TitlePlate", true, false)) == title_texture and _texture(pages.find_child("ReturnButtonArt", true, false)) == return_texture, "Profession uses the same shared header artwork")
 	_check(_forest(home).get_instance_id() == forest_id, "Navigating all three pages never reconstructs the forest")
@@ -84,10 +84,11 @@ func _run() -> void:
 	home._unhandled_key_input(escape)
 	_check(not is_instance_valid(home.modal) and _visible(home, "StartTrainingButton"), "Escape returns from a content page and restores the home")
 
-	# Leave a future profession on screen before entering the actual game.
+	# Choosing a profession applies immediately; future skill previews remain read-only.
 	home.open_info(&"class")
 	((home.modal as LobbyPages).content as LobbyProfessionPage).show_profession("mage")
 	home.close_modal()
+	_check(home.selected_profession == "mage" and home.presentation.profession_id == "mage" and home.presentation.knight.actor.character_id == "mage", "Returning from profession selection updates the actual home character")
 	home.set_motion_enabled(false)
 	home.enter_training()
 	await process_frame
@@ -97,7 +98,7 @@ func _run() -> void:
 	if app != null:
 		app.set_physics_process(false)
 		app.set_process(false)
-		_check(app.battle.loadout == loadout_before and is_equal_approx(app.battle.max_hp, 1100.0) and is_equal_approx(float(app.battle.stats.attack), 90.0), "Previewing another profession still starts the current warrior with its three real skills")
+		_check(app.profession_id == "mage" and app.battle.profession_id == "mage" and app.battle.loadout == loadout_before and is_equal_approx(app.battle.max_hp, 850.0) and is_equal_approx(float(app.battle.stats.attack), 95.0), "Selected mage enters combat with its own attributes and the current three active skills")
 		_check(app.battle.modifiers.counts.is_empty() and app.battle.draft_options.is_empty() and app.battle.level == 1, "Catalog card presses grant no upgrades, levels or pending draft to the battle")
 	shell.queue_free()
 	await process_frame
@@ -133,7 +134,7 @@ func _test_cards(home: HomeLobby, pages: LobbyPages) -> void:
 	var unique: Dictionary = {}
 	for id: String in seen:
 		unique[id] = true
-	_check(seen.size() == 18 and unique.size() == 18 and unique.size() == expected.size(), "One full arrow cycle exposes all 18 cards exactly once")
+	_check(seen.size() == expected.size() and unique.size() == expected.size(), "One full arrow cycle exposes every current catalog card exactly once")
 	_check(cards.page_index == 0 and _card_ids(cards) == first, "Forward navigation wraps from the final group to the first")
 	_check(descriptions_match, "Every rendered card description comes from the real combat catalog")
 	_check(read_only, "Catalog cards have no selection input or upgrade callback")
@@ -215,24 +216,93 @@ func _test_skills(skills: LobbySkillsPage) -> void:
 	_press(skills, "NextSkill")
 	_check(str(skills.current_preview().id) == "flash" and "飞踢" in _label_texts(skills.find_child("CurrentSkillSlots", true, false)), "Mobility browsing cannot equip a preview-only movement skill")
 	_press(skills, "SkillSlotPassive")
-	_check(str(skills.current_preview().id) == "blood" and (skills.find_child("NextSkill", true, false) as Button).disabled, "The passive slot shows blood recovery without fictitious alternatives")
+	_check(str(skills.current_preview().name) == "嗜血" and (skills.find_child("NextSkill", true, false) as Button).disabled, "The passive slot shows the warrior's blood recovery without fictitious alternatives")
 	_press(skills, "SkillSlotDamage")
 	_check(str(skills.current_preview().id) == "fireball", "Switching slots preserves the independent browsing position")
 
 
-func _test_professions(professions: LobbyProfessionPage) -> void:
+func _test_professions(home: HomeLobby, pages: LobbyPages, professions: LobbyProfessionPage) -> void:
 	_check(professions != null and professions.preview_profession == "warrior" and professions.presentation.visible, "Profession browsing begins with the real warrior model")
 	if professions == null:
 		return
+	var actor: KayKitCharacter = professions.presentation.knight.actor
+	var actor_id: int = actor.get_instance_id()
+	var expected_models: Dictionary = {"assassin": "Rogue.glb", "mage": "Mage.glb", "archer": "Ranger.glb"}
 	var seen: Dictionary = {professions.preview_profession: true}
-	var locked_safe: bool = true
-	for _index: int in range(4):
+	var selection_applies: bool = true
+	for _index: int in range(3):
+		var old_model: WeakRef = weakref(actor.model)
 		_press(professions, "NextProfessionButton")
+		await process_frame
 		seen[professions.preview_profession] = true
-		locked_safe = locked_safe and professions.selected_profession == "warrior" and not professions.presentation.visible and _visible(professions, "ProfessionPreviewNote")
-	_check(seen.size() == 5 and locked_safe, "All four future professions are previews while only warrior remains selected")
+		var id: String = professions.preview_profession
+		selection_applies = selection_applies and professions.selected_profession == id and home.selected_profession == id and pages.selected_profession == id and not _visible(professions, "ProfessionPreviewNote")
+		_check(professions.presentation.visible and not _visible(professions, "ProfessionFutureIcon") and professions.presentation.profession_id == id, id + " shows its own 3D presentation instead of a placeholder icon")
+		_check(actor.character_id == id and actor.model.scene_file_path.ends_with(str(expected_models[id])), id + " loads the corresponding KayKit character scene")
+		_check(actor.get_instance_id() == actor_id and old_model.get_ref() == null and actor.get_child_count() == 1, id + " replaces and frees the old model without duplicating the persistent actor")
+		_check(actor.skeleton != null and actor.skeleton.get_bone_count() > 20 and actor.animation_player.has_animation("Idle_B") and actor.animation_player.has_animation("Interact"), id + " retains a real skeleton and authored idle/interaction clips")
+		var idle_pose: Array[Transform3D] = _actor_pose(actor)
+		pages.advance(0.24)
+		_check(actor.animation_player.current_animation == "Idle_B" and not _same_pose(_actor_pose(actor), idle_pose), id + " advances its actual idle skeleton")
+		_press(professions.presentation, "LobbyHeroButton")
+		_check(actor.animation_player.current_animation == "Interact" and professions.presentation.knight.reaction_left > 0.0, id + " responds to the real character button with Interact")
+		pages.advance(0.2)
+		var reaction_pose: Array[Transform3D] = _actor_pose(actor)
+		var reaction_position: float = actor.animation_player.current_animation_position
+		home.set_motion_enabled(false)
+		pages.advance(0.3)
+		_check(_same_pose(_actor_pose(actor), reaction_pose) and is_equal_approx(actor.animation_player.current_animation_position, reaction_position), id + " freezes the actual pose and clip time when motion is disabled")
+		home.set_motion_enabled(true)
+		pages.advance(0.15)
+		_check(not _same_pose(_actor_pose(actor), reaction_pose), id + " resumes the existing interaction pose after re-enabling motion")
+		pages.advance(actor.animation_player.get_animation("Interact").length + 0.1)
+		_check(actor.animation_player.current_animation == "Idle_B", id + " returns from Interact to its own idle clip")
+	_check(seen.size() == 4 and not seen.has("tank") and selection_applies, "The four available professions select immediately and never expose the disabled tank")
+	var previous_model: WeakRef = weakref(actor.model)
 	_press(professions, "NextProfessionButton")
-	_check(professions.preview_profession == "warrior" and professions.presentation.visible, "Profession arrows wrap back to the playable warrior")
+	await process_frame
+	_check(professions.preview_profession == "warrior" and professions.presentation.visible and actor.character_id == "warrior" and actor.model.scene_file_path.ends_with("Knight.glb"), "Profession arrows wrap back to the actual warrior model")
+	_check(previous_model.get_ref() == null and actor.get_child_count() == 1 and actor.get_instance_id() == actor_id, "Returning to warrior releases the last preview model without retaining extra actors")
+	for id: String in ["mage", "assassin", "archer", "warrior", "mage", "assassin", "archer", "warrior"]:
+		professions.show_profession(id)
+		await process_frame
+	_check(actor.get_child_count() == 1 and actor.find_children("*", "Skeleton3D", true, false).size() == 1 and actor.find_children("*", "AnimationPlayer", true, false).size() == 1, "Repeated profession switches keep one model, skeleton and animation player")
+	professions.show_profession("mage")
+	await process_frame
+	pages.advance(0.25)
+	var pose: Array[Transform3D] = _actor_pose(actor)
+	var clip_position: float = actor.animation_player.current_animation_position
+	home.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	pages.advance(0.4)
+	_check(_same_pose(_actor_pose(actor), pose) and is_equal_approx(actor.animation_player.current_animation_position, clip_position), "Application focus loss freezes the preview model and animation time")
+	home.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	pages.advance(0.15)
+	_check(not _same_pose(_actor_pose(actor), pose), "Application focus recovery resumes the preview model")
+	pose = _actor_pose(actor)
+	_press(pages, "PageNav_skills")
+	pages.advance(0.3)
+	_check(not professions.visible and _same_pose(_actor_pose(actor), pose), "Switching away from professions does not animate its cached model")
+	_press(pages, "PageNav_class")
+	pages.advance(0.15)
+	_check(pages.content == professions and not _same_pose(_actor_pose(actor), pose), "Returning to professions resumes the same cached preview")
+	professions.show_profession("warrior")
+	await process_frame
+
+
+func _actor_pose(actor: KayKitCharacter) -> Array[Transform3D]:
+	var result: Array[Transform3D] = []
+	for bone: int in range(actor.skeleton.get_bone_count()):
+		result.append(actor.skeleton.get_bone_pose(bone))
+	return result
+
+
+func _same_pose(first: Array[Transform3D], second: Array[Transform3D]) -> bool:
+	if first.size() != second.size():
+		return false
+	for index: int in range(first.size()):
+		if not first[index].is_equal_approx(second[index]):
+			return false
+	return true
 
 
 func _press(parent: Node, child_name: String) -> void:

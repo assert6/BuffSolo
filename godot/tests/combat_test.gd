@@ -11,6 +11,8 @@ func _initialize() -> void:
 	_test_skills_and_cards()
 	_test_extension_contract()
 	_test_boss_and_results()
+	_test_boss_spawn_positions()
+	_test_minion_target_distance()
 	_test_death_pause_retry()
 	_test_tower_traffic()
 	_test_full_session()
@@ -128,6 +130,90 @@ func _test_boss_and_results() -> void:
 			unit.hp = 0.0
 	tick(battle, 62)
 	check(battle.boss_state == "active" and battle.elapsed < 2.0, "Destroying both towers summons Boss early")
+
+func _test_boss_spawn_positions() -> void:
+	var battle = Battle.new()
+	for unit: Dictionary in battle.units:
+		if unit.kind == "tower":
+			unit.hp = 0.0
+	battle._step_boss_spawn(0.0)
+	var landing: Vector2 = battle.warnings.back().position
+	check(landing.is_equal_approx(Vector2(25, 0)), "Breaking both towers warns behind the inner tower")
+	battle.hero_position = Vector2(-20, 2)
+	battle._step_boss_spawn(1.0)
+	check(kind(battle, "boss").position.is_equal_approx(landing), "Boss spawns at the warning even if the hero moves")
+	check(battle.events.back().position.is_equal_approx(landing), "Spawn VFX matches the actual landing")
+	battle.restart()
+	check(battle._boss_spawn_position == Vector2.ZERO, "Retry clears the previous landing")
+	battle.hero_position = Vector2(-2, 1)
+	battle.elapsed = 60.0
+	battle._step_boss_spawn(0.0)
+	check(battle.warnings.back().position.is_equal_approx(Vector2(3, 1)), "Timed Boss warns five meters ahead of the current hero")
+	# Reaching 60 seconds during a warning must not move or duplicate it.
+	battle.hero_position = Vector2(20, 0)
+	for unit: Dictionary in battle.units:
+		if unit.kind == "tower":
+			unit.hp = 0.0
+	battle._step_boss_spawn(1.0)
+	check(kind(battle, "boss").position.is_equal_approx(Vector2(3, 1)), "Breaking towers during warning preserves the announced landing")
+	for position: Vector2 in [Vector2(5, 0), Vector2(15, 0), Vector2(31, 4.2)]:
+		battle.restart()
+		battle.hero_position = position
+		battle.elapsed = 60.0
+		battle._step_boss_spawn(0.0)
+		landing = battle.warnings.back().position
+		check(landing.x >= -30.8 and landing.x <= 30.8 and absf(landing.y) <= 3.6, "Boss landing respects map bounds")
+		check(landing.distance_to(position) >= 1.8, "Boss warning does not overlap the hero")
+		for unit: Dictionary in battle.units:
+			if unit.kind in ["tower", "core"]:
+				check(landing.distance_to(unit.position) >= float(unit.radius) + Battle.BOSS_RADIUS, "Boss landing clears living buildings")
+	battle.restart()
+	battle.hero_hp = 0.0
+	battle.elapsed = 60.0
+	var front: Dictionary = kind(battle, "melee", 0)
+	front.position = Vector2(0, 1)
+	battle._step_boss_spawn(0.0)
+	check(battle.warnings.back().position.is_equal_approx(Vector2(5, 1)), "While dead, timed Boss uses the friendly wave front")
+
+func _test_minion_target_distance() -> void:
+	for unit_kind: String in ["melee", "ranged"]:
+		var battle = Battle.new()
+		var minion: Dictionary = kind(battle, unit_kind, 0)
+		var enemy: Dictionary = kind(battle, "melee", 1)
+		var tower: Dictionary = kind(battle, "tower", 1)
+		var inner: Dictionary = battle.units[2]
+		# Preserve the real actors but remove unrelated targets from this scenario.
+		for unit: Dictionary in battle.units:
+			if unit.kind in ["melee", "ranged"] and unit.id != minion.id and unit.id != enemy.id:
+				unit.hp = 0.0
+		minion.position = Vector2(8, 0)
+		enemy.position = Vector2(14, 0)
+		check(battle._unit_target(minion).id == tower.id, unit_kind + " targets nearby tower instead of distant enemy minion")
+		var hp: float = tower.hp
+		battle._step_units(0.01)
+		battle._step_units(0.26)
+		check(float(tower.hp) < hp, unit_kind + " actually damages the closer tower")
+		enemy.position = Vector2(8, 1)
+		check(battle._unit_target(minion).id == enemy.id, unit_kind + " switches to a nearer enemy minion")
+		minion.position = Vector2(19, 0)
+		enemy.position = Vector2(30, 0)
+		check(battle._unit_target(minion).id == tower.id, unit_kind + " ignores protected inner tower")
+		tower.hp = 0.0
+		check(battle._unit_target(minion).id == inner.id, unit_kind + " attacks the inner tower once unlocked")
+		inner.invulnerable = true
+		check(battle._unit_target(minion).id == enemy.id, unit_kind + " ignores invulnerable targets")
+		var core: Dictionary = kind(battle, "core", 0)
+		enemy.position = Vector2(-28, 0)
+		minion.position = Vector2(-20, 0)
+		battle.hero_position = Vector2(-15, 0)
+		check(battle._unit_target(enemy).id == core.id, "Enemy minion attacks nearby core rather than chasing distant mobile units")
+		battle.hero_position = Vector2(-28, 0.5)
+		check(battle._unit_target(enemy).id == 0, "Enemy minion chooses hero when hero is nearest")
+		# The change is limited to minions; towers keep protecting the hero's wave.
+		tower.hp = tower.max_hp
+		minion.position = Vector2(7, 0)
+		battle.hero_position = Vector2(9, 0)
+		check(battle._unit_target(tower).id == minion.id, "Tower still prioritizes in-range minions over a nearer hero")
 
 func _test_extension_contract() -> void:
 	var battle = Battle.new()

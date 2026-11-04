@@ -5,11 +5,18 @@ extends RefCounted
 const Catalog = preload("res://scripts/combat/battle_catalog.gd")
 const Modifiers = preload("res://scripts/combat/battle_modifiers.gd")
 const Effects = preload("res://scripts/combat/battle_effect_registry.gd")
+const Professions = preload("res://scripts/combat/profession_catalog.gd")
+const Passives = preload("res://scripts/combat/battle_passives.gd")
 const HERO_ID: int = 0
 const LIMIT: float = 300.0
 const SPAWN: Vector2 = Vector2(-26, 0)
+const BOSS_RADIUS: float = 1.2
+const BOSS_SPAWN_AHEAD: float = 5.0
 
 var floor_number: int = 1
+var profession_id: String = "warrior"
+var profession: Dictionary = {}
+var passives = Passives.new()
 var elapsed: float = 0.0
 var result: String = ""
 var hero_position: Vector2 = Vector2(-5, 0)
@@ -38,8 +45,10 @@ var seed_value: int = 17
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _next_id: int = 1
 var _next_event_id: int = 1
+var _next_action_id: int = 1
 var _wave_left: float = 12.0
 var _boss_warning_left: float = 0.0
+var _boss_spawn_position: Vector2 = Vector2.ZERO
 var _boss_skill_left: float = 3.0
 var _boss_skill_index: int = 0
 var _basic_left: float = 0.0
@@ -52,13 +61,17 @@ var _rage_left: float = 0.0
 var _rage_amount: float = 0.0
 var _hero_root_left: float = 0.0
 
-func _init(floor_value: int = 1) -> void:
-	restart(floor_value)
+func _init(floor_value: int = 1, profession_value: String = "warrior") -> void:
+	restart(floor_value, profession_value)
 
 static func floor_multiplier(floor_value: int) -> float:
 	return pow(1.17, maxi(1, floor_value) - 1)
 
-func restart(floor_value: int = 1) -> void:
+func restart(floor_value: int = 1, profession_value: String = "") -> void:
+	if not profession_value.is_empty():
+		profession_id = profession_value if Professions.supports(profession_value) else "warrior"
+	profession = Professions.definition(profession_id)
+	passives.configure(profession)
 	floor_number = clampi(floor_value, 1, 10)
 	elapsed = 0.0
 	result = ""
@@ -76,14 +89,16 @@ func restart(floor_value: int = 1) -> void:
 	events.clear()
 	draft_options.clear()
 	modifiers = Modifiers.new()
-	stats = modifiers.hero_stats(level)
+	stats = modifiers.hero_stats(level, profession_id)
 	max_hp = stats.max_hp
 	hero_hp = max_hp
 	_rng.seed = seed_value + floor_number
 	_next_id = 1
 	_next_event_id = 1
+	_next_action_id = 1
 	_wave_left = 12.0
 	_boss_warning_left = 0.0
+	_boss_spawn_position = Vector2.ZERO
 	_boss_skill_left = 3.0
 	_boss_skill_index = 0
 	_basic_left = 0.0
@@ -132,6 +147,8 @@ func step(delta: float, player_position: Vector2, facing: Vector2, moving: bool,
 	_rage_left = maxf(0.0, _rage_left - delta)
 	_hero_root_left = maxf(0.0, _hero_root_left - delta)
 	protection_left = maxf(0.0, protection_left - delta)
+	if hero_hp > 0.0:
+		passives.advance(delta)
 	if hero_hp <= 0.0:
 		respawn_left = maxf(0.0, respawn_left - delta)
 		if respawn_left <= 0.0:
@@ -173,7 +190,7 @@ func cast(slot: String, direction: Vector2 = Vector2.ZERO) -> bool:
 		_event("action_cancel", hero_position, 0, 0.0, Vector2.INF, {"source_id": HERO_ID})
 	_basic_target = -1
 	_basic_windup = 0.0
-	_pending_cast = {"definition": definition, "slot": slot, "direction": aim, "remaining": float(definition.windup), "attack": _attack_value(), "origin": hero_position}
+	_pending_cast = {"definition": definition, "slot": slot, "direction": aim, "remaining": float(definition.windup), "attack": _attack_value(), "origin": hero_position, "action_id": _new_action_id(), "passive_targets": {}}
 	cooldowns[slot] = float(definition.cooldown)
 	if float(definition.windup) > 0.0:
 		_event("attack_start", hero_position, 0, 0.0, Vector2.INF, {"source_id": HERO_ID, "visual": definition.get("visual", ""), "direction": aim, "duration": float(definition.windup), "radius": float(definition.radius)})
@@ -210,12 +227,14 @@ func snapshot() -> Dictionary:
 	var info: Dictionary = {}
 	for slot: String in skill_definitions:
 		var definition: Dictionary = effective_skill(slot)
-		info[slot] = {"name": definition.name, "cooldown": cooldowns[slot], "duration": definition.cooldown, "radius": definition.radius, "range": definition.range}
+		info[slot] = {"id": definition.id, "name": definition.name, "cooldown": cooldowns[slot], "duration": definition.cooldown, "radius": definition.radius, "range": definition.range}
 	return {"floor_number": floor_number, "elapsed": elapsed, "result": result,
+		"profession_id": profession_id, "stats": stats.duplicate(true), "base_stats": Professions.level_stats(profession_id, level), "passive_state": passives.snapshot(),
 		"hero_hp": hero_hp, "max_hp": max_hp, "hero_position": hero_position, "hero_facing": hero_facing,
 		"level": level, "xp": xp, "xp_needed": xp_needed(), "deaths": deaths, "respawn_left": respawn_left,
 		"protection_left": protection_left, "rage_left": _rage_left, "root_left": _hero_root_left,
 		"move_speed_multiplier": stats.move_speed_multiplier,
+		"move_speed": stats.move_speed, "basic_range": stats.basic_range,
 		"core_hp": core.get("hp", 0.0), "core_max_hp": core.get("max_hp", 3500.0),
 		"boss_hp": boss.get("hp", 0.0), "boss_max_hp": boss.get("max_hp", 8000.0 * floor_multiplier(floor_number)),
 		"boss_state": boss_state, "boss_phase": boss_phase,
@@ -265,7 +284,7 @@ func apply_area_effect(context: Dictionary, effect: Dictionary) -> void:
 		if int(unit.team) != 1 or unit.kind in ["tower", "core"] or float(unit.hp) <= 0.0:
 			continue
 		if hero_position.distance_to(unit.position) <= float(context.definition.radius) + float(unit.radius):
-			_damage_unit(unit, _skill_damage(context, effect, unit), true, HERO_ID)
+			_damage_unit(unit, _skill_damage(context, effect, unit), true, HERO_ID, _skill_hit_context(context))
 
 func apply_buff_effect(context: Dictionary, effect: Dictionary) -> void:
 	_rage_left = float(effect.duration)
@@ -285,7 +304,7 @@ func apply_dash_effect(context: Dictionary, effect: Dictionary) -> void:
 			continue
 		var nearest: Vector2 = Geometry2D.get_closest_point_to_segment(unit.position, origin, endpoint)
 		if nearest.distance_to(unit.position) <= float(unit.radius) + float(context.definition.radius):
-			_damage_unit(unit, _skill_damage(context, effect, unit), true, HERO_ID)
+			_damage_unit(unit, _skill_damage(context, effect, unit), true, HERO_ID, _skill_hit_context(context))
 			if unit.kind != "boss":
 				unit.position = _clamp_point(unit.position + context.direction * float(effect.knockback), float(unit.radius))
 
@@ -309,16 +328,14 @@ func _step_hero(delta: float, moving: bool, attack_held: bool) -> void:
 			if _basic_windup <= 0.0:
 				var target: Dictionary = _find(_basic_target)
 				_basic_target = -1
-				_event("attack", hero_position, 0, 0.0, target.get("position", hero_position + hero_facing * 1.8), {"source_id": HERO_ID, "target_id": target.get("id", -1), "visual": "sword", "direction": hero_facing, "radius": 1.8, "duration": 0.28})
-				if not target.is_empty() and float(target.hp) > 0.0 and hero_position.distance_to(target.position) <= 1.8 + float(target.radius):
+				_event("attack", hero_position, 0, 0.0, target.get("position", hero_position + hero_facing * float(stats.basic_range)), {"source_id": HERO_ID, "target_id": target.get("id", -1), "visual": profession.basic_visual, "profession_id": profession_id, "direction": hero_facing, "radius": stats.basic_range, "duration": 0.28})
+				if not target.is_empty() and float(target.hp) > 0.0 and hero_position.distance_to(target.position) <= float(stats.basic_range) + float(target.radius):
 					var damage: float = _attack_value() * (1.0 + modifiers.bonus("basic_damage"))
 					if target.kind not in ["tower", "core"]:
-						damage *= _critical_multiplier()
+						damage *= _critical_multiplier(passives.force_basic_crit())
 						if target.kind == "boss":
 							damage *= 1.0 + modifiers.bonus("elite_damage")
-					var actual: float = _damage_unit(target, damage, true, HERO_ID)
-					if actual > 0.0 and target.kind not in ["tower", "core"]:
-						hero_hp = minf(max_hp, hero_hp + (max_hp - hero_hp) * 0.02)
+					_damage_unit(target, damage, true, HERO_ID, {"action_id": _new_action_id(), "basic": true, "direct": true, "armor_ignore": passives.basic_armor_ignore(target)})
 	if attack_held and not moving and _basic_left <= 0.0 and _pending_cast.is_empty():
 		var target: Dictionary = _hero_target()
 		if not target.is_empty():
@@ -327,7 +344,7 @@ func _step_hero(delta: float, moving: bool, attack_held: bool) -> void:
 			_basic_left = 1.0 / float(stats.attack_speed)
 			_basic_windup = minf(0.3, _basic_left * 0.3)
 			hero_facing = (target.position - hero_position).normalized()
-			_event("attack_start", hero_position, 0, 0.0, target.position, {"source_id": HERO_ID, "target_id": target.id, "visual": "sword", "direction": hero_facing, "radius": 1.8, "duration": _basic_windup})
+			_event("attack_start", hero_position, 0, 0.0, target.position, {"source_id": HERO_ID, "target_id": target.id, "visual": profession.basic_visual, "profession_id": profession_id, "direction": hero_facing, "radius": stats.basic_range, "duration": _basic_windup})
 
 func _finish_cast() -> void:
 	var context: Dictionary = _pending_cast
@@ -336,7 +353,7 @@ func _finish_cast() -> void:
 	_event("cast", hero_position, 0, float(context.definition.radius), hero_position, {"source_id": HERO_ID, "slot": context.slot, "visual": context.definition.get("visual", ""), "direction": context.direction, "radius": float(context.definition.radius), "origin": context.origin, "start_position": context.origin})
 
 func _attack_value() -> float:
-	return (90.0 + 7.0 * (level - 1)) * (1.0 + modifiers.bonus("attack") + (_rage_amount if _rage_left > 0.0 else 0.0))
+	return float(stats.base_attack) * (1.0 + modifiers.bonus("attack") + (_rage_amount if _rage_left > 0.0 else 0.0))
 
 func _skill_damage(context: Dictionary, effect: Dictionary, target: Dictionary) -> float:
 	var damage: float = float(context.attack) * float(effect.coefficient)
@@ -346,8 +363,19 @@ func _skill_damage(context: Dictionary, effect: Dictionary, target: Dictionary) 
 		damage *= 1.0 + modifiers.bonus("elite_damage")
 	return damage * _critical_multiplier()
 
-func _critical_multiplier() -> float:
-	return float(stats.crit_damage) if _rng.randf() < float(stats.crit) else 1.0
+func _skill_hit_context(context: Dictionary) -> Dictionary:
+	# This shared per-cast memory also supports multiple effects / delayed direct segments.
+	if not context.has("passive_targets"):
+		context["passive_targets"] = {}
+	return {"action_id": context.get("action_id", -1), "direct": true, "passive_targets": context.passive_targets}
+
+func _critical_multiplier(force: bool = false) -> float:
+	return float(stats.crit_damage) if force or _rng.randf() < float(stats.crit) else 1.0
+
+func _new_action_id() -> int:
+	var id: int = _next_action_id
+	_next_action_id += 1
+	return id
 
 func _spawn(kind: String, team: int, point: Vector2, hp: float, attack: float, radius: float, attack_range: float) -> Dictionary:
 	var unit: Dictionary = {"id": _next_id, "kind": kind, "team": team, "position": point, "hp": hp, "max_hp": hp,
@@ -423,9 +451,13 @@ func _target_state(id: int) -> Dictionary:
 func _unit_target(unit: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
 	var best_distance: float = INF
-	# Mobile targets before buildings; tower prefers minions over the hero.
+	var minion: bool = unit.kind in ["melee", "ranged"]
+	# Minions compare all attackable enemies by distance, including buildings.
+	# Towers still prefer in-range minions; Bosses still target mobile units.
 	for candidate: Dictionary in units:
-		if int(candidate.team) == int(unit.team) or float(candidate.hp) <= 0.0 or candidate.kind in ["tower", "core"]:
+		if int(candidate.team) == int(unit.team) or float(candidate.hp) <= 0.0 or bool(candidate.get("invulnerable", false)) or _protected(candidate):
+			continue
+		if not minion and candidate.kind in ["tower", "core"]:
 			continue
 		var distance: float = unit.position.distance_to(candidate.position)
 		if unit.kind == "tower" and distance > float(unit.range) + float(candidate.radius):
@@ -437,16 +469,6 @@ func _unit_target(unit: Dictionary) -> Dictionary:
 		var distance: float = unit.position.distance_to(hero_position)
 		if distance < best_distance and (unit.kind != "tower" or best.is_empty()) and (unit.kind != "tower" or distance <= float(unit.range) + 0.4):
 			best = {"id": 0, "position": hero_position, "radius": 0.4, "hp": hero_hp}
-	if not best.is_empty():
-		return best
-	if unit.kind in ["tower", "boss"]:
-		return {}
-	for candidate: Dictionary in units:
-		if int(candidate.team) != int(unit.team) and float(candidate.hp) > 0.0 and candidate.kind in ["tower", "core"] and not _protected(candidate):
-			var distance: float = unit.position.distance_to(candidate.position)
-			if distance < best_distance:
-				best = candidate
-				best_distance = distance
 	return best
 
 func _hero_target() -> Dictionary:
@@ -456,7 +478,7 @@ func _hero_target() -> Dictionary:
 		if int(unit.team) != 1 or float(unit.hp) <= 0.0 or _protected(unit):
 			continue
 		var distance: float = hero_position.distance_to(unit.position)
-		if distance > 1.8 + float(unit.radius):
+		if distance > float(stats.basic_range) + float(unit.radius):
 			continue
 		var candidate_score: float = distance + (0.0 if unit.kind == "boss" else (100.0 if unit.kind != "tower" else 200.0))
 		if candidate_score < score:
@@ -472,19 +494,30 @@ func _protected(unit: Dictionary) -> bool:
 			return true
 	return false
 
-func _damage_unit(unit: Dictionary, raw: float, player_team: bool, source_id: int = -1) -> float:
-	if unit.is_empty() or float(unit.hp) <= 0.0 or _protected(unit):
+func _damage_unit(unit: Dictionary, raw: float, player_team: bool, source_id: int = -1, context: Dictionary = {}) -> float:
+	if unit.is_empty() or float(unit.hp) <= 0.0 or _protected(unit) or bool(unit.get("invulnerable", false)):
 		return 0.0
-	var armor: float = 20.0 if unit.kind == "boss" else (30.0 if unit.kind == "tower" else 0.0)
-	var actual: float = minf(float(unit.hp), maxf(0.0, raw) * 100.0 / (100.0 + armor))
+	var armor: float = maxf(0.0, float(unit.get("armor", 20.0 if unit.kind == "boss" else (30.0 if unit.kind == "tower" else 0.0))))
+	var bonus: float = 0.0
+	if source_id == HERO_ID:
+		bonus = modifiers.bonus("damage") + passives.outgoing_bonus(unit, context)
+		armor *= 1.0 - clampf(float(context.get("armor_ignore", 0.0)), 0.0, 1.0)
+	var effective: float = maxf(0.0, raw) * (1.0 + bonus) * 100.0 / (100.0 + armor)
+	var absorbed: float = minf(maxf(0.0, float(unit.get("shield", 0.0))), effective)
+	if absorbed > 0.0:
+		unit.shield = float(unit.shield) - absorbed
+	var actual: float = minf(float(unit.hp), effective - absorbed)
 	unit.hp = maxf(0.0, float(unit.hp) - actual)
+	if source_id == HERO_ID:
+		var heal_missing: float = passives.on_dealt_damage(unit, actual, absorbed, context)
+		hero_hp = minf(max_hp, hero_hp + (max_hp - hero_hp) * heal_missing)
 	var source: Dictionary = _target_state(source_id)
 	var direction: Vector2 = (Vector2(unit.position) - Vector2(source.get("position", unit.position))).normalized()
 	var impact: Vector2 = unit.position
 	if unit.kind in ["tower", "core"]:
 		# Keep the logical center for health text; sparks land on the visible near face.
 		impact -= direction * float(unit.radius)
-	_event("hit", unit.position, int(unit.team), actual, Vector2.INF, {"target_id": unit.id, "source_id": source_id, "radius": unit.radius, "visual": "impact", "direction": direction, "impact_position": impact})
+	_event("hit", unit.position, int(unit.team), actual, Vector2.INF, {"target_id": unit.id, "source_id": source_id, "radius": unit.radius, "visual": "impact", "direction": direction, "impact_position": impact, "absorbed": absorbed})
 	if float(unit.hp) <= 0.0 and not bool(unit.dead_rewarded):
 		unit.dead_rewarded = true
 		_event("death", unit.position, int(unit.team), 0.0, Vector2.INF, {"target_id": unit.id, "radius": unit.radius})
@@ -497,9 +530,10 @@ func _damage_unit(unit: Dictionary, raw: float, player_team: bool, source_id: in
 func _damage_hero(raw: float, source_id: int = -1) -> void:
 	if hero_hp <= 0.0 or protection_left > 0.0:
 		return
-	var damage: float = raw * 100.0 / (100.0 + float(stats.armor)) * 100.0 / (100.0 + float(stats.resistance))
+	var damage: float = maxf(0.0, raw) * 100.0 / (100.0 + float(stats.armor))
 	var actual: float = minf(hero_hp, damage)
 	hero_hp = maxf(0.0, hero_hp - actual)
+	passives.on_received_damage(actual)
 	_event("hit", hero_position, 0, actual, Vector2.INF, {"target_id": HERO_ID, "source_id": source_id, "visual": "impact"})
 	if hero_hp <= 0.0:
 		deaths += 1
@@ -508,25 +542,50 @@ func _damage_hero(raw: float, source_id: int = -1) -> void:
 		_pending_cast.clear()
 		_rage_left = 0.0
 		_hero_root_left = 0.0
+		passives.reset()
 		_event("death", hero_position, 0, 0.0, Vector2.INF, {"target_id": HERO_ID})
 
 func _step_boss_spawn(delta: float) -> void:
 	if boss_state == "waiting" and (elapsed >= 60.0 or _towers_destroyed()):
 		boss_state = "warning"
 		_boss_warning_left = 1.0
-		warnings.append({"id": _next_id, "kind": "circle", "position": Vector2(6, 0), "direction": Vector2.LEFT, "radius": 1.6, "angle": 360.0, "remaining": 1.0, "duration": 1.0, "effect": "spawn"})
+		_boss_spawn_position = _boss_spawn_point()
+		warnings.append({"id": _next_id, "kind": "circle", "position": _boss_spawn_position, "direction": Vector2.LEFT, "radius": 1.6, "angle": 360.0, "remaining": 1.0, "duration": 1.0, "effect": "spawn"})
 		_next_id += 1
 	elif boss_state == "warning":
 		_boss_warning_left -= delta
 		if _boss_warning_left <= 0.0:
 			boss_state = "active"
 			var multiplier: float = floor_multiplier(floor_number)
-			_spawn("boss", 1, Vector2(6, 0), 8000.0 * multiplier, 120.0 * multiplier, 1.2, 2.2)
-			_event("boss_spawn", Vector2(6, 0), 1)
+			_spawn("boss", 1, _boss_spawn_position, 8000.0 * multiplier, 120.0 * multiplier, BOSS_RADIUS, 2.2)
+			_event("boss_spawn", _boss_spawn_position, 1)
+
+func _boss_spawn_point() -> Vector2:
+	var front: Vector2 = hero_position
+	if _towers_destroyed():
+		# Dead towers remain in battle state, so use the actual inner-tower site.
+		front = Vector2(20, 0)
+		for unit: Dictionary in units:
+			if unit.kind == "tower" and int(unit.team) == 1 and unit.position.x > front.x:
+				front = unit.position
+	elif hero_hp <= 0.0:
+		front = SPAWN
+		for unit: Dictionary in units:
+			if int(unit.team) == 0 and unit.kind in ["melee", "ranged"] and float(unit.hp) > 0.0 and unit.position.x > front.x:
+				front = unit.position
+	var desired: Vector2 = front + Vector2(BOSS_SPAWN_AHEAD, 0)
+	var point: Vector2 = _project_out_of_buildings(_clamp_point(desired, BOSS_RADIUS), BOSS_RADIUS)
+	# At the map edge, shift sideways instead of warning directly under the hero.
+	if hero_hp > 0.0 and point.distance_to(hero_position) < BOSS_RADIUS + 0.4 + 0.2:
+		for side: float in [-3.0, 3.0]:
+			var alternative: Vector2 = _project_out_of_buildings(_clamp_point(desired + Vector2(0, side), BOSS_RADIUS), BOSS_RADIUS)
+			if alternative.distance_to(hero_position) >= BOSS_RADIUS + 0.4 + 0.2:
+				return alternative
+	return point
 
 func _towers_destroyed() -> bool:
 	for unit: Dictionary in units:
-		if unit.kind == "tower" and float(unit.hp) > 0.0:
+		if unit.kind == "tower" and int(unit.team) == 1 and float(unit.hp) > 0.0:
 			return false
 	return true
 
@@ -606,7 +665,7 @@ func _cleanup_dead() -> void:
 
 func _rebuild_stats() -> void:
 	var previous_max: float = max_hp
-	stats = modifiers.hero_stats(level)
+	stats = modifiers.hero_stats(level, profession_id)
 	max_hp = float(stats.max_hp)
 	if hero_hp > 0.0:
 		hero_hp = minf(max_hp, hero_hp + maxf(0.0, max_hp - previous_max))
@@ -651,7 +710,7 @@ func _card_has_benefit(card: Dictionary) -> bool:
 	if stat == "damage_radius":
 		return minf(1.0, candidate.bonus(stat)) > minf(1.0, modifiers.bonus(stat)) + 0.00001
 	var property: String = "max_hp" if stat == "health" else ("move_speed_multiplier" if stat == "move_speed" else stat)
-	var next_stats: Dictionary = candidate.hero_stats(level)
+	var next_stats: Dictionary = candidate.hero_stats(level, profession_id)
 	if next_stats.has(property):
 		return float(next_stats[property]) > float(stats[property]) + 0.00001
 	return candidate.bonus(stat) > modifiers.bonus(stat) + 0.00001
@@ -672,9 +731,9 @@ func _card_preview(card: Dictionary) -> String:
 	next_modifiers.counts = modifiers.counts.duplicate()
 	next_modifiers.counts[card.id] = int(next_modifiers.counts.get(card.id, 0)) + 1
 	next_modifiers.rebuild(card_definitions)
-	var next_stats: Dictionary = next_modifiers.hero_stats(level)
+	var next_stats: Dictionary = next_modifiers.hero_stats(level, profession_id)
 	var property: String = "max_hp" if card.stat == "health" else String(card.stat)
-	if property in ["attack", "max_hp", "armor", "resistance"]:
+	if property in ["attack", "max_hp", "armor"]:
 		return "%.0f → %.0f" % [float(stats[property]), float(next_stats[property])]
 	if property == "attack_speed":
 		return "%.2f → %.2f 次/秒" % [float(stats[property]), float(next_stats[property])]

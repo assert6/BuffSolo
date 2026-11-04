@@ -17,6 +17,7 @@ signal home_requested
 var battle: PveBattle
 var battle_view: BattleView
 var floor_number: int = 1
+var profession_id: String = "warrior"
 var progress: ClimbProgress
 var _aim_slot: String = ""
 var _aim_direction: Vector2 = Vector2.ZERO
@@ -39,17 +40,21 @@ func _ready() -> void:
 	BuildConfig.debug_log("BuffSolo build: " + BuildConfig.MODE)
 	_register_input_actions()
 	runtime_settings = prototype_settings.duplicate(true) as PrototypeSettings
+	if not ProfessionCatalog.is_available(profession_id):
+		profession_id = "warrior"
+	runtime_settings.move_speed = float(ProfessionCatalog.definition(profession_id).base.move_speed)
 	lane_definition = lane_definition.duplicate(true) as LaneDefinition
 	lane_definition.pve = true
 	lane_definition.friendly_tower_positions.clear()
 	movement = PrototypeMovement.new(runtime_settings, lane_definition)
-	battle = PveBattle.new()
+	battle = PveBattle.new(floor_number, profession_id)
 	if progress == null:
 		progress = ClimbProgress.new()
 	battle_view = BattleView.new()
 	world.add_child(battle_view)
 	map_view.build(lane_definition, visual_style, material_test_enabled)
 	hero.set_style(visual_style)
+	hero.set_profession(profession_id)
 	hud.setup(runtime_settings)
 	hud.parameter_changed.connect(_on_parameter_changed)
 	hud.reset_requested.connect(reset_training)
@@ -159,6 +164,7 @@ func _update_battle() -> void:
 	var state: Dictionary = battle.snapshot()
 	hero.set_alive(float(state.hero_hp) > 0.0)
 	hud.update_battle(state)
+	hud.update_boss_locator(camera, movement.position)
 	if hero.dead:
 		hud.hero_health_bar.hide()
 	hud.hero_health_bar.set_level(int(state.get("level", 1)))
@@ -258,6 +264,7 @@ func _process(delta: float) -> void:
 		var target: Vector3 = _camera_target()
 		camera_rig.position = camera_rig.position.lerp(target, 1.0 - exp(-runtime_settings.camera_follow * delta))
 	_update_screen_shake(delta)
+	hud.update_boss_locator(camera, movement.position)
 	hud.hero_health_bar.follow_world_point(camera, hero.global_position + Vector3.UP * 2.2)
 	if hero.dead:
 		hud.hero_health_bar.hide()
@@ -301,7 +308,7 @@ func reset_training() -> void:
 	hud.reset_modals()
 	lane_definition.tower_positions = [Vector2(10, 0), Vector2(20, 0)]
 	map_view.build(lane_definition, visual_style, material_test_enabled)
-	battle.restart(floor_number)
+	battle.restart(floor_number, profession_id)
 	battle_view.clear()
 	movement.reset()
 	hero.visible = true

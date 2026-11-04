@@ -7,6 +7,8 @@ signal hero_pressed
 var viewport: SubViewport
 var knight: LobbyKnight
 var image: TextureRect
+var profession_id: String = "warrior"
+var _hit: Button
 
 
 func _ready() -> void:
@@ -67,6 +69,26 @@ func _ready() -> void:
 	hit.position = Vector2(100, 55)
 	hit.size = Vector2(320, 370)
 	hit.pressed.connect(func() -> void: hero_pressed.emit())
+	_hit = hit
+	show_profession(profession_id)
+
+
+static func supports_profession(id: String) -> bool:
+	return KayKitCharacter.supports_character(id)
+
+
+func show_profession(id: String) -> void:
+	if not supports_profession(id):
+		return
+	profession_id = id
+	if is_instance_valid(knight):
+		knight.show_profession(id)
+	if is_instance_valid(_hit):
+		var titles: Dictionary = {"warrior": "战士", "mage": "法师", "assassin": "刺客", "archer": "射手"}
+		_hit.tooltip_text = "点一下，和%s打个招呼" % titles[id]
+	if is_instance_valid(viewport):
+		# Refresh a new model even when the motion preference has frozen this viewport.
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func advance(delta: float, ambient: bool) -> void:

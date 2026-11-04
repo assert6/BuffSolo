@@ -4,6 +4,7 @@ extends Node
 
 var progress: ClimbProgress = ClimbProgress.new()
 var selected_floor: int = 1
+var selected_profession: String = "warrior"
 var screen: Node
 var _switching: bool = false
 
@@ -17,6 +18,7 @@ func enter_training() -> void:
 		return
 	if screen is HomeLobby:
 		selected_floor = (screen as HomeLobby).selected_floor
+		selected_profession = (screen as HomeLobby).selected_profession
 	_switching = true
 	_show_training.call_deferred()
 
@@ -29,7 +31,10 @@ func return_home() -> void:
 
 
 func _show_home() -> void:
-	_replace(load("res://scenes/home/home.tscn").instantiate())
+	var home: HomeLobby = load("res://scenes/home/home.tscn").instantiate() as HomeLobby
+	home.selected_profession = selected_profession
+	home.profession_selected.connect(func(id: String) -> void: selected_profession = id)
+	_replace(home)
 	screen.set_progress(progress.highest)
 	screen.training_requested.connect(enter_training)
 
@@ -37,6 +42,7 @@ func _show_home() -> void:
 func _show_training() -> void:
 	var battle_screen: TrainingApp = load("res://scenes/app/app.tscn").instantiate() as TrainingApp
 	battle_screen.floor_number = selected_floor
+	battle_screen.profession_id = selected_profession
 	battle_screen.progress = progress
 	_replace(battle_screen)
 	# The forest lobby enters its matching KayKit lane; the art comparison remains available.

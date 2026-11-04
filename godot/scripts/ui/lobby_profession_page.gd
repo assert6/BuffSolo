@@ -1,7 +1,6 @@
 class_name LobbyProfessionPage
 extends Control
-## Content for the shared 1280×720 lobby shell. Previewing a locked profession
-## never changes the actual battle profession or substitutes a warrior model.
+## Browsing an available profession selects its model, attributes and passive.
 
 signal preview_changed(profession: String)
 
@@ -22,11 +21,8 @@ const PROFESSIONS: Array[Dictionary] = [
 		"passive": "共鸣", "passive_icon": "wand",
 		"description": "连续命中同一敌人，后续伤害逐层增加，最高增加 25%。",
 	},
-	{
-		"id": "tank", "name": "坦克", "icon": "helmet", "health": 1500, "attack": 65,
-		"passive": "坚壁", "passive_icon": "shield",
-		"description": "单次伤害经过减伤后，不超过自身最大生命的 15%。",
-	},
+	# 坦克暂不开放；模型与职业实现就绪后再加入选择列表。
+	# {"id": "tank", "name": "坦克", "icon": "helmet", "passive_icon": "shield"},
 	{
 		"id": "archer", "name": "射手", "icon": "bow", "health": 900, "attack": 85,
 		"passive": "穿透", "passive_icon": "bow",
@@ -34,7 +30,7 @@ const PROFESSIONS: Array[Dictionary] = [
 	},
 ]
 
-# This remains the real playable profession. Arrows update preview_profession only.
+# Current selection is propagated through the lobby shell into the next battle.
 var selected_profession: String = "warrior"
 var preview_profession: String = "warrior"
 var presentation: LobbyPresentation
@@ -68,13 +64,16 @@ func _ready() -> void:
 	next.name = "NextProfessionButton"
 	next.tooltip_text = "查看下一个职业"
 	next.pressed.connect(browse.bind(1))
+	for index: int in range(PROFESSIONS.size()):
+		if str(PROFESSIONS[index].id) == selected_profession:
+			_preview_index = index
+			break
 	_refresh()
 
 
 func browse(offset: int) -> void:
 	_preview_index = posmod(_preview_index + offset, PROFESSIONS.size())
 	_refresh()
-	preview_changed.emit(preview_profession)
 
 
 func show_profession(id: String) -> void:
@@ -83,16 +82,26 @@ func show_profession(id: String) -> void:
 			_preview_index = index
 			if is_node_ready():
 				_refresh()
+			else:
+				selected_profession = id
 			return
 
 
 func _refresh() -> void:
-	var profession: Dictionary = PROFESSIONS[_preview_index]
+	var profession: Dictionary = PROFESSIONS[_preview_index].duplicate(true)
+	var rules: Dictionary = ProfessionCatalog.definition(str(profession.id))
+	profession.name = rules.name
+	profession.health = rules.base.max_hp
+	profession.attack = rules.base.attack
+	profession.passive = rules.passive
+	profession.description = LobbySkillCatalog.current_slot("passive", str(profession.id)).description
 	preview_profession = str(profession.id)
-	var playable: bool = preview_profession == "warrior"
-	presentation.visible = playable
-	_future_icon.visible = not playable
-	_future_note.visible = not playable
+	var has_model: bool = LobbyPresentation.supports_profession(preview_profession)
+	presentation.visible = has_model
+	if has_model:
+		presentation.show_profession(preview_profession)
+	_future_icon.visible = not has_model
+	_future_note.hide()
 	_future_icon.texture = Art.icon(str(profession.icon))
 	_name_label.text = str(profession.name)
 	if is_instance_valid(_detail):
@@ -103,18 +112,27 @@ func _refresh() -> void:
 	_detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Art.put(_detail, self, Rect2(750, 140, 464, 455))
 	Art.panel(_detail, Rect2(0, 0, 464, 455))
-	Art.picture(_detail, Art.icon(str(profession.icon)), Rect2(56, 31, 77, 77))
-	Art.label(_detail, str(profession.name), Rect2(145, 31, 258, 77), 44, Art.INK)
+	var title_width: float = Art.BOLD.get_string_size(str(profession.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x + 4.0
+	var title_left: float = (464.0 - (77.0 + 12.0 + title_width)) * 0.5
+	Art.picture(_detail, Art.icon(str(profession.icon)), Rect2(title_left, 31, 77, 77))
+	Art.label(_detail, str(profession.name), Rect2(title_left + 89.0, 31, title_width, 77), 44, Art.INK)
 	_separator(Vector2(49, 119), 366)
 	_stat_row("heart", "生命", int(profession.health), 134)
 	_stat_row("sword", "攻击", int(profession.attack), 199)
 	_separator(Vector2(49, 275), 366)
-	Art.picture(_detail, Art.icon(str(profession.passive_icon)), Rect2(56, 296, 78, 78))
-	Art.label(_detail, "被动 · " + str(profession.passive), Rect2(155, 292, 260, 36), 26, Art.INK)
-	var description: Label = Art.label(_detail, str(profession.description), Rect2(155, 334, 260, 90), 20, Art.INK)
+	Art.picture(_detail, Art.icon(str(profession.passive_icon)), Rect2(56, 288, 64, 64))
+	Art.label(_detail, "被动 · " + str(profession.passive), Rect2(140, 298, 275, 36), 26, Art.INK)
+	var description: Label = Art.label(_detail, "", Rect2(56, 355, 352, 80), 18, Art.INK)
+	description.name = "ProfessionPassiveDescription"
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	description.text = str(profession.description)
+	description.size = Vector2(352, 80)
+	_detail.tooltip_text = str(rules.passive_description)
 	_refresh_motion()
+	if selected_profession != preview_profession:
+		selected_profession = preview_profession
+		preview_changed.emit(selected_profession)
 
 
 func _stat_row(icon_key: String, title: String, value: int, y: float) -> void:
@@ -140,7 +158,7 @@ func _separator(point: Vector2, width: float) -> void:
 
 
 func advance(delta: float) -> void:
-	if _motion_active and is_visible_in_tree() and preview_profession == "warrior":
+	if _motion_active and is_visible_in_tree() and presentation.visible:
 		presentation.advance(delta, true)
 
 
@@ -151,7 +169,7 @@ func set_motion_active(active: bool) -> void:
 
 func _refresh_motion() -> void:
 	if is_instance_valid(presentation) and is_instance_valid(presentation.viewport):
-		presentation.set_active(_motion_active and is_visible_in_tree() and preview_profession == "warrior")
+		presentation.set_active(_motion_active and is_visible_in_tree() and presentation.visible)
 
 
 func _notification(what: int) -> void:
@@ -160,5 +178,5 @@ func _notification(what: int) -> void:
 
 
 func _react() -> void:
-	if _motion_active and is_visible_in_tree() and preview_profession == "warrior":
+	if _motion_active and is_visible_in_tree() and presentation.visible:
 		presentation.knight.react()

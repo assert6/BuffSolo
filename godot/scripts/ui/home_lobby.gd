@@ -3,6 +3,7 @@ extends Control
 ## Forest lobby: artwork is decorative; every interactive element is native UI.
 
 signal training_requested
+signal profession_selected(id: String)
 
 const INK: Color = Color("fff0c1")
 const MUTED: Color = Color("c6c8ac")
@@ -22,6 +23,7 @@ var _departure_left: float = 0.0
 var _focused: bool = true
 var _floor_label: Label
 var selected_floor: int = 1
+var selected_profession: String = "warrior"
 var _highest_floor: int = 1
 var _previous_floor: Button
 var _next_floor: Button
@@ -53,6 +55,7 @@ func _ready() -> void:
 	presentation.name = "LobbyPresentation"
 	_put(presentation, stage, Rect2(370, 118, 530, 495))
 	presentation.hero_pressed.connect(_on_hero_pressed)
+	presentation.show_profession(selected_profession)
 	_build_header()
 	_build_challenge()
 	_build_skills()
@@ -112,6 +115,20 @@ func set_motion_enabled(enabled: bool) -> void:
 	for mote: ColorRect in _motes:
 		mote.visible = enabled
 	_refresh_motion()
+
+
+func set_profession(id: String) -> void:
+	if not ProfessionCatalog.is_available(id):
+		return
+	var changed: bool = selected_profession != id
+	selected_profession = id
+	if is_instance_valid(presentation):
+		presentation.show_profession(id)
+	if modal is LobbyPages:
+		modal.set_profession(id)
+	_refresh_motion()
+	if changed:
+		profession_selected.emit(id)
 
 
 func _refresh_motion() -> void:
@@ -278,6 +295,8 @@ func open_info(section: StringName) -> void:
 			child.hide()
 	var pages: LobbyPages = LobbyPages.new()
 	pages.active_section = section
+	pages.selected_profession = selected_profession
+	pages.profession_selected.connect(set_profession)
 	modal = pages
 	_put(pages, stage, Rect2(Vector2.ZERO, DESIGN_SIZE))
 	pages.closed.connect(close_modal)

@@ -25,6 +25,9 @@ func active_count() -> int:
 
 func play(event: Dictionary) -> void:
 	var kind: String = str(event.get("kind", ""))
+	if kind == "action_cancel" and int(event.get("source_id", -1)) == 0:
+		_clear_hero_projectiles()
+		return
 	var visual: String = str(event.get("visual", ""))
 	var point: Vector2 = event.get("position", Vector2.ZERO)
 	var direction: Vector2 = event.get("direction", Vector2.RIGHT)
@@ -37,12 +40,16 @@ func play(event: Dictionary) -> void:
 		_hit(event.get("impact_position", point), direction, float(event.get("amount", 0.0)), int(event.get("source_id", -1)) == 0)
 		return
 	if kind == "death":
-		_dust(point, 0.7 if int(event.get("source_id", -1)) != 0 else 1.1, Color("b6c4b8"), 9)
+		var hero_died: bool = int(event.get("target_id", -1)) == 0
+		if hero_died:
+			_clear_hero_projectiles()
+		_dust(point, 1.1 if hero_died else 0.7, Color("b6c4b8"), 9)
 		return
 	if kind == "attack_start":
 		# Ranged units' logical travel delay is represented by their attack windup.
 		if visual == "projectile":
-			_projectile(point, target, maxf(0.05, float(event.get("duration", 0.25))), int(event.get("team", 0)))
+			var profession: String = str(event.get("profession_id", "")) if int(event.get("source_id", -1)) == 0 else ""
+			_projectile(point, target, maxf(0.05, float(event.get("duration", 0.25))), int(event.get("team", 0)), profession)
 		return
 	if kind == "attack":
 		if visual == "projectile":
@@ -65,6 +72,12 @@ func play(event: Dictionary) -> void:
 			_:
 				if kind == "boss_spawn":
 					_boss_impact(point, 2.0)
+
+func _clear_hero_projectiles() -> void:
+	for index: int in range(_effects.size() - 1, -1, -1):
+		if _effects[index].get("profession_id", "") in ["mage", "archer"]:
+			_dispose(_effects[index].node)
+			_effects.remove_at(index)
 
 func sync_hero(position: Vector2, rage_left: float) -> void:
 	_hero_position = position
@@ -102,7 +115,10 @@ func advance(delta: float) -> void:
 			continue
 		var node: Node3D = effect.node
 		if effect.get("type", "") == "projectile":
-			node.position = Vector3(effect.from).lerp(Vector3(effect.to), t) + Vector3.UP * sin(t * PI) * 0.13
+			var launch_delay: float = float(effect.get("launch_delay", 0.0))
+			node.visible = float(effect.age) >= launch_delay
+			var travel: float = clampf((float(effect.age) - launch_delay) / maxf(0.001, float(effect.duration) - launch_delay), 0.0, 1.0)
+			node.position = Vector3(effect.from).lerp(Vector3(effect.to), travel) + Vector3.UP * sin(travel * PI) * float(effect.get("arc", 0.13))
 		else:
 			node.rotation.y = float(effect.yaw) + float(effect.spin) * t
 		for part: Dictionary in effect.parts:
@@ -244,13 +260,44 @@ func _hit(point: Vector2, direction: Vector2, amount: float, hero_source: bool) 
 		_part(effect, _diamond(0.055, 0.62 * power), Color(IVORY, 0.95), center, {"rotation": Vector3(0.15, float(index) * PI / 3.0, float(index) * PI / 3.0), "start_scale": Vector3(0.5, 0.7, 0.5), "end_scale": Vector3(0.15, 1.3, 0.15), "fade_power": 0.8})
 	_sparks(effect, center, 5 if hero_source else 3, color, 0.6 * power, 0.04)
 
-func _projectile(origin: Vector2, target: Vector2, duration: float, team: int) -> void:
+func _projectile(origin: Vector2, target: Vector2, duration: float, team: int, profession: String = "") -> void:
 	var direction: Vector2 = (target - origin).normalized()
 	var effect: Dictionary = _group(origin, duration, -direction.angle())
 	effect["type"] = "projectile"
 	effect["from"] = Vector3(origin.x, 1.05, origin.y)
 	effect["to"] = Vector3(target.x, 1.0, target.y)
+	if profession in ["mage", "archer"]:
+		effect["profession_id"] = profession
+		effect["launch_delay"] = duration * 0.22
+		effect["arc"] = 0.04 if profession == "archer" else 0.08
+		effect["from"] += Vector3(direction.x, 0.15, direction.y) * 0.45
+		effect.node.visible = false
 	effect.node.position = effect.from
+	if profession == "archer":
+		effect.node.name = "HeroArrow"
+		var shaft: CylinderMesh = CylinderMesh.new()
+		shaft.top_radius = 0.018
+		shaft.bottom_radius = 0.018
+		shaft.height = 0.72
+		shaft.radial_segments = 6
+		_part(effect, shaft, Color("d8ba7c"), Vector3(-0.30, 0, 0), {"rotation": Vector3(0, 0, PI * 0.5), "hold_until": 0.98})
+		_part(effect, _diamond(0.07, 0.24), IVORY, Vector3(0.1, 0, 0), {"rotation": Vector3(0, 0, PI * 0.5), "hold_until": 0.98})
+		for roll: float in [0.0, PI * 0.5]:
+			_part(effect, _straight_ribbon(0.19, 0.095), Color("8fd69c"), Vector3(-0.66, 0, 0), {"rotation": Vector3(roll, 0, 0), "hold_until": 0.98})
+		_part(effect, _straight_ribbon(0.65, 0.035), Color("c5edb8", 0.55), Vector3(-1.2, 0, 0), {"hold_until": 0.7})
+		return
+	if profession == "mage":
+		effect.node.name = "HeroMagicBolt"
+		var orb: SphereMesh = SphereMesh.new()
+		orb.radius = 0.13
+		orb.height = 0.26
+		orb.radial_segments = 12
+		orb.rings = 6
+		_part(effect, orb, Color("d9faff"), Vector3.ZERO, {"hold_until": 0.92})
+		_part(effect, _diamond(0.24, 0.54), Color("a08bff", 0.6), Vector3(-0.1, 0, 0), {"rotation": Vector3(0, 0, PI * 0.5), "hold_until": 0.85})
+		_part(effect, _straight_ribbon(1.0, 0.15), Color("9586ff", 0.72), Vector3(-1.0, 0, 0), {"hold_until": 0.75})
+		_part(effect, _straight_ribbon(0.75, 0.055), Color(CYAN, 0.95), Vector3(-0.75, 0.015, 0), {"hold_until": 0.85})
+		return
 	var color: Color = Color("ffad78") if team == 1 else CYAN
 	_part(effect, _straight_ribbon(0.8, 0.08), Color(color, 0.75), Vector3(-0.8, 0, 0), {"fade_power": 0.1})
 	_part(effect, _straight_ribbon(0.55, 0.035), Color(IVORY, 0.98), Vector3(-0.55, 0.012, 0), {"fade_power": 0.1})

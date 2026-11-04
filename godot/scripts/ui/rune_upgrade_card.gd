@@ -134,7 +134,7 @@ static func _icon_for(id: String) -> int:
 		"move_speed": return 1
 		"mobility_haste": return 2
 		"damage_haste", "buff_haste", "global_haste": return 3
-		"armor", "resistance", "shield": return 4
+		"armor", "shield": return 4
 		"health": return 5
 		"crit", "crit_damage", "elite_damage": return 6
 		"area": return 7

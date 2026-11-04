@@ -8,6 +8,8 @@ const BAR: Rect2 = Rect2(1.0, 21.0, 112.0, 10.0)
 
 var current_health: float = 1100.0
 var max_health: float = 1100.0
+var _profession_id: String = "warrior"
+var _level: int = 1
 var _title_label: Label
 var _value_label: Label
 var _fill_texture: GradientTexture2D
@@ -28,7 +30,7 @@ func _ready() -> void:
 	_fill_texture.fill_to = Vector2(0.0, 1.0)
 	var title: Label = Label.new()
 	_title_label = title
-	title.text = "战士 Lv. 1"
+	title.text = "%s Lv. %d" % [ProfessionCatalog.definition(_profession_id).name, _level]
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", Color("e4ede2"))
 	title.add_theme_constant_override("outline_size", 4)
@@ -74,6 +76,9 @@ func _draw() -> void:
 		draw_line(Vector2(x, BAR.position.y), Vector2(x, bottom), Color("24433c"), 1.0)
 
 
-func set_level(value: int) -> void:
+func set_level(value: int, profession_id: String = "") -> void:
+	_level = value
+	if not profession_id.is_empty():
+		_profession_id = profession_id if ProfessionCatalog.supports(profession_id) else "warrior"
 	if is_instance_valid(_title_label):
-		_title_label.text = "战士 Lv. %d" % value
+		_title_label.text = "%s Lv. %d" % [ProfessionCatalog.definition(_profession_id).name, _level]

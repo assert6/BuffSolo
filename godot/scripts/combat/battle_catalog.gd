@@ -23,7 +23,6 @@ const CARDS: Array[Dictionary] = [
 	{"id":"elite_damage","name":"猎杀精英","stat":"elite_damage","operation":"add","amount":0.2,"limit":3,"description":"对精英和 Boss 的伤害增加 20%"},
 	{"id":"health","name":"强健","stat":"health","operation":"add","amount":0.2,"limit":4,"description":"最大生命增加 20%，补充新增生命"},
 	{"id":"armor","name":"坚甲","stat":"armor","operation":"add","amount":30.0,"limit":3,"description":"护甲增加 30"},
-	{"id":"resistance","name":"抗性","stat":"resistance","operation":"add","amount":20.0,"limit":3,"description":"全抗增加 20"},
 	{"id":"move_speed","name":"灵巧","stat":"move_speed","operation":"add","amount":0.1,"limit":2,"description":"移动速度增加 10%"},
 	{"id":"shield","name":"护盾强化","stat":"shield","operation":"add","amount":0.4,"limit":2,"description":"护盾吸收量增加 40%","requires":"shield"},
 	{"id":"burn","name":"持续灼烧","stat":"burn_duration","operation":"add","amount":1.0,"limit":2,"description":"点燃持续时间增加 1 秒","requires":"burn"},

@@ -2,13 +2,48 @@ class_name KayKitCharacter
 extends Node3D
 ## Shared rig; the owner advances animation so modals and focus freeze the pose too.
 
+const PROFILES: Dictionary = {
+	"warrior": {"model": "res://assets/characters/kaykit/Knight.glb", "attachments": [
+		{"bone": "handslot.r", "scene": "res://assets/characters/kaykit/sword_1handed.gltf", "name": "SwordAttachment"},
+		{"bone": "handslot.l", "scene": "res://assets/characters/kaykit/shield_badge_color.gltf", "name": "ShieldAttachment"},
+	]},
+	"mage": {"model": "res://assets/characters/kaykit_adventurers/Mage.glb", "attachments": [
+		{"bone": "handslot.r", "scene": "res://assets/characters/kaykit_adventurers/wand.gltf", "name": "StaffAttachment", "rotation": Vector3(0.75, 0, 0.75)},
+	]},
+	"assassin": {"model": "res://assets/characters/kaykit_adventurers/Rogue.glb", "attachments": [
+		{"bone": "handslot.r", "scene": "res://assets/characters/kaykit_adventurers/dagger.gltf", "name": "RightDaggerAttachment"},
+		{"bone": "handslot.l", "scene": "res://assets/characters/kaykit_adventurers/dagger.gltf", "name": "LeftDaggerAttachment"},
+	]},
+	"archer": {"model": "res://assets/characters/kaykit_adventurers/Ranger.glb", "attachments": [
+		{"bone": "handslot.l", "scene": "res://assets/characters/kaykit_adventurers/bow_withString.gltf", "name": "BowAttachment", "rotation": Vector3(0, PI * 0.5, 0), "scale": Vector3.ONE * 0.75},
+	]},
+}
+
+var character_id: String = "warrior"
 var model: Node3D
 var skeleton: Skeleton3D
 var animation_player: AnimationPlayer
 var _combat_base: Array[Transform3D] = []
 
 func _ready() -> void:
-	model = preload("res://assets/characters/kaykit/Knight.glb").instantiate() as Node3D
+	_load_character()
+
+static func supports_character(id: String) -> bool:
+	return PROFILES.has(id)
+
+func set_character(id: String) -> void:
+	if not supports_character(id) or character_id == id:
+		return
+	character_id = id
+	if is_node_ready():
+		clear_combat_pose()
+		remove_child(model)
+		model.queue_free()
+		_load_character()
+
+func _load_character() -> void:
+	var profile: Dictionary = PROFILES[character_id]
+	model = (load(profile.model) as PackedScene).instantiate() as Node3D
 	add_child(model)
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	animation_player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -18,17 +53,21 @@ func _ready() -> void:
 	animation_player.add_animation_library("", library)
 	for clip: String in ["Idle_A", "Idle_B", "Running_B", "Walking_A"]:
 		animation_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-	_attach("handslot.r", preload("res://assets/characters/kaykit/sword_1handed.gltf"), "SwordAttachment")
-	_attach("handslot.l", preload("res://assets/characters/kaykit/shield_badge_color.gltf"), "ShieldAttachment")
+	for attachment: Dictionary in profile.attachments:
+		var weapon: Node3D = _attach(str(attachment.bone), load(attachment.scene) as PackedScene, str(attachment.name))
+		weapon.rotation = attachment.get("rotation", Vector3.ZERO)
+		weapon.scale = attachment.get("scale", Vector3.ONE)
 	play_clip("Idle_B")
 	animation_player.advance(0.0)
 
-func _attach(bone: String, scene: PackedScene, node_name: String) -> void:
+func _attach(bone: String, scene: PackedScene, node_name: String) -> Node3D:
 	var attachment: BoneAttachment3D = BoneAttachment3D.new()
 	attachment.name = node_name
 	attachment.bone_name = bone
 	skeleton.add_child(attachment)
-	attachment.add_child(scene.instantiate())
+	var weapon: Node3D = scene.instantiate() as Node3D
+	attachment.add_child(weapon)
+	return weapon
 
 func play_clip(clip: String, blend: float = 0.16) -> void:
 	if animation_player.current_animation != clip or not animation_player.is_playing():
@@ -69,6 +108,27 @@ func apply_combat_pose(visual: String, phase: float, strength: float = 1.0) -> v
 	var blade_direction: Vector3 = Vector3.ZERO
 	var blade_weight: float = 0.0
 	match visual:
+		"magic_shot_ready", "magic_shot":
+			var aim: float = smoothstep(0.0, 0.22, p) if visual.ends_with("ready") else 1.0 - smoothstep(0.0, 1.0, p)
+			var release: float = smoothstep(0.22, 0.4, p) if visual.ends_with("ready") else 1.0
+			aim *= weight
+			_combat_rotate("chest", -0.13 * aim, Vector3.UP)
+			_combat_aim("upperarm.r", "lowerarm.r", Vector3(-0.35, 0.20, 0.80), aim)
+			_combat_aim("lowerarm.r", "wrist.r", Vector3(0.10, 0.65 - release * 0.4, 0.80), aim)
+			var wand_axis: Vector3 = Basis.from_euler(PROFILES.mage.attachments[0].rotation) * Vector3.UP
+			_aim_hand_axis("wrist.r", "handslot.r", wand_axis, Vector3(-0.05, 0.70 - release * 0.48, 1.0), aim)
+			_combat_rotate("upperarm.l", -0.45 * aim, Vector3.RIGHT)
+			_combat_rotate("lowerarm.l", -0.50 * aim, Vector3.RIGHT)
+		"bow_shot_ready", "bow_shot":
+			var aim: float = smoothstep(0.0, 0.22, p) if visual.ends_with("ready") else 1.0 - smoothstep(0.0, 1.0, p)
+			var release: float = smoothstep(0.22, 0.42, p) if visual.ends_with("ready") else 1.0
+			aim *= weight
+			_combat_rotate("chest", 0.18 * aim, Vector3.UP)
+			_combat_aim("upperarm.l", "lowerarm.l", Vector3(0.05, 0.25, 1.0), aim)
+			_combat_aim("lowerarm.l", "wrist.l", Vector3(-0.15, 0.08, 1.0), aim)
+			_combat_aim("upperarm.r", "lowerarm.r", Vector3(-0.85, 0.45, -0.15), aim)
+			_combat_aim("lowerarm.r", "wrist.r", Vector3(0.8 - release * 0.25, 0.25, 0.75 - release * 0.30), aim)
+			_aim_hand_axis("wrist.l", "handslot.l", Vector3.RIGHT, Vector3.UP, aim)
 		"sword_ready":
 			var ready: float = smoothstep(0.0, 1.0, p) * weight
 			blade_direction = Vector3(-0.5, 1.0, -0.15)
@@ -114,14 +174,32 @@ func apply_combat_pose(visual: String, phase: float, strength: float = 1.0) -> v
 			_combat_rotate("upperarm.l", -0.65 * kick, Vector3.RIGHT)
 
 	if blade_weight > 0.0:
-		var wrist: int = skeleton.find_bone("wrist.r")
-		var slot: int = skeleton.find_bone("handslot.r")
-		var pose: Transform3D = skeleton.get_bone_global_pose(wrist)
 		# The verified sword mesh's long axis is handslot local +Y.
-		var current_blade: Vector3 = skeleton.get_bone_global_pose(slot).basis.y.normalized()
-		var turn: Quaternion = Quaternion(current_blade, blade_direction.normalized())
-		pose.basis = Basis(Quaternion.IDENTITY.slerp(turn, blade_weight)) * pose.basis
-		skeleton.set_bone_global_pose(wrist, pose)
+		_aim_hand_axis("wrist.r", "handslot.r", Vector3.UP, blade_direction, blade_weight)
+
+
+func _combat_aim(bone_name: String, child_name: String, direction: Vector3, weight: float) -> void:
+	var bone: int = skeleton.find_bone(bone_name)
+	var child: int = skeleton.find_bone(child_name)
+	if bone < 0 or child < 0:
+		return
+	var pose: Transform3D = skeleton.get_bone_global_pose(bone)
+	var current: Vector3 = (skeleton.get_bone_global_pose(child).origin - pose.origin).normalized()
+	var turn: Quaternion = Quaternion(current, direction.normalized())
+	pose.basis = Basis(Quaternion.IDENTITY.slerp(turn, weight)) * pose.basis
+	skeleton.set_bone_global_pose(bone, pose)
+
+
+func _aim_hand_axis(wrist_name: String, slot_name: String, axis: Vector3, direction: Vector3, weight: float) -> void:
+	var wrist: int = skeleton.find_bone(wrist_name)
+	var slot: int = skeleton.find_bone(slot_name)
+	if wrist < 0 or slot < 0:
+		return
+	var pose: Transform3D = skeleton.get_bone_global_pose(wrist)
+	var current: Vector3 = (skeleton.get_bone_global_pose(slot).basis * axis).normalized()
+	var turn: Quaternion = Quaternion(current, direction.normalized())
+	pose.basis = Basis(Quaternion.IDENTITY.slerp(turn, weight)) * pose.basis
+	skeleton.set_bone_global_pose(wrist, pose)
 
 
 func _combat_rotate(bone_name: String, angle: float, axis: Vector3) -> void:

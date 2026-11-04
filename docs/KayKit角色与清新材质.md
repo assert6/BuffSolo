@@ -1,5 +1,24 @@
 # KayKit 角色与清新材质
 
+## 职业选择与战斗模型（2026-11-04）
+
+职业选择页已开放战士、刺客、法师、射手，左右切换即选择实际出战职业；大厅与战斗使用相应 KayKit 模型。坦克暂从选择列表移除。各职业启用对应基础属性、成长和被动，主动技能暂共用旋风斩、狂暴、飞踢；重试、下一层和返回大厅保留本次运行中的职业选择。
+
+| 职业 | 官方源模型 | 运行资源（位于 `godot/assets/characters/kaykit_adventurers/`） |
+| --- | --- | --- |
+| 法师 | `Mage.glb` | `Mage.glb` |
+| 刺客 | `Rogue_Hooded.glb`，兜帽版本 | `Rogue.glb` |
+| 射手 | `Ranger.glb` | `Ranger.glb` |
+
+- 来源仍为作者官方 Adventurers 2.0 FREE、CC0-1.0，原 ZIP 的 SHA-256 与现有 Knight 导入记录一致，未使用付费内容。
+- 原包、许可及加工记录保存在 `source/清新冒险风/角色/KayKitAdventurers/`；运行目录也保存 `provenance.json`，记录源模型、输出文件与配件的哈希。
+- 每个模型仅合入 `Idle_A`、`Idle_B`、`Interact`、`Running_B`、`Walking_A` 五个作者动作。原几何、蒙皮、材质和内嵌贴图保持不变；战斗动作由项目表现层驱动，不把这五个动画视为完整职业技能库。
+- `tools/import_kaykit_adventurers.py` 从保留的原包离线重建三个模型及配套附件，不改动原有 Knight 资源：
+
+```sh
+python3 tools/import_kaykit_adventurers.py
+```
+
 ## 体验入口
 
 在仓库根目录执行 `./start_godot.command`。大厅现在显示 KayKit 骑士，点击播放举剑回应；进入训练场后默认使用匹配的清新地图和同一骑士，WASD 或摇杆移动时播放跑步动画。训练场左侧仍可切换暗黑风。
