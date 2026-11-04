@@ -27,6 +27,14 @@ def run(*arguments: str) -> None:
 if __name__ == "__main__":
     try:
         run("--editor", "--import", "--log-file", "/tmp/buffsolo-import.log")
+        run("--script", "res://tests/screen_shake_test.gd", "--log-file", "/tmp/buffsolo-screen-shake-tests.log")
+        run("--script", "res://tests/hero_combat_test.gd", "--log-file", "/tmp/buffsolo-hero-combat-tests.log")
+        run("--script", "res://tests/death_presentation_test.gd", "--log-file", "/tmp/buffsolo-death-tests.log")
+        run("--script", "res://tests/combat_presentation_test.gd", "--log-file", "/tmp/buffsolo-combat-presentation-tests.log")
+        run("--script", "res://tests/tower_combat_test.gd", "--log-file", "/tmp/buffsolo-tower-combat-tests.log")
+        run("--script", "res://tests/combat_test.gd", "--log-file", "/tmp/buffsolo-combat-tests.log")
+        run("--script", "res://tests/climb_ui_test.gd", "--log-file", "/tmp/buffsolo-climb-ui-tests.log")
+        run("--script", "res://tests/battle_integration_test.gd", "--log-file", "/tmp/buffsolo-climb-integration-tests.log")
         run("--script", "res://tests/test_runner.gd", "--log-file", "/tmp/buffsolo-tests.log")
         run("--script", "res://tests/style_smoke.gd", "--log-file", "/tmp/buffsolo-style-tests.log")
         run("--script", "res://tests/material_smoke.gd", "--log-file", "/tmp/buffsolo-material-tests.log")

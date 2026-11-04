@@ -1,0 +1,104 @@
+extends SceneTree
+
+var errors: int = 0
+var cast_count: int = 0
+var last_slot: String = ""
+var selected: String = ""
+var attack_held: bool = false
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		push_error(message)
+		errors += 1
+
+func run() -> void:
+	var hud = load("res://scripts/ui/training_hud.gd").new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child(hud)
+	hud.size = Vector2(1280, 720)
+	hud.setup(PrototypeSettings.new())
+	hud.skill_requested.connect(func(slot: String, _direction: Vector2) -> void:
+		cast_count += 1
+		last_slot = slot
+	)
+	hud.card_selected.connect(func(id: String) -> void: selected = id)
+	hud.attack_changed.connect(func(held: bool) -> void: attack_held = held)
+	hud.update_battle({"floor_number": 3, "hero_hp": 600.0, "max_hp": 1200.0, "core_hp": 1000, "core_max_hp": 2000, "level": 2, "skill_info": {"damage": {"name": "旋风斩", "cooldown": 0.0}}})
+	check(hud.hero_health_bar.current_health == 600.0, "Snapshot HP not shown")
+	check(hud.find_child("HealthPreviewSlider", true, false) == null, "Live battle must not expose HP cheat")
+	var button: BattleSkillButton = hud._skill_buttons.damage
+	var press: InputEventScreenTouch = InputEventScreenTouch.new()
+	press.index = 2
+	press.pressed = true
+	press.position = button.get_global_rect().get_center()
+	button._input(press)
+	var wrong: InputEventScreenTouch = InputEventScreenTouch.new()
+	wrong.index = 3
+	wrong.pressed = false
+	wrong.position = press.position
+	button._input(wrong)
+	check(cast_count == 0 and button._pointer == 2, "Touch ownership stolen")
+	var release: InputEventScreenTouch = InputEventScreenTouch.new()
+	release.index = 2
+	release.pressed = false
+	release.position = press.position
+	button._input(release)
+	check(cast_count == 1 and last_slot == "damage", "Tap skill did not dispatch")
+	button._input(press)
+	release.position = press.position + Vector2(0, -135)
+	button._input(release)
+	check(cast_count == 1, "Cancel region still dispatched cast")
+	button._input(press)
+	var space: InputEventKey = InputEventKey.new()
+	space.physical_keycode = KEY_SPACE
+	space.pressed = true
+	hud._unhandled_key_input(space)
+	check(attack_held, "Keyboard hold not dispatched")
+	hud.show_card_choices([{"id": "attack", "name": "攻击强化", "description": "攻击 +15%", "preview": "90 → 103.5"}])
+	check(not attack_held, "Opening draft left keyboard attack held")
+	check(button._pointer == -99 and hud.is_modal_open() and not button.enabled, "Draft did not cancel input")
+	var card: Button = hud.find_child("Card_attack", true, false)
+	check(card != null, "Card choice missing")
+	card.pressed.emit()
+	check(selected.is_empty() and card.disabled, "Card must lock input before the selection animation")
+	card.pressed.emit()
+	await create_timer(0.5).timeout
+	check(selected == "attack" and card.disabled, "Animated card dispatch or duplicate guard failed")
+	hud.hide_battle_modal()
+	check(not hud.is_modal_open() and button.enabled, "Draft close did not restore controls")
+	selected = ""
+	hud.show_card_choices([{"id": "health", "name": "强健", "description": "最大生命增加 20%，补充新增生命"}])
+	(hud.find_child("Card_health", true, false) as Button).pressed.emit()
+	hud.reset_modals()
+	await create_timer(0.5).timeout
+	check(selected.is_empty(), "Closing the draft must cancel a pending animation callback")
+	var skill_key: InputEventKey = InputEventKey.new()
+	skill_key.physical_keycode = KEY_1
+	skill_key.pressed = false
+	hud._unhandled_key_input(skill_key)
+	check(cast_count == 1, "Orphaned key release cast a skill")
+	skill_key.pressed = true
+	hud._unhandled_key_input(skill_key)
+	hud.set_combat_input_enabled(false)
+	hud.update_battle({"hero_hp": 1100, "max_hp": 1100})
+	check(not button.enabled and not hud.joystick.enabled, "Snapshot undid focus input lock")
+	hud.set_combat_input_enabled(true)
+	skill_key.pressed = false
+	hud._unhandled_key_input(skill_key)
+	check(cast_count == 1, "Focus recovery released a stale skill")
+	skill_key.pressed = true
+	hud._unhandled_key_input(skill_key)
+	skill_key.pressed = false
+	hud._unhandled_key_input(skill_key)
+	check(cast_count == 2, "New post-focus key press/release did not cast")
+	hud.show_result(true, 1, "victory")
+	check(hud.is_modal_open(), "Result must block combat")
+	hud.reset_modals()
+	check(not hud.is_modal_open(), "Retry modal reset failed")
+	hud.queue_free()
+	await process_frame
+	print("CLIMB UI: ", "PASS" if errors == 0 else "FAIL")
+	quit(errors)

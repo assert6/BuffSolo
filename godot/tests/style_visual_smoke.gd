@@ -12,9 +12,9 @@ func _run() -> void:
 		await process_frame
 	app.set_window_active(true)
 	await _capture("dark")
-	app.get_node("HudLayer/TrainingHud/VisualStyleSwitch").pressed.emit()
+	app.set_visual_style("fresh_adventure")
 	await _capture("fresh")
-	app.get_node("HudLayer/TrainingHud/VisualStyleSwitch").pressed.emit()
+	app.set_visual_style("dark_epic")
 	app.hero.movement_speed = 5
 	app.hero._process(0.13)
 	root.size = Vector2i(1024, 576)

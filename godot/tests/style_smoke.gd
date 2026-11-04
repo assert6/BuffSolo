@@ -17,20 +17,21 @@ func _run() -> void:
 	var app: TrainingApp = (load("res://scenes/app/app.tscn") as PackedScene).instantiate() as TrainingApp
 	root.add_child(app)
 	await process_frame
-	_check(app.visual_style == "dark_epic", "训练场默认使用暗黑模型")
+	_check(app.visual_style == "dark_epic", "爬层场景默认使用暗黑模型")
 	_check(app.hero.find_child("CrimsonKnight", true, false) != null, "暗黑 Crimson 骨骼角色已实例化")
 	app.movement.position = Vector2(-7, 1)
 	app.movement.previous_position = app.movement.position
 	app.movement.tick = 123
-	app.hud.set_preview_health(500)
+	app.battle.hero_hp = 500.0
+	app._update_battle()
 	var initial_radius: float = app.runtime_settings.player_radius
 	for index: int in range(4):
 		var old_view: Node = app.map_view.get_child(0)
-		app.get_node("HudLayer/TrainingHud/VisualStyleSwitch").pressed.emit()
+		app.set_visual_style("fresh_adventure" if app.visual_style == "dark_epic" else "dark_epic")
 		await process_frame
 		_check(not is_instance_valid(old_view), "切换后旧地图已释放 %d" % index)
 		_check(app.movement.position.is_equal_approx(Vector2(-7, 1)), "切换保留位置 %d" % index)
-		_check(app.runtime_settings.player_radius == initial_radius and app.hud.hero_health_bar.current_health == 500, "切换保留碰撞与血量 %d" % index)
+		_check(app.runtime_settings.player_radius == initial_radius and app.battle.hero_hp == 500.0 and app.hud.hero_health_bar.current_health == 500.0, "切换保留碰撞与血量 %d" % index)
 		_check(app.map_view.find_children("*", "WorldEnvironment", true, false).size() == 1, "只存在一个环境 %d" % index)
 	_check(app.visual_style == "dark_epic", "四次切换后回到暗黑风")
 	app.hero.movement_speed = 5

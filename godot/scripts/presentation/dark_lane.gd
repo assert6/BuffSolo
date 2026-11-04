@@ -33,7 +33,8 @@ func build(definition: LaneDefinition, material_test: bool = true) -> void:
 		for point: Vector2 in positions:
 			_structure(point, not enemy, false)
 		var point: Vector2 = definition.enemy_core_position if enemy else definition.core_position
-		_structure(point, not enemy, true)
+		if not enemy or not definition.pve:
+			_structure(point, not enemy, true)
 	for enemy: bool in [false, true]:
 		var banners: Array[Transform3D] = []
 		for x: float in ([16.0, 26.0] if enemy else [-26.0, -16.0]):

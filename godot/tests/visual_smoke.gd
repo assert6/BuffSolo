@@ -15,7 +15,7 @@ func _run() -> void:
 			_output = argument.trim_prefix("--output=")
 	DirAccess.make_dir_recursive_absolute(_output)
 	root.size = Vector2i(1280, 720)
-	root.title = "不服Solo · 原型画面检查"
+	root.title = "不服Solo · 爬层画面检查"
 	var scene: PackedScene = load("res://scenes/app/app.tscn") as PackedScene
 	_app = scene.instantiate() as TrainingApp
 	root.add_child(_app)
@@ -37,18 +37,12 @@ func _run() -> void:
 		quit(1)
 		return
 	print("同尺寸物体投影：左下近处 %.1f px，右上远处 %.1f px" % [near_width, far_width])
-	await _capture("training.png")
-	var health_slider: HSlider = _app.hud.find_child("HealthPreviewSlider", true, false) as HSlider
-	health_slider.value = 500.0
-	await _capture("health-debug.png")
-	health_slider.value = 1100.0
-	var max_health_slider: HSlider = _app.hud.find_child("MaxHealthPreviewSlider", true, false) as HSlider
-	max_health_slider.value = 2500.0
-	await _capture("health-max-debug.png")
-	max_health_slider.value = 500.0
-	await _capture("health-max-clamp.png")
-	max_health_slider.value = 1100.0
-	health_slider.value = 1100.0
+	await _capture("climb.png")
+	_app.battle.hero_hp = 500.0
+	_app._update_battle()
+	await _capture("battle-health.png")
+	_app.battle.hero_hp = _app.battle.max_hp
+	_app._update_battle()
 	var joystick: SoloJoystick = _app.hud.joystick
 	var center: Vector2 = joystick.get_global_transform_with_canvas() * Vector2(120.0, joystick.size.y * 0.57)
 	_touch(0, center, true)
@@ -109,7 +103,7 @@ func _run() -> void:
 		push_error("调手感按钮没有打开暂停面板")
 		quit(1)
 		return
-	await _press_button("继续训练")
+	await _press_button("继续挑战")
 	root.size = Vector2i(1024, 576)
 	for i: int in range(4):
 		await process_frame

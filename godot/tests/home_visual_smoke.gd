@@ -34,7 +34,7 @@ func _run() -> void:
 	await create_timer(0.8).timeout
 	await process_frame
 	if not shell.screen is TrainingApp:
-		push_error("主界面开始按钮未进入训练场")
+		push_error("主界面开始按钮未进入爬层")
 		quit(1)
 		return
 	(shell.screen as TrainingApp).set_window_active(true)

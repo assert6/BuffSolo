@@ -1,7 +1,9 @@
 class_name GameShell
 extends Node
-## Owns the lobby/training lifecycle; only one screen is alive at a time.
+## Owns the lobby/climbing lifecycle; only one screen is alive at a time.
 
+var progress: ClimbProgress = ClimbProgress.new()
+var selected_floor: int = 1
 var screen: Node
 var _switching: bool = false
 
@@ -13,6 +15,8 @@ func _ready() -> void:
 func enter_training() -> void:
 	if _switching:
 		return
+	if screen is HomeLobby:
+		selected_floor = (screen as HomeLobby).selected_floor
 	_switching = true
 	_show_training.call_deferred()
 
@@ -26,11 +30,15 @@ func return_home() -> void:
 
 func _show_home() -> void:
 	_replace(load("res://scenes/home/home.tscn").instantiate())
+	screen.set_progress(progress.highest)
 	screen.training_requested.connect(enter_training)
 
 
 func _show_training() -> void:
-	_replace(load("res://scenes/app/app.tscn").instantiate())
+	var battle_screen: TrainingApp = load("res://scenes/app/app.tscn").instantiate() as TrainingApp
+	battle_screen.floor_number = selected_floor
+	battle_screen.progress = progress
+	_replace(battle_screen)
 	# The forest lobby enters its matching KayKit lane; the art comparison remains available.
 	(screen as TrainingApp).set_visual_style("fresh_adventure")
 	screen.home_requested.connect(return_home)

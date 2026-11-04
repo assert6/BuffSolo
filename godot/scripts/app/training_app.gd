@@ -14,6 +14,17 @@ signal home_requested
 @onready var camera: Camera3D = $World/CameraRig/Camera3D
 @onready var hud: TrainingHud = $HudLayer/TrainingHud
 
+var battle: PveBattle
+var battle_view: BattleView
+var floor_number: int = 1
+var progress: ClimbProgress
+var _aim_slot: String = ""
+var _aim_direction: Vector2 = Vector2.ZERO
+var _attack_held: bool = false
+var _result_shown: bool = false
+var _draft_shown: bool = false
+var screen_shake: CombatScreenShake = CombatScreenShake.new()
+
 var runtime_settings: PrototypeSettings
 var movement: PrototypeMovement
 var _focused: bool = true
@@ -28,7 +39,15 @@ func _ready() -> void:
 	BuildConfig.debug_log("BuffSolo build: " + BuildConfig.MODE)
 	_register_input_actions()
 	runtime_settings = prototype_settings.duplicate(true) as PrototypeSettings
+	lane_definition = lane_definition.duplicate(true) as LaneDefinition
+	lane_definition.pve = true
+	lane_definition.friendly_tower_positions.clear()
 	movement = PrototypeMovement.new(runtime_settings, lane_definition)
+	battle = PveBattle.new()
+	if progress == null:
+		progress = ClimbProgress.new()
+	battle_view = BattleView.new()
+	world.add_child(battle_view)
 	map_view.build(lane_definition, visual_style, material_test_enabled)
 	hero.set_style(visual_style)
 	hud.setup(runtime_settings)
@@ -36,6 +55,12 @@ func _ready() -> void:
 	hud.reset_requested.connect(reset_training)
 	hud.modal_changed.connect(_on_modal_changed)
 	hud.home_requested.connect(func() -> void: home_requested.emit())
+	hud.attack_changed.connect(func(held: bool) -> void: _attack_held = held)
+	hud.skill_requested.connect(_cast_skill)
+	hud.skill_aimed.connect(_aim_skill)
+	hud.card_selected.connect(_choose_card)
+	hud.retry_requested.connect(reset_training)
+	hud.next_floor_requested.connect(_next_floor)
 	_build_style_switch()
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = runtime_settings.camera_fov_degrees
@@ -62,6 +87,8 @@ func _build_style_switch() -> void:
 	_material_button.text = "材质：测试  /  切换原版"
 	_material_button.pressed.connect(func() -> void: set_material_test(not material_test_enabled))
 	hud.add_child(_material_button)
+	_style_button.hide()
+	_material_button.hide()
 
 
 func set_material_test(enabled: bool) -> void:
@@ -72,6 +99,7 @@ func set_material_test(enabled: bool) -> void:
 	map_view.build(lane_definition, visual_style, material_test_enabled)
 	_material_button.text = "材质：测试  /  切换原版" if enabled else "材质：原版  /  切换测试"
 	_update_visual_surface()
+	_sync_structure_life(battle.snapshot(), false)
 
 
 func set_visual_style(value: String) -> void:
@@ -82,8 +110,9 @@ func set_visual_style(value: String) -> void:
 	map_view.build(lane_definition, visual_style, material_test_enabled)
 	hero.set_style(visual_style)
 	_update_visual_surface()
+	_sync_structure_life(battle.snapshot(), false)
 	_style_button.text = "当前：暗黑  /  切换清新" if value == "dark_epic" else "当前：清新  /  切换暗黑"
-	_material_button.visible = value == "dark_epic"
+	_material_button.visible = false
 
 
 func _physics_process(delta: float) -> void:
@@ -92,14 +121,130 @@ func _physics_process(delta: float) -> void:
 	var axis: Vector2 = hud.joystick.axis
 	if axis.length_squared() < 0.0001:
 		axis = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if battle.hero_hp <= 0.0 or not battle.result.is_empty():
+		axis = Vector2.ZERO
+	var base_speed: float = runtime_settings.move_speed
+	runtime_settings.move_speed = base_speed * float(battle.stats.get("move_speed_multiplier", 1.0))
 	movement.step(_screen_movement_direction(axis), delta)
+	runtime_settings.move_speed = base_speed
+	battle.step(delta, movement.position, movement.facing, axis.length_squared() > 0.0001, _attack_held)
+	var motion: Dictionary = battle.take_motion_request()
+	if not motion.is_empty():
+		movement.position = motion.position
+		movement.stop()
 	hero.movement_speed = movement.velocity.length()
-	hero.facing_direction = movement.facing
+	hero.facing_direction = battle.hero_facing
+	movement.facing = battle.hero_facing
+	_update_battle()
+	_present_events()
+
+
+func _present_events() -> void:
+	for event: Dictionary in battle.consume_events():
+		battle_view.handle_event(event)
+		if not get_tree().paused and _focused and _aim_slot.is_empty() and battle.hero_hp > 0.0:
+			screen_shake.handle_event(event)
+		var kind: String = event.kind
+		if (kind in ["hit", "death"] and int(event.get("target_id", -1)) == 0) or (kind not in ["hit", "death"] and int(event.get("source_id", -1)) == 0):
+			hero.play_combat(event)
+
+
+func _update_battle() -> void:
+	_update_aim()
+	var state: Dictionary = battle.snapshot()
+	hero.set_alive(float(state.hero_hp) > 0.0)
+	hud.update_battle(state)
+	if hero.dead:
+		hud.hero_health_bar.hide()
+	hud.hero_health_bar.set_level(int(state.get("level", 1)))
+	battle_view.sync(state)
+	var living_towers: Array[Vector2] = []
+	for unit: Dictionary in state.units:
+		if unit.kind == "tower" and float(unit.hp) > 0.0:
+			living_towers.append(unit.position)
+	lane_definition.tower_positions = living_towers
+	_sync_structure_life(state)
+	if not battle.result.is_empty() and not _result_shown:
+		_result_shown = true
+		var won: bool = battle.result == "victory"
+		var reason: String = {"victory": "Boss 已击败", "timeout": "挑战时间耗尽", "core_destroyed": "我方核心被摧毁"}.get(battle.result, battle.result)
+		if won and not progress.complete(floor_number, battle.elapsed):
+			reason += "（纪录暂未保存）"
+		hud.show_result(won, floor_number, reason)
+	elif not battle.draft_options.is_empty() and not _draft_shown:
+		_draft_shown = true
+		hud.show_card_choices(battle.draft_options)
+
+
+func _sync_structure_life(state: Dictionary, animate: bool = true) -> void:
+	battle_view.structures.clear()
+	for structure: FactionStructure in map_view.find_children("*", "FactionStructure", true, false):
+		for unit: Dictionary in state.units:
+			if str(unit.kind) not in ["tower", "core"]:
+				continue
+			if (str(unit.kind) == "core") == structure.core and Vector2(structure.position.x, structure.position.z).is_equal_approx(unit.position):
+				battle_view.structures[int(unit.id)] = structure
+				structure.set_alive(float(unit.hp) > 0.0, animate)
+				break
+
+func _aim_skill(slot: String, direction: Vector2, active: bool) -> void:
+	_aim_slot = slot if active else ""
+	_aim_direction = direction
+	if active:
+		_clear_screen_shake()
+	_update_aim()
+
+
+func _update_aim() -> void:
+	if battle_view == null or battle == null:
+		return
+	if _aim_slot.is_empty():
+		battle_view.aim(Vector2.ZERO, Vector2.ZERO, 0.0, false)
+		return
+	var definition: Dictionary = battle.effective_skill(_aim_slot)
+	var direction: Vector2 = movement.facing if _aim_direction == Vector2.ZERO else _screen_movement_direction(_aim_direction)
+	var endpoint: Vector2 = movement.position
+	if float(definition.get("range", 0.0)) > 0:
+		endpoint = battle.preview_position(direction)
+	battle_view.aim(movement.position, endpoint, float(definition.get("radius", 1.0)), true)
+
+
+func _cast_skill(slot: String, screen_direction: Vector2) -> void:
+	if get_tree().paused:
+		return
+	var direction: Vector2 = movement.facing if screen_direction == Vector2.ZERO else _screen_movement_direction(screen_direction)
+	if battle.cast(slot, direction):
+		var motion: Dictionary = battle.take_motion_request()
+		if not motion.is_empty():
+			movement.position = motion.position
+			movement.stop()
+		_update_battle()
+		_present_events()
+
+
+func _choose_card(id: String) -> void:
+	if battle.choose_card(id):
+		_draft_shown = false
+		hud.hide_battle_modal()
+		_update_battle()
+
+
+func _next_floor() -> void:
+	if battle.result != "victory" or floor_number >= 10:
+		return
+	floor_number += 1
+	reset_training()
 
 
 func _process(delta: float) -> void:
 	if movement == null:
 		return
+	# A result pauses gameplay immediately; finish only death visuals behind its overlay.
+	if get_tree().paused and _result_shown and _focused and hud._battle_modal_kind == "result":
+		hero.advance_death(delta)
+		battle_view.advance_deaths(delta)
+		for structure: FactionStructure in map_view.find_children("*", "FactionStructure", true, false):
+			structure.advance_collapse(delta)
 	if not get_tree().paused:
 		var fraction: float = clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 		var point: Vector2 = movement.previous_position.lerp(movement.position, fraction)
@@ -107,11 +252,14 @@ func _process(delta: float) -> void:
 		_update_visual_surface()
 		var target: Vector3 = _camera_target()
 		camera_rig.position = camera_rig.position.lerp(target, 1.0 - exp(-runtime_settings.camera_follow * delta))
+	_update_screen_shake(delta)
 	hud.hero_health_bar.follow_world_point(camera, hero.global_position + Vector3.UP * 2.2)
+	if hero.dead:
+		hud.hero_health_bar.hide()
 	_hud_accumulator += delta
 	if _hud_accumulator >= 0.1:
 		_hud_accumulator = 0.0
-		hud.update_state(float(movement.tick) / 60.0, movement.velocity.length())
+		hud.update_state(battle.elapsed, movement.velocity.length())
 
 
 func _input(event: InputEvent) -> void:
@@ -143,15 +291,20 @@ func set_window_active(active: bool) -> void:
 
 func reset_training() -> void:
 	_clear_input()
+	_result_shown = false
+	_draft_shown = false
+	hud.reset_modals()
+	lane_definition.tower_positions = [Vector2(10, 0), Vector2(20, 0)]
+	map_view.build(lane_definition, visual_style, material_test_enabled)
+	battle.restart(floor_number)
+	battle_view.clear()
 	movement.reset()
+	hero.visible = true
 	hero.position = Vector3(movement.position.x, 0.0, movement.position.y)
 	hero.reset_pose()
 	_update_visual_surface()
 	camera_rig.position = _camera_target()
-	hud.update_state(0.0, 0.0)
-	hud.hero_health_bar.set_health(hud.hero_health_bar.max_health, hud.hero_health_bar.max_health)
-	if BuildConfig.DEBUG_TOOLS_ENABLED:
-		hud.set_preview_health(hud.hero_health_bar.max_health)
+	_update_battle()
 
 
 func _camera_target() -> Vector3:
@@ -186,7 +339,35 @@ func _update_camera_pose() -> void:
 	camera.look_at(camera_rig.global_position, Vector3.UP)
 
 
+func _update_screen_shake(delta: float) -> void:
+	if get_tree().paused or not _aim_slot.is_empty() or hero.dead:
+		_clear_screen_shake()
+		return
+	var pixels: Vector2 = screen_shake.advance(delta)
+	var world_per_pixel: float = runtime_settings.camera_size / maxf(1.0, get_viewport().get_visible_rect().size.y)
+	camera.h_offset = pixels.x * world_per_pixel
+	camera.v_offset = pixels.y * world_per_pixel
+
+
+func _clear_screen_shake() -> void:
+	screen_shake.clear()
+	if is_instance_valid(camera):
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
+
+
 func _screen_movement_direction(axis: Vector2) -> Vector2:
+	# Input rays use the stable camera. Only the rendered scene receives the impulse.
+	var saved_offset: Vector2 = Vector2(camera.h_offset, camera.v_offset)
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+	var direction: Vector2 = _unshaken_movement_direction(axis)
+	camera.h_offset = saved_offset.x
+	camera.v_offset = saved_offset.y
+	return direction
+
+
+func _unshaken_movement_direction(axis: Vector2) -> Vector2:
 	if axis.length_squared() < 0.0001:
 		return Vector2.ZERO
 	# 从角色脚下屏幕点向摇杆方向发射地面射线，透视与偏离画面中心时仍跟手。
@@ -226,11 +407,15 @@ func _on_modal_changed(_open: bool) -> void:
 
 func _sync_pause() -> void:
 	var paused: bool = not _focused or hud.is_modal_open()
-	hud.joystick.set_enabled(not paused)
+	hud.set_combat_input_enabled(not paused)
 	get_tree().paused = paused
 
 
 func _clear_input() -> void:
+	_clear_screen_shake()
+	_attack_held = false
+	if is_instance_valid(hud):
+		hud.clear_combat_input()
 	if is_instance_valid(hud) and is_instance_valid(hud.joystick):
 		hud.joystick.cancel()
 	if movement != null:

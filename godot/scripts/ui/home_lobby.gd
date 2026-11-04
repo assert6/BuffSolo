@@ -4,10 +4,9 @@ extends Control
 
 signal training_requested
 
-const INK: Color = Color("294c32")
-const MUTED: Color = Color("718264")
+const INK: Color = Color("fff0c1")
+const MUTED: Color = Color("c6c8ac")
 const CREAM: Color = Color("fff8e6")
-const GREEN: Color = Color("689b37")
 const DESIGN_SIZE: Vector2 = Vector2(1280, 720)
 
 var stage: Control
@@ -21,6 +20,11 @@ var atmosphere: LobbyAtmosphere
 var _forest_material: ShaderMaterial
 var _departure_left: float = 0.0
 var _focused: bool = true
+var _floor_label: Label
+var selected_floor: int = 1
+var _highest_floor: int = 1
+var _previous_floor: Button
+var _next_floor: Button
 
 
 func _ready() -> void:
@@ -125,75 +129,109 @@ func _build_header() -> void:
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(logo, stage, Rect2(44, 28, 356, 128))
-	_panel(stage, Rect2(1040, 68, 160, 34), Color("fff8e6e8"), 17)
-	_label(stage, "操作原型 · 自由训练", Rect2(1040, 68, 160, 34), 13, INK, true)
-	var settings: Button = _button(stage, "", Rect2(1184, 118, 52, 52), false)
+	var settings: Button = _button(stage, "", Rect2(1172, 28, 76, 76), false)
 	settings.name = "LobbySettingsButton"
 	settings.tooltip_text = "设置"
-	_icon(settings, &"gear", Rect2(12, 12, 28, 28), INK)
+	_stone_slot(settings)
+	_art_icon(settings, 3, Rect2(15, 15, 46, 46))
 	settings.pressed.connect(open_settings)
 
 
 func _build_challenge() -> void:
-	var card: Panel = _panel(stage, Rect2(48, 196, 314, 332), CREAM, 28)
-	_icon(card, &"target", Rect2(24, 25, 38, 38), GREEN)
-	_label(card, "秘境挑战", Rect2(74, 22, 218, 46), 30, INK)
-	_label(card, "向更高处，发起下一次挑战", Rect2(26, 73, 274, 30), 15, MUTED)
-	_panel(card, Rect2(22, 118, 270, 100), Color("e6edc4"), 20)
-	_label(card, "第", Rect2(46, 139, 38, 56), 25, INK, true)
-	_label(card, "01", Rect2(91, 122, 118, 88), 63, INK, true)
-	_label(card, "层", Rect2(215, 139, 38, 56), 25, INK, true)
-	_label(card, "首层秘境 · 即将开放", Rect2(26, 229, 262, 28), 17, INK, true)
-	_label(card, "先去训练场，找到你的手感", Rect2(26, 268, 262, 28), 15, MUTED, true)
-	var tag: Panel = _panel(stage, Rect2(546, 534, 180, 44), Color("fff8e6ee"), 22)
-	_icon(tag, &"class", Rect2(18, 9, 26, 26), GREEN)
-	_label(tag, "战士", Rect2(50, 4, 112, 36), 23, INK, true)
-	_label(stage, "点击战士 · 和他打个招呼", Rect2(500, 580, 280, 25), 13, INK, true)
+	var card: Panel = _stone_panel(stage, Rect2(36, 170, 342, 404))
+	card.name = "ChallengePanel"
+	_ornament(card, Rect2(0, -20, 342, 122))
+	_label(card, "秘境挑战", Rect2(28, 41, 286, 52), 34, INK, true)
+	_label(card, "向更高处，发起下一次挑战", Rect2(28, 111, 286, 32), 17, MUTED, true)
+	_panel(card, Rect2(26, 164, 290, 91), CREAM, 20)
+	_previous_floor = _button(card, "", Rect2(35, 183, 44, 52), false)
+	_flat_button(_previous_floor)
+	_art_icon(_previous_floor, 5, Rect2(6, 10, 32, 32))
+	_previous_floor.pressed.connect(func() -> void: _select_floor(selected_floor - 1))
+	_label(card, "第", Rect2(82, 181, 38, 53), 24, INK, true)
+	_floor_label = _label(card, "01", Rect2(120, 169, 100, 80), 56, INK, true)
+	_label(card, "层", Rect2(220, 181, 38, 53), 24, INK, true)
+	_next_floor = _button(card, "", Rect2(264, 183, 44, 52), false)
+	_flat_button(_next_floor)
+	_art_icon(_next_floor, 4, Rect2(6, 10, 32, 32))
+	_next_floor.pressed.connect(func() -> void: _select_floor(selected_floor + 1))
+	_select_floor(selected_floor)
+	_ornament(card, Rect2(0, 271, 342, 17), false)
+	_label(card, "击败 Boss，解锁更高层", Rect2(30, 304, 282, 34), 19, INK, true)
+	var tag: Panel = _panel(stage, Rect2(542, 550, 196, 48), CREAM, 20)
+	_label(tag, "战士", Rect2(28, 2, 140, 42), 25, INK, true)
 
 
 func _build_skills() -> void:
-	_panel(stage, Rect2(910, 244, 322, 222), Color("fff8e6f2"), 26)
-	_label(stage, "准备你的招式", Rect2(932, 259, 278, 40), 25, INK)
-	_label(stage, "三个技能位，无限种可能", Rect2(934, 302, 276, 26), 14, MUTED)
+	# The skill tablet occupies the old duel entry as well, matching the left tablet.
+	var card: Panel = _stone_panel(stage, Rect2(890, 170, 354, 404))
+	card.name = "LobbySkillsPanel"
+	_ornament(card, Rect2(0, -20, 354, 122))
+	_label(card, "准备你的招式", Rect2(27, 41, 300, 52), 30, INK, true)
+	_label(card, "三个技能位，无限种可能", Rect2(28, 111, 298, 32), 17, MUTED, true)
 	var titles: Array[String] = ["伤害", "增益", "位移"]
-	var kinds: Array[StringName] = [&"sword", &"shield", &"dash"]
-	var colors: Array[Color] = [Color("ce703b"), Color("71a24b"), Color("428cae")]
+	var indices: Array[int] = [0, 4, 2]
 	for i: int in range(3):
-		var button: Button = _button(stage, "", Rect2(932 + i * 96, 343, 84, 96), false)
+		var button: Button = _button(card, "", Rect2(27 + i * 103, 186, 94, 98), false)
 		button.name = "SkillSlot%d" % i
-		button.add_theme_stylebox_override("normal", _style(colors[i], 18, colors[i].lightened(0.35)))
-		button.add_theme_stylebox_override("hover", _style(colors[i].lightened(0.12), 18, CREAM))
-		button.add_theme_stylebox_override("pressed", _style(colors[i].darkened(0.12), 18, CREAM))
-		_icon(button, kinds[i], Rect2(24, 12, 36, 36), CREAM)
-		_label(button, titles[i], Rect2(0, 56, 84, 30), 18, CREAM, true)
+		_stone_slot(button)
+		_art_icon(button, indices[i], Rect2(2, 3, 90, 90), true)
+		_label(card, titles[i], Rect2(27 + i * 103, 296, 94, 40), 24, INK, true)
 		button.pressed.connect(open_info.bind(&"skills"))
-	var duel: Button = _button(stage, "好友对战   ·   敬请期待", Rect2(910, 484, 322, 58), false)
-	duel.name = "FriendDuelButton"
-	duel.disabled = true
-	duel.add_theme_stylebox_override("disabled", _style(Color("e5e7dc"), 22, Color("f7f6ec")))
-	duel.add_theme_color_override("font_disabled_color", Color("858d7d"))
 
 
 func _build_navigation() -> void:
-	_panel(stage, Rect2(48, 606, 650, 80), CREAM, 28)
-	var items: Array[String] = ["职业", "技能", "强化图鉴", "训练场"]
-	var keys: Array[StringName] = [&"class", &"skills", &"cards", &"training"]
-	var icons: Array[StringName] = [&"class", &"book", &"cards", &"target"]
-	for i: int in range(4):
-		var button: Button = _button(stage, "", Rect2(58 + i * 160, 613, 150, 66), false)
+	_panel(stage, Rect2(36, 616, 618, 78), CREAM, 28)
+	var items: Array[String] = ["职业", "技能", "强化图鉴"]
+	var keys: Array[StringName] = [&"class", &"skills", &"cards"]
+	for i: int in range(3):
+		var button: Button = _button(stage, "", Rect2(56 + i * 197, 625, 183, 58), false)
 		button.name = "Nav_" + keys[i]
-		button.add_theme_stylebox_override("normal", _style(Color(0, 0, 0, 0), 18, Color(0, 0, 0, 0), false))
-		_icon(button, icons[i], Rect2(16, 17, 32, 32), GREEN)
-		_label(button, items[i], Rect2(55, 0, 93, 66), 19, INK, true)
-		if keys[i] == &"training":
-			button.pressed.connect(enter_training)
-		else:
-			button.pressed.connect(open_info.bind(keys[i]))
-	_label(stage, "当前开放：移动与操作体验", Rect2(874, 561, 358, 30), 16, CREAM, true).add_theme_constant_override("outline_size", 3)
-	var start: Button = _button(stage, "进入训练场   ›", Rect2(870, 600, 362, 86), true)
+		_flat_button(button)
+		_art_icon(button, i, Rect2(13, 7, 44, 44))
+		_label(button, items[i], Rect2(64, 0, 112, 58), 22, INK, true)
+		button.pressed.connect(open_info.bind(keys[i]))
+	var start: Button = _button(stage, "开始冲层", Rect2(852, 602, 392, 96), true)
 	start.name = "StartTrainingButton"
-	start.add_theme_font_size_override("font_size", 33)
+	start.add_theme_font_size_override("font_size", 36)
+	_art_icon(start, 4, Rect2(327, 30, 36, 36))
 	start.pressed.connect(enter_training)
+
+
+func _art_icon(parent: Node, index: int, rectangle: Rect2, skill: bool = false) -> void:
+	var icon: TextureRect = TextureRect.new()
+	icon.texture = LobbyRuneArt.icon(index, skill)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(icon, parent, rectangle)
+
+
+func _ornament(parent: Node, rectangle: Rect2, crystal: bool = true) -> void:
+	var decoration: LobbyRuneOrnament = LobbyRuneOrnament.new()
+	decoration.crystal = crystal
+	_put(decoration, parent, rectangle)
+
+
+func _stone_panel(parent: Node, rectangle: Rect2) -> Panel:
+	var panel: Panel = Panel.new()
+	panel.add_theme_stylebox_override("panel", LobbyRuneArt.style(LobbyRuneArt.PANEL))
+	_put(panel, parent, rectangle)
+	return panel
+
+
+func _flat_button(button: Button) -> void:
+	for state: String in ["normal", "disabled"]:
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	for state: String in ["hover", "focus", "pressed"]:
+		button.add_theme_stylebox_override(state, _style(Color(0.7, 0.8, 0.6, 0.08), 8, Color(0.9, 0.8, 0.5, 0.35), false))
+
+
+func _stone_slot(button: Button) -> void:
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var slot: LobbyRuneSlot = LobbyRuneSlot.new()
+	_put(slot, button, Rect2(Vector2.ZERO, button.size))
 
 
 func _build_motes() -> void:
@@ -227,13 +265,13 @@ func open_info(section: StringName) -> void:
 	match section:
 		&"class":
 			title = "战士 · 无畏向前"
-			body = "当前训练角色为战士。\n\n挥剑、走位，找到适合自己的战斗节奏。\n更多职业与专属被动将在后续开放。"
+			body = "当前出战角色为战士。\n\n挥剑、走位，找到适合自己的战斗节奏。\n更多职业与专属被动将在后续开放。"
 		&"skills":
 			title = "技能 · 自由搭配"
-			body = "伤害 / 增益 / 位移，三个主动技能位。\n\n技能搭配与施法将在后续开放。\n当前训练场可体验移动、转向与地图。"
+			body = "伤害 / 增益 / 位移，三个主动技能位。\n\n当前招式：旋风斩、狂暴、飞踢。\n点按施法，拖动指向；拖至取消区松手取消。"
 		_:
 			title = "强化图鉴 · 构筑你的流派"
-			body = "升级后从三张强化卡中选择一张。\n\n更快的冷却、更广的范围、更强的招式。\n强化卡与秘境战斗即将开放。"
+			body = "升级后从三张强化卡中选择一张。\n\n更快的冷却、更广的范围、更强的招式。\n本层强化随死亡保留，进入下一层重新构筑。"
 	_open_modal(title, body)
 
 
@@ -248,10 +286,10 @@ func open_settings() -> void:
 	for color_key: String in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
 		motion.add_theme_color_override(color_key, INK)
 	for state: String in ["normal", "pressed", "hover", "hover_pressed"]:
-		motion.add_theme_stylebox_override(state, _style(Color("e6edc4"), 14, Color("d5e2ac"), false))
+		motion.add_theme_stylebox_override(state, _style(Color("253e35"), 14, Color("7e9269"), false))
 	_put(motion, box, Rect2(36, 124, 448, 54))
 	motion.toggled.connect(set_motion_enabled)
-	_label(box, "可随时通过训练场的暂停菜单返回这里。", Rect2(38, 195, 444, 64), 17, MUTED)
+	_label(box, "可通过爬层中的暂停菜单返回这里。", Rect2(38, 195, 444, 64), 17, MUTED)
 
 
 func _open_modal(title: String, body: String) -> Panel:
@@ -262,8 +300,8 @@ func _open_modal(title: String, body: String) -> Panel:
 	var shade: ColorRect = ColorRect.new()
 	shade.color = Color(0.08, 0.16, 0.11, 0.55)
 	_put(shade, modal, Rect2(Vector2.ZERO, DESIGN_SIZE))
-	var box: Panel = _panel(modal, Rect2(380, 164, 520, 392), CREAM, 28)
-	_label(box, title, Rect2(34, 24, 452, 50), 26, INK)
+	var box: Panel = _stone_panel(modal, Rect2(380, 164, 520, 392))
+	_label(box, title, Rect2(48, 32, 424, 50), 26, INK, true)
 	var detail: Label = _label(box, body, Rect2(36, 91, 448, 192), 19, MUTED)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -303,16 +341,9 @@ func _label(parent: Node, text: String, rectangle: Rect2, font_size: int, color:
 	return label
 
 
-func _icon(parent: Node, kind: StringName, rectangle: Rect2, color: Color) -> void:
-	var icon: LobbyIcon = LobbyIcon.new()
-	icon.kind = kind
-	icon.ink = color
-	_put(icon, parent, rectangle)
-
-
-func _panel(parent: Node, rectangle: Rect2, fill: Color, radius: int) -> Panel:
+func _panel(parent: Node, rectangle: Rect2, _fill: Color, _radius: int) -> Panel:
 	var panel: Panel = Panel.new()
-	panel.add_theme_stylebox_override("panel", _style(fill, radius, Color("fffdf2")))
+	panel.add_theme_stylebox_override("panel", LobbyRuneArt.style(LobbyRuneArt.bar()))
 	_put(panel, parent, rectangle)
 	return panel
 
@@ -324,15 +355,20 @@ func _button(parent: Node, title: String, rectangle: Rect2, primary: bool) -> Bu
 	button.add_theme_font_size_override("font_size", 20)
 	if primary:
 		button.add_theme_font_override("font", load("res://assets/fonts/buffsolo_ui_bold.ttf") as Font)
-	var fill: Color = GREEN if primary else CREAM
-	var border: Color = Color("c5e78b") if primary else Color("fffdf2")
-	for state: String in ["normal", "hover", "pressed", "focus"]:
-		var shade: Color = fill.lightened(0.08) if state == "hover" else fill
-		if state == "pressed":
-			shade = fill.darkened(0.08)
-		button.add_theme_stylebox_override(state, _style(shade, 24, border))
+	var texture: Texture2D = LobbyRuneArt.bar(primary)
+	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var tint: Color = Color.WHITE
+		if state == "hover" or state == "focus":
+			tint = Color(1.12, 1.10, 1.04)
+		elif state == "pressed":
+			tint = Color(0.82, 0.88, 0.84)
+		elif state == "disabled":
+			tint = Color(0.55, 0.60, 0.55)
+		button.add_theme_stylebox_override(state, LobbyRuneArt.style(texture, tint))
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		button.add_theme_color_override(state, CREAM if primary else INK)
+		button.add_theme_color_override(state, INK)
+	button.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	button.add_theme_constant_override("shadow_offset_y", 2)
 	_put(button, parent, rectangle)
 	return button
 
@@ -348,3 +384,20 @@ func _style(fill: Color, radius: int, border: Color, shadow: bool = true) -> Sty
 		style.shadow_size = 5
 		style.shadow_offset = Vector2(0, 5)
 	return style
+
+
+func set_progress(highest: int) -> void:
+	_highest_floor = clampi(highest, 1, 10)
+	_select_floor(_highest_floor)
+
+
+func _select_floor(value: int) -> void:
+	selected_floor = clampi(value, 1, _highest_floor)
+	if is_instance_valid(_floor_label):
+		_floor_label.text = "%02d" % selected_floor
+	if is_instance_valid(_previous_floor):
+		_previous_floor.disabled = selected_floor <= 1
+		_previous_floor.modulate = Color(1, 1, 1, 0.35 if _previous_floor.disabled else 1.0)
+	if is_instance_valid(_next_floor):
+		_next_floor.disabled = selected_floor >= _highest_floor
+		_next_floor.modulate = Color(1, 1, 1, 0.35 if _next_floor.disabled else 1.0)

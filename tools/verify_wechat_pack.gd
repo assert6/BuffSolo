@@ -22,22 +22,24 @@ func _run() -> void:
 	root.add_child(shell)
 	await process_frame
 	_check(shell.screen.name == "HomeLobby", "exported game starts at lobby")
-	_check(shell.screen.find_child("StartTrainingButton", true, false) != null, "lobby has working training entry")
+	_check(shell.screen.find_child("StartTrainingButton", true, false) != null, "lobby has working floor-climbing entry")
 	shell.screen.enter_training()
 	await create_timer(0.8).timeout
 	await process_frame
 	await process_frame
 	var app = shell.screen
 	var hud = app.hud
-	_check((hud.find_child("HealthPreviewSlider", true, false) != null) == debug, "health debug UI matches mode")
-	_check((hud.find_child("MaxHealthPreviewSlider", true, false) != null) == debug, "max health debug UI matches mode")
+	_check(hud.find_child("HealthPreviewSlider", true, false) == null, "battle has no health preview slider in either mode")
+	_check(hud.find_child("MaxHealthPreviewSlider", true, false) == null, "battle has no max-health preview slider in either mode")
 	_check((hud.find_child("DebugSettingsButton", true, false) != null) == debug, "settings button matches mode")
 	_check(is_instance_valid(hud._settings_panel) == debug, "settings panel is not constructed in release")
 	_check(is_instance_valid(hud._speed_label) == debug, "speed readout matches mode")
+	app.battle.hero_hp = 500.0
+	app._update_battle()
 	hud.set_preview_health(400.0)
 	hud.set_preview_max_health(2000.0)
-	_check(hud.hero_health_bar.current_health == (400.0 if debug else 1100.0), "health debug entry guarded")
-	_check(hud.hero_health_bar.max_health == (2000.0 if debug else 1100.0), "max health debug entry guarded")
+	_check(app.battle.hero_hp == 500.0 and hud.hero_health_bar.current_health == 500.0, "legacy health preview cannot alter battle health")
+	_check(hud.hero_health_bar.max_health == app.battle.max_hp, "battle state owns maximum health in both modes")
 	hud.parameter_changed.emit(&"move_speed", 7.0)
 	hud.parameter_changed.emit(&"camera_size", 20.0)
 	_check(app.runtime_settings.move_speed == (7.0 if debug else 5.0), "movement tuning entry guarded")
@@ -50,8 +52,8 @@ func _run() -> void:
 	hud.toggle_pause()
 	_check(not paused and hud.joystick.enabled, "normal resume works in both modes")
 	app.reset_training()
-	_check(hud.hero_health_bar.current_health == hud.hero_health_bar.max_health, "normal reset restores health")
-	_check(app.movement.position == app.lane_definition.spawn, "normal reset restores position")
+	_check(hud.hero_health_bar.current_health == hud.hero_health_bar.max_health, "retry restores battle health")
+	_check(app.movement.position == app.lane_definition.spawn, "retry restores spawn position")
 	app.movement.step(Vector2.RIGHT, 1.0 / 60.0)
 	_check(app.movement.velocity.length() > 0.0, "movement works in both modes")
 	hud.toggle_pause()

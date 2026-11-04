@@ -1,6 +1,6 @@
 class_name HeroHealthBar
 extends Control
-## 屏幕空间的头顶血条，每 100 点最大生命一个刻度；当前仅预览生命值。
+## 屏幕空间的头顶血条，每 100 点最大生命一个刻度；由战斗快照提供生命值。
 
 const HEALTH_PER_SEGMENT: float = 100.0
 const HEALTH_COLOR: Color = Color("5cd93f")
@@ -8,6 +8,7 @@ const BAR: Rect2 = Rect2(1.0, 21.0, 112.0, 10.0)
 
 var current_health: float = 1100.0
 var max_health: float = 1100.0
+var _title_label: Label
 var _value_label: Label
 var _fill_texture: GradientTexture2D
 
@@ -26,6 +27,7 @@ func _ready() -> void:
 	_fill_texture.fill_from = Vector2.ZERO
 	_fill_texture.fill_to = Vector2(0.0, 1.0)
 	var title: Label = Label.new()
+	_title_label = title
 	title.text = "战士 Lv. 1"
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", Color("e4ede2"))
@@ -70,3 +72,8 @@ func _draw() -> void:
 		var x: float = roundf(BAR.position.x + BAR.size.x * float(index) * HEALTH_PER_SEGMENT / max_health)
 		var bottom: float = BAR.end.y if index % 5 == 0 else BAR.position.y + BAR.size.y * 2.0 / 3.0
 		draw_line(Vector2(x, BAR.position.y), Vector2(x, bottom), Color("24433c"), 1.0)
+
+
+func set_level(value: int) -> void:
+	if is_instance_valid(_title_label):
+		_title_label.text = "战士 Lv. %d" % value

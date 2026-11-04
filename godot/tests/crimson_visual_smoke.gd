@@ -1,5 +1,5 @@
 extends SceneTree
-## 实际引擎渲染：训练场与近景，便于检查贴图、骨骼和脚底。
+## 实际引擎渲染：爬层场景与近景，便于检查贴图、骨骼和脚底。
 
 func _initialize() -> void:
 	call_deferred("_run")

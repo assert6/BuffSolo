@@ -8,6 +8,8 @@ var skeleton: Skeleton3D
 var animation_player: AnimationPlayer
 var _base_global: Array[Transform3D] = []
 var _base_local: Array[Transform3D] = []
+var _combat_base: Array[Transform3D] = []
+var _combat_global: Array[Transform3D] = []
 
 func _ready() -> void:
 	model = load(ASSET + "Idle.fbx").instantiate() as Node3D
@@ -167,11 +169,102 @@ func _make_run() -> Animation:
 	return clip
 
 func locomote(speed: float, delta: float) -> void:
+	clear_combat_pose()
 	var clip: String = "run" if speed > 0.1 else "idle"
 	if animation_player.current_animation != clip:
 		animation_player.play(clip, 0.16)
 	animation_player.advance(delta * clampf(speed / 5.0, 0.65, 1.5) if speed > 0.1 else delta)
 
 func reset_pose() -> void:
+	clear_combat_pose()
 	animation_player.play("idle", 0.0)
 	animation_player.seek(0.0, true)
+
+
+func clear_combat_pose() -> void:
+	if is_instance_valid(skeleton):
+		for bone: int in range(_combat_base.size()):
+			skeleton.set_bone_pose(bone, _combat_base[bone])
+	_combat_base.clear()
+	_combat_global.clear()
+
+
+func apply_combat_pose(visual: String, phase: float, strength: float = 1.0) -> void:
+	clear_combat_pose()
+	for bone: int in range(skeleton.get_bone_count()):
+		_combat_base.append(skeleton.get_bone_pose(bone))
+		_combat_global.append(skeleton.get_bone_global_pose(bone))
+	var weight: float = clampf(strength, 0.0, 1.0)
+	var p: float = clampf(phase, 0.0, 1.0)
+	var blade_direction: Vector3 = Vector3.ZERO
+	var blade_weight: float = 0.0
+	# FBX skeleton: Z is up, -Y is forward. Hands and feet have detached
+	# parent chains; preserve sampled offsets against their actual drivers.
+	match visual:
+		"sword_ready":
+			var ready: float = smoothstep(0.0, 1.0, p) * weight
+			blade_direction = Vector3(-0.35, 0.3, 1.0)
+			blade_weight = ready
+			_swing("ChestBone", -0.22 * ready, Vector3.BACK)
+			_swing("RBicep", -0.55 * ready)
+			_swing("RBicep", -0.55 * ready, Vector3.UP)
+			_swing("RForearm", -0.70 * ready)
+			_swing("LBicep", -0.5 * ready)
+		"sword":
+			var ready: float = (1.0 - smoothstep(0.0, 0.35, p)) * weight
+			var strike: float = sin(smoothstep(0.0, 0.45, p) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, p)) * weight
+			blade_direction = Vector3(-0.35, 0.3, 1.0).lerp(Vector3(-0.3, -1.0, 0.1), smoothstep(0.0, 0.45, p))
+			blade_weight = maxf(ready, strike)
+			_swing("ChestBone", -0.22 * ready + 0.40 * strike, Vector3.BACK)
+			_swing("RBicep", -0.55 * ready + 0.55 * strike)
+			_swing("RBicep", -0.55 * ready + 0.55 * strike, Vector3.UP)
+			_swing("RForearm", -0.70 * ready + 0.45 * strike)
+			_swing("RBicep", 0.85 * strike, Vector3.BACK)
+			_swing("LBicep", -0.5 * (ready + strike))
+		"whirlwind":
+			var extend: float = sin(PI * p) * weight
+			blade_direction = Vector3(-1.0, 0.0, 0.04)
+			blade_weight = extend
+			_swing("RBicep", -0.85 * extend, Vector3.BACK)
+			_swing("RForearm", 0.45 * extend)
+			_swing("LBicep", 0.85 * extend, Vector3.UP)
+			_swing("ChestBone", -0.15 * extend, Vector3.BACK)
+		"rage":
+			var brace: float = sin(PI * p) * weight
+			_swing("RBicep", -0.6 * brace)
+			_swing("RForearm", -0.85 * brace)
+			_swing("LBicep", -0.9 * brace)
+			_swing("LForearm", -0.55 * brace)
+			_swing("ChestBone", -0.12 * brace)
+		"flying_kick":
+			var kick: float = sin(PI * p) * weight
+			_swing("RThigh", -1.45 * kick)
+			_swing("RShin", 0.22 * kick)
+			_swing("LThigh", 0.5 * kick)
+			_swing("LShin", 0.65 * kick)
+			_swing("RBicep", 0.35 * kick)
+			_swing("LBicep", -0.5 * kick)
+	_combat_follow("RHand", "RForearm")
+	if blade_weight > 0.0:
+		var hand: int = skeleton.find_bone("RHand")
+		var sword: int = skeleton.find_bone("bone")
+		var tip: int = skeleton.find_bone("bone1_end")
+		var hand_pose: Transform3D = skeleton.get_bone_global_pose(hand)
+		var carried_sword: Transform3D = hand_pose * _combat_global[hand].affine_inverse() * _combat_global[sword]
+		var blade_local: Vector3 = _combat_global[sword].basis.inverse() * (_combat_global[tip].origin - _combat_global[sword].origin)
+		var current_blade: Vector3 = (carried_sword.basis * blade_local).normalized()
+		var turn: Quaternion = Quaternion(current_blade, blade_direction.normalized())
+		hand_pose.basis = Basis(Quaternion.IDENTITY.slerp(turn, blade_weight)) * hand_pose.basis
+		skeleton.set_bone_global_pose(hand, hand_pose)
+	_combat_follow("bone", "RHand")
+	_combat_follow("LHand", "LForearm")
+	_combat_follow("RFootBone1", "RShin")
+	_combat_follow("LFootBone1", "LShin")
+
+
+func _combat_follow(bone_name: String, driver_name: String) -> void:
+	var bone: int = skeleton.find_bone(bone_name)
+	var driver: int = skeleton.find_bone(driver_name)
+	if bone < 0 or driver < 0:
+		return
+	skeleton.set_bone_global_pose(bone, skeleton.get_bone_global_pose(driver) * _combat_global[driver].affine_inverse() * _combat_global[bone])

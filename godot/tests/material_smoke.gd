@@ -49,7 +49,8 @@ func _run() -> void:
 	app.set_physics_process(false)
 	app.movement.position = Vector2(-6, 1)
 	app.movement.previous_position = app.movement.position
-	app.hud.set_preview_health(500)
+	app.battle.hero_hp = 500.0
+	app._update_battle()
 	var geometry: Array = _geometry(app)
 	var surfaces: Dictionary = _surfaces(app)
 	for slot: String in ["bridge/wood"]:
@@ -73,17 +74,17 @@ func _run() -> void:
 					break
 		_check(level, "暗黑路面高度恒定")
 	var old_map: Node = app.map_view.get_child(0)
-	app.get_node("HudLayer/TrainingHud/MaterialTestSwitch").pressed.emit()
+	app.set_material_test(not app.material_test_enabled)
 	await process_frame
 	_check(not is_instance_valid(old_map), "A/B 切换释放旧地图")
 	_check(_road(app).size() == 2 and (_road(app)[0].material_override.get_shader_parameter("stone_texture") as Texture2D).resource_path.ends_with("ground_tile_stone_albedo.png"), "原版模式切回原始石材")
 	_check(_geometry(app) == geometry, "A/B 使用完全相同的顶点与实例变换")
-	_check(app.movement.position == Vector2(-6, 1) and app.hud.hero_health_bar.current_health == 500, "A/B 保留玩家位置与血量")
+	_check(app.movement.position == Vector2(-6, 1) and app.battle.hero_hp == 500.0 and app.hud.hero_health_bar.current_health == 500.0, "A/B 保留玩家位置与血量")
 	app.set_visual_style("fresh_adventure")
 	_check(not app.get_node("HudLayer/TrainingHud/MaterialTestSwitch").visible, "清新风隐藏暗黑材质测试入口")
 	app.set_visual_style("dark_epic")
 	_check(not app.material_test_enabled and _road(app).size() == 2, "跨风格切换保留材质选择")
-	app.get_node("HudLayer/TrainingHud/MaterialTestSwitch").pressed.emit()
+	app.set_material_test(not app.material_test_enabled)
 	_check(_surfaces(app).has("material_test/bridge/wood"), "可再次启用真实材质")
 	app.queue_free()
 	await process_frame

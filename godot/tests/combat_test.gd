@@ -1,0 +1,190 @@
+extends SceneTree
+
+const Battle = preload("res://scripts/combat/pve_battle.gd")
+const Catalog = preload("res://scripts/combat/battle_catalog.gd")
+const Mods = preload("res://scripts/combat/battle_modifiers.gd")
+var failures: int = 0
+var checks: int = 0
+
+func _initialize() -> void:
+	_test_scaling()
+	_test_skills_and_cards()
+	_test_extension_contract()
+	_test_boss_and_results()
+	_test_death_pause_retry()
+	_test_full_session()
+	print("Combat: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+func check(condition: bool, message: String) -> void:
+	checks += 1
+	if not condition:
+		failures += 1
+		push_error(message)
+
+func near(a: float, b: float) -> bool:
+	return absf(a - b) <= maxf(0.00001, absf(b) * 0.00001)
+
+func tick(battle: RefCounted, count: int, attack: bool = false) -> void:
+	for index: int in range(count):
+		battle.step(1.0 / 60.0, battle.hero_position, Vector2.RIGHT, false, attack)
+		battle.take_motion_request()
+
+func kind(battle: RefCounted, name: String, team: int = -1) -> Dictionary:
+	for unit: Dictionary in battle.units:
+		if unit.kind == name and (team < 0 or int(unit.team) == team):
+			return unit
+	return {}
+
+func _test_scaling() -> void:
+	var first = Battle.new(1)
+	var tenth = Battle.new(10)
+	check(near(Battle.floor_multiplier(1), 1.0), "First floor must use base stats")
+	check(near(Battle.floor_multiplier(2), 1.17), "Second floor must use x1.17")
+	check(near(Battle.floor_multiplier(10), pow(1.17, 9)), "Floor growth must be exponential")
+	check(near(float(kind(tenth, "melee", 1).max_hp) / float(kind(first, "melee", 1).max_hp), pow(1.17, 9)), "Enemy minion health scales exactly once")
+	check(near(float(kind(tenth, "ranged", 1).attack) / float(kind(first, "ranged", 1).attack), pow(1.17, 9)), "Enemy minion attack scales exactly once")
+	check(near(float(kind(tenth, "melee", 0).max_hp), float(kind(first, "melee", 0).max_hp)), "Friendly minions do not scale")
+	check(near(tenth.hero_hp, first.hero_hp), "Hero does not scale with floor")
+	check(near(float(kind(tenth, "tower").max_hp) / float(kind(first, "tower").max_hp), pow(1.12, 9)), "Tower growth remains independently configured")
+	var template: Dictionary = Catalog.skill("whirlwind")
+	template.cooldown = 99.0
+	check(near(Catalog.skill("whirlwind").cooldown, 6.0), "Runtime copies cannot mutate skill templates")
+
+func _test_skills_and_cards() -> void:
+	var battle = Battle.new()
+	var enemy: Dictionary = kind(battle, "melee", 1)
+	enemy.position = battle.hero_position + Vector2(1, 0)
+	var original_hp: float = enemy.hp
+	check(battle.cast("damage", Vector2.RIGHT), "Damage skill accepted")
+	check(not battle.cast("damage", Vector2.RIGHT), "Cooldown prevents duplicate cast")
+	tick(battle, 10)
+	check(float(enemy.hp) < original_hp, "Registered area effect causes real damage")
+	check(float(battle.cooldowns.damage) > 5.7, "Cooldown starts on accepted cast")
+	var tower: Dictionary = kind(battle, "tower")
+	battle.hero_position = Vector2(7.7, 0)
+	var preview: Vector2 = battle.preview_position(Vector2.RIGHT)
+	check(preview.x < 8.41, "Dash preview stops before tower collision")
+	check(battle.cast("mobility", Vector2.RIGHT), "Legal shortened dash accepted")
+	check(battle.hero_position.is_equal_approx(preview), "Dash destination matches preview")
+	check(float(tower.hp) == float(tower.max_hp), "Ordinary skills cannot damage buildings")
+	var inner: Dictionary = battle.units[2]
+	battle._damage_unit(inner, 10000.0, true)
+	check(float(inner.hp) == float(inner.max_hp), "Inner tower protected while outer survives")
+	var mods = Mods.new()
+	mods.counts = {"damage_haste": 2, "area": 2, "attack": 2}
+	mods.rebuild(Catalog.cards())
+	check(near(mods.cooldown("damage", 6.0), 2.94), "Cooldown modifiers multiply to 2.94 seconds")
+	check(near(mods.bonus("damage_radius"), 1.0), "Range cards add to twice base radius")
+	check(near(mods.hero_stats(1).attack, 117.0), "Attack cards add in their own modifier group")
+	mods.rebuild(Catalog.cards())
+	check(near(mods.hero_stats(1).attack, 117.0), "Rebuild cannot repeatedly compound stats")
+	battle = Battle.new()
+	battle.award_xp(50)
+	check(battle.level == 3, "Large XP reward levels sequentially")
+	tick(battle, 1)
+	check(battle.draft_options.size() == 3, "Upgrade gives three choices")
+	var candidates: Array = battle.draft_options.map(func(card: Dictionary) -> String: return card.id)
+	check(candidates[0] != candidates[1] and candidates[1] != candidates[2] and candidates[0] != candidates[2], "Draft cards are distinct")
+	check(not candidates.has("shield") and not candidates.has("burn"), "Inapplicable cards are excluded by skill tags")
+	var frozen_time: float = battle.elapsed
+	var frozen_cooldown: float = battle.cooldowns.damage
+	tick(battle, 120)
+	check(near(battle.elapsed, frozen_time) and near(battle.cooldowns.damage, frozen_cooldown), "Card draft freezes all battle time")
+	check(battle.choose_card(candidates[0]), "Legal card chosen once")
+	check(not battle.choose_card(candidates[0]), "Duplicate choice cannot affect the queued next draft")
+	tick(battle, 1)
+	check(battle.draft_options.size() == 3, "Multiple upgrades queue separate drafts")
+
+func _test_boss_and_results() -> void:
+	var battle = Battle.new(5)
+	battle.elapsed = 59.99
+	tick(battle, 1)
+	check(battle.boss_state == "warning" and kind(battle, "boss").is_empty(), "60 seconds starts one-second Boss warning")
+	for unit: Dictionary in battle.units:
+		if unit.kind == "tower":
+			unit.hp = 0.0
+	tick(battle, 61)
+	var bosses: int = 0
+	for unit: Dictionary in battle.units:
+		if unit.kind == "boss":
+			bosses += 1
+	check(bosses == 1, "Time and tower triggers cannot create duplicate Bosses")
+	check(near(float(kind(battle, "boss").max_hp), 8000.0 * pow(1.17, 4)), "Boss health scales once")
+	check(near(float(kind(battle, "boss").attack), 120.0 * pow(1.17, 4)), "Boss attack scales once")
+	battle._damage_unit(kind(battle, "boss"), 1e9, true)
+	battle._damage_unit(kind(battle, "core"), 1e9, false)
+	tick(battle, 1)
+	check(battle.result == "core_destroyed", "Core and Boss deaths on same tick must lose")
+	battle = Battle.new()
+	battle.elapsed = 299.99
+	var hp: float = battle.hero_hp
+	tick(battle, 1, true)
+	check(battle.result == "timeout" and near(battle.elapsed, 300.0) and near(battle.hero_hp, hp), "Deadline rejects new combat events")
+	battle = Battle.new()
+	for unit: Dictionary in battle.units:
+		if unit.kind == "tower":
+			unit.hp = 0.0
+	tick(battle, 62)
+	check(battle.boss_state == "active" and battle.elapsed < 2.0, "Destroying both towers summons Boss early")
+
+func _test_extension_contract() -> void:
+	var battle = Battle.new()
+	# An unrelated effect and skill can be plugged in without changing simulation/UI dispatch.
+	battle.effects.register("test_healing", func(world: RefCounted, _context: Dictionary, effect: Dictionary) -> void:
+		world.hero_hp = minf(world.max_hp, world.hero_hp + float(effect.amount))
+	)
+	battle.skill_definitions.buff = {"id":"test_mend", "name":"回复", "slot":"buff", "cooldown":3.0, "windup":0.0, "radius":0.0, "range":0.0, "tags":["healing"], "effects":[{"type":"test_healing", "amount":200.0}]}
+	battle.hero_hp = 100.0
+	check(battle.cast("buff"), "New registered effect dispatches through ordinary slot casting")
+	check(near(battle.hero_hp, 300.0) and near(battle.cooldowns.buff, 3.0), "New skill owns effect data while runtime owns cooldown")
+	check(battle.snapshot().skill_info.buff.name == "回复", "UI snapshot describes replacement skill generically")
+	var crit_card: Dictionary = {}
+	for card: Dictionary in battle.card_definitions:
+		if card.id == "crit":
+			card.amount = 1.0
+			crit_card = card
+	battle.modifiers.counts = {"crit": 1}
+	battle.modifiers.rebuild(battle.card_definitions)
+	battle._rebuild_stats()
+	check(not battle._card_has_benefit(crit_card), "Cards with zero benefit at a stat cap are filtered even below count limit")
+	battle.hero_position = Vector2(10, 0)
+	battle._separate_units()
+	check(battle.hero_position.distance_to(Vector2(10, 0)) >= 1.6, "Crowd correction cannot leave hero inside a tower")
+
+func _test_death_pause_retry() -> void:
+	var battle = Battle.new()
+	battle.cast("buff", Vector2.RIGHT)
+	battle._damage_hero(1e9)
+	battle.award_xp(20)
+	check(battle.hero_hp == 0.0 and battle.deaths == 1 and battle.respawn_left == 5.0, "Death starts five-second respawn")
+	check(battle.level == 2 and battle.draft_options.is_empty(), "Dead hero gets growth without blocking respawn")
+	tick(battle, 301)
+	check(battle.hero_hp == battle.max_hp and battle.level == 2, "Respawn restores full health and retains growth")
+	check(float(battle.cooldowns.buff) > 6.9 and float(battle.cooldowns.buff) < 7.1, "Cooldown advances during death and is not reset")
+	check(battle.draft_options.size() == 3, "Queued draft opens only after respawn")
+	battle.restart(2)
+	check(battle.level == 1 and battle.modifiers.counts.is_empty() and battle.deaths == 0 and battle.result.is_empty(), "Retry resets local growth and result")
+	check(battle.cooldowns.damage == 0.0 and battle.cooldowns.buff == 0.0 and battle.cooldowns.mobility == 0.0, "Fresh floor starts with ready skills")
+
+func _test_full_session() -> void:
+	var battle = Battle.new()
+	# Exercise a full timed session, choosing queued cards and casting around targets.
+	for index: int in range(18100):
+		if not battle.result.is_empty():
+			break
+		if not battle.draft_options.is_empty():
+			battle.choose_card(battle.draft_options[0].id)
+		battle.step(1.0 / 60.0, battle.hero_position, Vector2.RIGHT, false, true)
+		battle.take_motion_request()
+		if index % 60 == 0:
+			battle.cast("damage", Vector2.RIGHT)
+			battle.cast("buff", Vector2.RIGHT)
+		battle.consume_events()
+	check(not battle.result.is_empty(), "Complete session reaches a terminal result")
+	check(battle.hero_position.is_finite(), "Crowds and collisions retain finite coordinates")
+	check(battle._mobile_count(0) <= 30 and battle._mobile_count(1) <= 30, "Waves and summons respect shared team caps")
+	var saved_result: String = battle.result
+	var saved_time: float = battle.elapsed
+	tick(battle, 120)
+	check(battle.result == saved_result and battle.elapsed == saved_time, "Result seals simulation against new events")

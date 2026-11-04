@@ -17,6 +17,8 @@ func _run() -> void:
 	var map: LaneMap = LaneMap.new()
 	root.add_child(map)
 	var definition: LaneDefinition = LaneDefinition.new()
+	definition.pve = true
+	definition.friendly_tower_positions.clear()
 	var blockers: Array[Vector3] = definition.blocker_circles()
 	for style: String in ["fresh_adventure", "dark_epic"]:
 		map.build(definition, style)
@@ -25,7 +27,7 @@ func _run() -> void:
 		for node: Node in map.find_children("*", "Node3D", true, false):
 			if node is FactionStructure:
 				structures.append(node as FactionStructure)
-		_check(structures.size() == 6, style + "：双方各一水晶、两座塔")
+		_check(structures.size() == 3, style + "：PvE 我方一核心、敌方两座塔")
 		var sample: FactionStructure = structures[0]
 		var base: Transform3D = sample.transform
 		var yaw: float = sample.rotor.rotation.y

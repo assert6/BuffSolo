@@ -1,17 +1,14 @@
-# 不服Solo · 操作原型
+# 不服Solo · 爬层玩法第一版
 
-当前只做**界面、地图、占位角色与移动摇杆**，供调布局、镜头和手感。攻击/技能按钮为布局预览，尚无战斗、兵线 AI、升级和 Boss。
+当前使用已有战士模型，在单线地图上完成推进、普攻/三技能、升级选卡、Boss 战与结算。大厅“开始冲层”直接进入对局，没有独立训练模式。其他职业、更多技能与完整数值平衡留待后续。
 
 ## 打开与试玩
 
-1. 打开 Godot 4.7.2，点击“导入”，选择本目录的 `project.godot`。
-2. 点击“导入并编辑”。
-3. 点击右上角运行按钮（▶），或按 F5。
-4. 进入清新森林主界面，点击“进入训练场”；训练中通过“暂停 → 返回主界面”返回。
+1. 用 Godot 4.7.2 导入本目录 `project.godot`，按 F5。
+2. 在清新森林大厅选择已解锁层数，点击“开始冲层”。
+3. 跟随友方兵线推进，升级三选一；击败 Boss 后可进入下一层、重试或回大厅。
 
-主界面使用无角色森林背景、实时 3D 骑士与原生 Control 控件。云层、落叶、树冠、传送门和角色待机随时间运动；点击骑士举剑回应，点击训练按钮播放 0.65 秒出发动作。设置中“背景与角色动效”可同时冻结背景和角色，关闭时进入训练场不等待动画。弹窗或窗口失焦暂停大厅动画和持续 3D 刷新。秘境层数展示为首层待开放，不展示虚构通关记录；技能施法与好友对战仍未接入。
-
-也可直接运行：
+也可双击仓库根目录 `start_godot.command`，或运行：
 
 ```sh
 /Applications/Godot.app/Contents/MacOS/Godot --path /Users/a10982/WeChatProjects/BuffSolo/godot
@@ -19,60 +16,75 @@
 
 | 操作 | 方式 |
 | --- | --- |
-| 移动 | 鼠标拖动左下摇杆；触屏使用手指拖动 |
-| 键盘移动 | WASD 或方向键，支持斜向 |
+| 移动 | 左下浮动摇杆，或 WASD/方向键 |
+| 普攻 | 按住普攻按钮，或 Space；无目标不自动走近 |
+| 旋风斩 / 狂暴 / 飞踢 | 右侧三个按钮，或 1/2/3；按住预览、松开释放 |
+| 瞄准与取消 | 技能按钮拖动方向，移至取消区松手取消 |
 | 暂停/继续 | 右上“暂停”或 Esc |
-| 回到起点 | 右上“回到起点”或 R |
-| 调参数 | 右上“调手感”，调整后点击“继续训练” |
+| 重试本层 | “重试”按钮或 R；重置本层等级、卡牌与战场 |
+| 调参数（debug） | “调手感”，调整后点击“继续挑战” |
+| 返回大厅 | 暂停/结算菜单中的“返回主界面” |
 
-窗口失焦时自动暂停并清空输入；返回后重新按键/触摸才移动。调参只在当前运行中保留。
+失焦、暂停和选卡会冻结战斗并清空输入，恢复后需要重新按下。技能与血条已读取实战状态，旧血量预览滑块不再出现。
 
-## 可以直接调什么
+## 当前规则与范围
 
-- 阵营色统一在 `scripts/definitions/faction_colors.gd`：我方 `#1747B6`、敌方 `#EE0010`。清新与暗黑风的水晶、防御塔阵营部位和旗布共用；后续小兵的阵营标记也应调用 `FactionColors.color_for(friendly)`，不另写配色常量。
-- 水晶和防御塔表现统一由 `scripts/presentation/faction_structure.gd` 管理：水晶采用分层基座、四面护翼和悬浮晶簇；顶部晶体缓慢旋转、轻微浮动，使用自发光、局部灯光及 Compatibility 兼容光晕。基座不旋转、建筑没有地面圆圈；暂停会冻结动效。现有阻挡半径和建筑间距保持不变。
-- 游戏内：移动速度、视野大小、镜头旋转、俯视角度、摇杆大小、摇杆死区。
-- 角色朝向即时响应移动输入；反向输入时提高减速力度，缩短 180° 掉头的前冲。
-- 中路默认从画面左下通往右上；镜头旋转为 0° 时可对比水平视角，默认方位 45°。
-- 默认移动速度 5.0 m/s、视野大小 12.0、俯视角 45°、镜头旋转 45°。采用 30° FOV 的轻度透视，沿中路左下近处大、右上远处小；视野大小表示相机焦点深度处的纵向可见高度，调小会收近镜头。
-- 摇杆通过角色脚下的屏幕点向地面发射射线换算移动方向，水平与斜推均匹配屏幕方向。
-- 编辑器中：`data/prototype_settings.tres` 的加速度、减速度、镜头跟随、角色半径等。
-- 地图：`data/lane_definition.tres` 的出生位置、边界、河道、双方水晶和双塔坐标，视觉与阻挡共用定义。
+- 第 1–10 层独立挑战，敌方小兵/Boss 生命和攻击均乘 `1.17^(层数 - 1)`；第 1 层为原值，友军和玩家不随层数增长。塔保留独立成长配置。
+- 每层 300 秒；每 12 秒出兵，各阵营最多 30 个非 Boss 移动单位。我方一核心、敌方两塔，外塔保护内塔。
+- 开战 60 秒或拆完敌方两塔后出现 1 秒 Boss 落点提示；击败 Boss 通关，核心被毁或超时失败。死亡 5 秒复活且保留成长。
+- 仅当前战士可用，固定旋风斩、狂暴、飞踢。18 张卡定义中当前有 16 张初始适用卡，护盾与灼烧卡自动过滤；升级暂停选卡。
+- 层数解锁和每层最好用时保存在 `user://climb_progress.json`，不保存局内属性或中途战斗；写入失败会提示。
+- 敌人与 Boss 使用占位表现；Boss 调度、远程命中、碰撞和同帧裁决仍有明确简化。没有精英、其他职业、其余技能或 PvP。完整限制与验证见 [实施状态](../docs/实施状态.md)。
 
-当前操作训练场使用对称布局：我方水晶 -30、内塔 -20、外塔 -10、中央河道 0、敌外塔 10、内塔 20、水晶 30（米）。每方水晶到内塔、内塔到外塔均为 10 米；两侧空间相同。该布局用于调试操作，不包含 PvP 对战逻辑。
+## 扩展玩法
 
-角色头顶显示职业、等级、生命数值及固定屏幕尺寸的血条，填充宽 112 px，以 `#5CD93F` 为主色呈上浅下深渐变。每 100 点生命一格，血格按总宽等比分配；当前 1100 点生命显示 11 格，随角色与镜头移动。生命值仍为原型预览。
+| 文件 | 修改内容 |
+| --- | --- |
+| `scripts/combat/battle_catalog.gd` | 技能/卡牌的 ID、参数、标签、效果列表；目录返回深复制，不存本局冷却/次数 |
+| `scripts/combat/battle_modifiers.gd` | 卡牌过滤、叠加、属性/技能参数与预览计算 |
+| `scripts/combat/battle_effect_registry.gd` | 注册新增效果类型，复用已有类型可只添加技能定义 |
+| `scripts/combat/pve_battle.gd` | 战斗状态、波次/Boss、伤害、经验、抽卡、胜负和当前效果执行方法 |
+| `scripts/ui/battle_skill_button.gd`、`scripts/ui/training_hud.gd` | 输入意图、冷却、卡牌与结果显示，不在 UI 执行技能效果 |
+| `scripts/presentation/battle_view.gd` | 单位、血条、预警、伤害飘字等表现 |
+| `scripts/app/climb_progress.gd` | 本地解锁与纪录 |
 
-左侧「血量调试」可拖动滑块在 0–当前上限之间调整当前生命。「血量上限」滑块范围 100–10000、步长 100：提高上限保留当前生命，降低上限会截断超出的生命；血条总长度固定，每 100 血的刻度从顶部向下延伸三分之二高度，每 500 血为完整刻度。血量为 0 只显示空血条，点击「回到起点」会按当前上限恢复满血。
+`training_app.gd` / `training_hud.gd` 为沿用的文件名；运行内容已经是爬层。当前效果注册层仍调用 `PveBattle` 的规则方法，后续复杂技能应继续拆处理器，不把效果逻辑放进 UI。
 
-从大厅进入训练场时默认使用清新风，角色为 KayKit Adventurers 2.0 免费版骑士，带作者骨骼动画和剑盾。大厅使用同一骑士、600×560 透明 SubViewport 与配套石板；训练场石路、木桥和河岸岩石使用项目自制的清新材质。左侧可切换暗黑风，独立运行训练场场景仍保留暗黑默认值。来源、许可、加工脚本和材质调色见 [KayKit 角色与清新材质](../docs/KayKit角色与清新材质.md)。不依赖 Live2D 或 GDExtension。中文字体包含常规和粗体两个子集，许可在 `assets/fonts/OFL.txt`。
+## 美术与调试配置
 
-清新风和暗黑风道路共用河道两侧的平坦连续网格，只有边界宽度轻微变化。清新风使用柔和的石路与草地过渡，暗黑风使用世界坐标石材与泥土混合；路面没有高度起伏，也不扭曲石纹。道路只改变视觉，移动边界仍由 `lane_definition.tres` 决定。
-
-清新风草地与道路边缘使用经过调色的 1K 短草颜色贴图，维持平坦地形并降低高频纹理强度。来源与 CC0 许可见 [Grass 004 素材说明](assets/styles/fresh_adventure/GRASS_LICENSE.md)。
+- 大厅和默认对局继续使用清新风 KayKit 骑士；独立运行 `app.tscn` 保留暗黑默认值。风格/材质切换仅供开发接口和资源回归，不显示在正式对局中。
+- 大厅保留实时 3D 骑士、作者骨骼动作、云层/落叶/传送门动效；设置可关闭，失焦或弹窗时停止持续刷新。
+- 阵营色由 `scripts/definitions/faction_colors.gd` 共用；水晶/塔表现由 `scripts/presentation/faction_structure.gd` 管理，战斗阻挡来自逻辑定义。
+- debug 可调整镜头、摇杆和移动手感，当前运行有效。基础设置在 `data/prototype_settings.tres`，地图定义在 `data/lane_definition.tres`，实战使用其 PvE 副本。
+- 镜头默认方位/俯角 45°、视野 12、30° FOV；中路从左下通往右上，摇杆通过地面射线换算方向。
+- 地形沿用平坦连续道路与桥面，清新/暗黑差异只改变表现。资源来源见 [KayKit 角色与材质](../docs/KayKit角色与清新材质.md)、[草坪许可](assets/styles/fresh_adventure/GRASS_LICENSE.md)。字体 OFL 许可见 `assets/fonts/OFL.txt`。
 
 ## 检查
 
-在仓库根目录运行：
+在仓库根目录运行完整检查：
 
 ```sh
 python3 tools/check_project.py
 ```
 
-包括 Godot 导入、脚本解析、移动/阻挡、摇杆多指归属、取消/松手、暂停与调参等检查。
-
-真实渲染冒烟检查（会打开窗口、模拟输入、截图并退出）：
+战斗与界面专项可单独运行：
 
 ```sh
-/Applications/Godot.app/Contents/MacOS/Godot --path /Users/a10982/WeChatProjects/BuffSolo/godot --script res://tests/visual_smoke.gd --log-file /tmp/buffsolo-visual.log
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --script res://tests/combat_test.gd
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --script res://tests/climb_ui_test.gd
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --script res://tests/battle_integration_test.gd
 ```
 
-截图默认位于 `/tmp/buffsolo-prototype/`。
+真实渲染/模拟输入检查会打开窗口、截图并退出：
 
-主界面画面与真实点击检查：`Godot --path godot --script res://tests/home_visual_smoke.gd`，截图位于 `/tmp/buffsolo-home/`，覆盖 1280×720、1560×720、1024×576 及弹窗、进入/返回训练场。
+```sh
+/Applications/Godot.app/Contents/MacOS/Godot --path godot --script res://tests/visual_smoke.gd --log-file /tmp/buffsolo-visual.log
+```
 
-## 目前验证到哪里
+截图默认位于 `/tmp/buffsolo-prototype/`，已使用爬层场景和真实战斗血量。大厅点击与尺寸检查为 `res://tests/home_visual_smoke.gd`，截图位于 `/tmp/buffsolo-home/`。
 
-已验证本机 Godot 原生运行、OpenGL Compatibility、中文界面、两种窗口尺寸及模拟多点触控输入。
+## 微信验证边界
 
-**已接入微信工程生成脚本，微信模拟器与手机真机运行尚未验证。** 双击根目录 `编译微信小游戏.command`，或运行 `python3 tools/build_wechat.py --open`。首次需在微信开发者工具「设置 → 安全设置」开启服务端口；工具导入目录为 `build/wechat/`。详见 [微信调试说明](../docs/微信调试说明.md)。
+`python3 tools/build_wechat.py --open` 生成 debug 包，`--mode release` 生成独立 release 包。微信开发者工具导入 `build/wechat/`；首次在「设置 → 安全设置」开启服务端口。详见 [微信调试说明](../docs/微信调试说明.md)。
+
+本轮 debug/release 构建成功，独立包加载和模式检查均 0 失败；两种包主包约 100 KiB、总包约 20.0 MiB。先前大厅/地图版本通过过微信模拟器启动，本轮未重新人工检查微信模拟器。桌面 headless、原生窗口、微信模拟器与手机真机是不同验证层级；手机双指触屏、安全区、性能和生命周期尚未实测。

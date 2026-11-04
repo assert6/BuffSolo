@@ -15,6 +15,15 @@ var _stone: StandardMaterial3D
 var _edge: StandardMaterial3D
 var _metal: StandardMaterial3D
 var _energy: StandardMaterial3D
+var destroyed: bool = false
+var collapse_time: float = 0.0
+var _collapse_pivot: Node3D
+var _rubble: Node3D
+const COLLAPSE_DURATION: float = 1.8
+const HIT_DURATION: float = 0.18
+var _hit_left: float = 0.0
+var _hit_overlay: StandardMaterial3D
+var _hit_meshes: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	var color: Color = FactionColors.color_for(friendly)
@@ -48,6 +57,30 @@ func _ready() -> void:
 	else:
 		_build_tower_crystal()
 	_build_light(color)
+	_hit_overlay = StandardMaterial3D.new()
+	_hit_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_hit_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_hit_overlay.albedo_color = Color(1.0, 0.88, 0.62, 0.0)
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if mesh.name != "CrystalAura":
+			_hit_meshes.append(mesh)
+
+func play_hit() -> void:
+	if destroyed:
+		return
+	# Refresh one material per building; simultaneous hits never stack overlays.
+	_hit_left = HIT_DURATION
+	_hit_overlay.albedo_color.a = 0.62
+	for mesh: MeshInstance3D in _hit_meshes:
+		mesh.material_overlay = _hit_overlay
+
+func clear_hit() -> void:
+	_hit_left = 0.0
+	for mesh: MeshInstance3D in _hit_meshes:
+		if mesh.material_overlay == _hit_overlay:
+			mesh.material_overlay = null
+	if _hit_overlay != null:
+		_hit_overlay.albedo_color.a = 0.0
 
 func _build_core() -> void:
 	# Broad low foundation, recessed energy chamber and four sculpted buttresses.
@@ -133,10 +166,73 @@ func _build_light(color: Color) -> void:
 	add_child(glow)
 
 func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	if destroyed:
+		advance_collapse(delta)
+		return
+	if _hit_left > 0.0:
+		_hit_left = maxf(0.0, _hit_left - delta)
+		_hit_overlay.albedo_color.a = 0.62 * pow(_hit_left / HIT_DURATION, 2.0)
+		if _hit_left <= 0.0:
+			clear_hit()
 	phase = fmod(phase + delta, TAU * 30.0)
 	rotor.rotation.y = fmod(rotor.rotation.y + delta * (0.30 if core else 0.48), TAU)
 	rotor.position.y = _hover_height + (sin(phase * 1.6) * 0.07 if core else 0.0)
 	_aura.set_shader_parameter("strength", 0.18 + sin(phase * 1.6) * 0.025)
+
+func set_alive(alive: bool, animate: bool = true) -> void:
+	if alive == not destroyed:
+		return
+	clear_hit()
+	destroyed = not alive
+	if alive:
+		_collapse_pivot.transform = Transform3D.IDENTITY
+		for child: Node in _collapse_pivot.get_children():
+			child.reparent(self)
+		remove_child(_collapse_pivot)
+		remove_child(_rubble)
+		_collapse_pivot.queue_free()
+		_rubble.queue_free()
+		_light.light_energy = 1.0 if core else 0.55
+		show()
+		return
+	collapse_time = 0.0 if animate else COLLAPSE_DURATION
+	_collapse_pivot = Node3D.new()
+	_collapse_pivot.name = "CollapsePivot"
+	var parts: Array[Node] = get_children()
+	add_child(_collapse_pivot)
+	for child: Node in parts:
+		child.reparent(_collapse_pivot)
+	_rubble = Node3D.new()
+	_rubble.name = "CollapseRubble"
+	add_child(_rubble)
+	for i: int in range(6):
+		var size: float = 0.20 + float(i % 3) * 0.07
+		_box(_rubble, Vector3.ONE * size, Vector3.ZERO, _stone)
+	advance_collapse(0.0)
+
+func advance_collapse(delta: float) -> void:
+	if not destroyed:
+		return
+	collapse_time = minf(COLLAPSE_DURATION, collapse_time + maxf(0.0, delta))
+	var fall: float = smoothstep(0.10, 0.90, collapse_time)
+	var sink: float = smoothstep(1.25, COLLAPSE_DURATION, collapse_time)
+	# Tilt and compress the upper mass into the foundation; no physics debris or blockers.
+	_collapse_pivot.rotation.z = (0.8 if friendly else -0.8) * fall
+	_collapse_pivot.position.y = -0.55 * fall - 3.0 * sink
+	_collapse_pivot.scale.y = lerpf(1.0, 0.65, fall)
+	_light.light_energy = (1.0 if core else 0.55) * (1.0 - fall)
+	_aura.set_shader_parameter("strength", 0.18 * (1.0 - fall))
+	var scatter: float = smoothstep(0.18, 1.05, collapse_time)
+	for i: int in range(_rubble.get_child_count()):
+		var stone: Node3D = _rubble.get_child(i)
+		var angle: float = float(i) * TAU / 6.0 + 0.25
+		var radius: float = scatter * (0.9 + float(i % 3) * 0.22)
+		stone.visible = collapse_time >= 0.18
+		stone.position = Vector3(cos(angle) * radius, lerpf(2.1, 0.18, scatter) + sin(scatter * PI) * 0.45 - sink * 0.6, sin(angle) * radius)
+		stone.rotation = Vector3(scatter * (i + 1), angle, scatter * 2.5)
+	visible = collapse_time < COLLAPSE_DURATION
 
 func _diamond(parent: Node3D, point: Vector3, radius: float, height: float) -> void:
 	var surface: SurfaceTool = SurfaceTool.new()

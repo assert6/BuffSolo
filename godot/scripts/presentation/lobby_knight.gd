@@ -12,7 +12,7 @@ func _ready() -> void:
 	_build_paving()
 	actor = KayKitCharacter.new()
 	actor.name = "KayKitKnight"
-	actor.scale = Vector3.ONE * 1.08
+	actor.scale = Vector3.ONE * (1.08 * 1.2)
 	actor.rotation.y = PI - 0.25
 	actor.position.y = 0.035
 	add_child(actor)

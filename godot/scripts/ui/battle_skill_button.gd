@@ -1,0 +1,131 @@
+class_name BattleSkillButton
+extends Control
+## Input-only view. Cast acceptance, targeting, damage and cooldown live in simulation.
+
+signal held_changed(held: bool)
+signal released(direction: Vector2)
+signal aiming(direction: Vector2, active: bool)
+
+var title: String = ""
+var hotkey: String = ""
+var hold_action: bool = false
+var accent: Color = Color("91e7c9")
+var cooldown: float = 0.0
+var enabled: bool = true
+var _pointer: int = -99
+var _origin: Vector2
+var _drag: Vector2
+var _cancelled: bool = false
+var _title_label: Label
+var _cooldown_label: Label
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_title_label = Label.new()
+	_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title_label.add_theme_font_size_override("font_size", 15)
+	add_child(_title_label)
+	_title_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cooldown_label = Label.new()
+	_cooldown_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cooldown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cooldown_label.position = Vector2(0, 7)
+	_cooldown_label.size = Vector2(size.x, 22)
+	_cooldown_label.add_theme_font_size_override("font_size", 12)
+	add_child(_cooldown_label)
+	refresh()
+
+
+func refresh() -> void:
+	if is_instance_valid(_title_label):
+		_title_label.text = "取消" if _cancelled else title
+		_cooldown_label.text = "%.1fs" % cooldown if cooldown > 0.0 else hotkey
+	queue_redraw()
+
+
+func cancel() -> void:
+	if _pointer != -99:
+		if hold_action:
+			held_changed.emit(false)
+		aiming.emit(Vector2.ZERO, false)
+	_pointer = -99
+	_drag = Vector2.ZERO
+	_cancelled = false
+	refresh()
+
+
+func _input(event: InputEvent) -> void:
+	if not enabled or not is_visible_in_tree():
+		return
+	if event is InputEventScreenTouch:
+		if event.canceled:
+			if _pointer == event.index:
+				_finish(event.position, true)
+		elif event.pressed:
+			_start(event.index, event.position)
+		elif _pointer == event.index:
+			_finish(event.position, false)
+	elif event is InputEventScreenDrag and _pointer == event.index:
+		_move(event.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.device != -1:
+		if event.pressed:
+			_start(-1, event.position)
+		elif _pointer == -1:
+			_finish(event.position, false)
+	elif event is InputEventMouseMotion and _pointer == -1:
+		_move(event.position)
+
+
+func _start(pointer: int, point: Vector2) -> void:
+	if _pointer != -99 or not get_global_rect().has_point(point) or cooldown > 0.0:
+		return
+	_pointer = pointer
+	_origin = point
+	_drag = Vector2.ZERO
+	_cancelled = false
+	if hold_action:
+		held_changed.emit(true)
+	else:
+		aiming.emit(Vector2.ZERO, true)
+	refresh()
+	get_viewport().set_input_as_handled()
+
+
+func _move(point: Vector2) -> void:
+	_drag = point - _origin
+	# Cancel region is visibly drawn above the button while aiming.
+	_cancelled = point.distance_to(get_global_rect().get_center() + Vector2(0, -135)) < 38.0
+	if not hold_action:
+		aiming.emit(_drag.normalized() if _drag.length() > 12.0 else Vector2.ZERO, not _cancelled)
+	refresh()
+	get_viewport().set_input_as_handled()
+
+
+func _finish(point: Vector2, system_cancel: bool) -> void:
+	_move(point)
+	var direction: Vector2 = _drag.normalized() if _drag.length() > 12.0 else Vector2.ZERO
+	var accepted: bool = not system_cancel and not _cancelled
+	cancel()
+	if not hold_action and accepted:
+		released.emit(direction)
+	get_viewport().set_input_as_handled()
+
+
+func _draw() -> void:
+	var center: Vector2 = size * 0.5
+	var radius: float = minf(size.x, size.y) * 0.48
+	draw_circle(center + Vector2(0, 4), radius, Color(0, 0, 0, 0.22))
+	draw_circle(center, radius, Color("17313a") if _pointer == -99 else Color("31594d"))
+	draw_arc(center, radius, 0, TAU, 64, Color(accent, 0.4 if cooldown > 0.0 else 0.9), 2, true)
+	if cooldown > 0.0:
+		draw_circle(center, radius - 3, Color(0, 0, 0, 0.35))
+	if _pointer != -99 and not hold_action:
+		var cancel_point: Vector2 = center + Vector2(0, -135)
+		draw_circle(cancel_point, 38, Color(0.5, 0.12, 0.12, 0.85))
+		draw_line(cancel_point - Vector2(10, 10), cancel_point + Vector2(10, 10), Color.WHITE, 3, true)
+		draw_line(cancel_point - Vector2(10, -10), cancel_point + Vector2(10, -10), Color.WHITE, 3, true)
+		if _drag.length() > 12 and not _cancelled:
+			draw_line(center, center + _drag.limit_length(90), accent, 3, true)

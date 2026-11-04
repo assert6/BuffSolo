@@ -1,0 +1,812 @@
+[
+  {
+    "number": 90,
+    "title": "Sims 4: Mirrors A look INTO the mirrors of Sims 4. In the truest sense of the word. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/sims-4-mirrors/",
+    "file": "090-sims-4-mirrors.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/sims-4-mirrors/",
+    "markdown_bytes": 6857
+  },
+  {
+    "number": 89,
+    "title": "The High Heel Problem How different types of shoes can affect game development and how games deal with this in practice. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/the-high-heel-problem/",
+    "file": "089-the-high-heel-problem.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/the-high-heel-problem/",
+    "markdown_bytes": 30498
+  },
+  {
+    "number": 88,
+    "title": "Infinity Nikki: Mysterious Shadow Drop A brief look at surprisingly complex and numerous shadows. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/infinity-nikki-shadow/",
+    "file": "088-infinity-nikki-shadow.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/infinity-nikki-shadow/",
+    "markdown_bytes": 25230
+  },
+  {
+    "number": 87,
+    "title": "Infinity Nikki: One-way Window A small optimization by making a wall appear different from one side than from the other. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/infinity-nikki-one-way-window/",
+    "file": "087-infinity-nikki-one-way-window.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/infinity-nikki-one-way-window/",
+    "markdown_bytes": 3942
+  },
+  {
+    "number": 86,
+    "title": "Anno 1800: Shadows of Beauty How the developers of Anno 1800 made sure their game never looks flat. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/anno-1800-shadows-of-beauty/",
+    "file": "086-anno-1800-shadows-of-beauty.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/anno-1800-shadows-of-beauty/",
+    "markdown_bytes": 2007
+  },
+  {
+    "number": 85,
+    "title": "Cyberpunk: Broken Edges Fascinating use of POM Decals to blend two geometries together to create a broken edge. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/cyberpunk-broken-edges/",
+    "file": "085-cyberpunk-broken-edges.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/cyberpunk-broken-edges/",
+    "markdown_bytes": 4285
+  },
+  {
+    "number": 84,
+    "title": "Being a Tech Art Detective My talk about my ways of finding out how tech art stuff is done in game. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/being-a-tech-art-detective/",
+    "file": "084-being-a-tech-art-detective.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/being-a-tech-art-detective/",
+    "markdown_bytes": 1982
+  },
+  {
+    "number": 83,
+    "title": "Cozy Space Survivors A post-mortem and breakdown of several tricks I did for my own game. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/cozy-space-survivors/",
+    "file": "083-cozy-space-survivors.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/cozy-space-survivors/",
+    "markdown_bytes": 43116
+  },
+  {
+    "number": 82,
+    "title": "Underestimated Glow In-depth look into the glow and lens flares of GTA V. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/gta-v-underestimated-glow/",
+    "file": "082-gta-v-underestimated-glow.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/gta-v-underestimated-glow/",
+    "markdown_bytes": 14985
+  },
+  {
+    "number": 81,
+    "title": "Deus Ex - Alpha Terrain An interesting way of blending terrain with opaque geometry. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/deus-ex-alpha-terrain/",
+    "file": "081-deus-ex-alpha-terrain.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/deus-ex-alpha-terrain/",
+    "markdown_bytes": 12272
+  },
+  {
+    "number": 80,
+    "title": "Splishy Splashy Analysis of different water splashes and drops in Jedi: Fallen Order. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/jedi-fallen-order-splishy-splashy/",
+    "file": "080-jedi-fallen-order-splishy-splashy.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/jedi-fallen-order-splishy-splashy/",
+    "markdown_bytes": 13396
+  },
+  {
+    "number": 79,
+    "title": "Pokemon - Rapidash A wonderful way of getting volume and nice silhouettes by using a stencil buffer. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/pokemon-rapidash/",
+    "file": "079-pokemon-rapidash.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/pokemon-rapidash/",
+    "markdown_bytes": 6404
+  },
+  {
+    "number": 78,
+    "title": "The Divine Fire A way to make every geometry burn without any custom extra work. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/divine-fire/",
+    "file": "078-divine-fire.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/divine-fire/",
+    "markdown_bytes": 9952
+  },
+  {
+    "number": 77,
+    "title": "The Four Vertex Volume A brilliant idea to deform very simple geometry to give it a volumetric look. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/four-vertex-volume/",
+    "file": "077-four-vertex-volume.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/four-vertex-volume/",
+    "markdown_bytes": 13328
+  },
+  {
+    "number": 76,
+    "title": "Layered Explosion A look at the detailed explosions of Battlefront II. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/battlefront-ii-layered-explosion/",
+    "file": "076-battlefront-ii-layered-explosion.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/battlefront-ii-layered-explosion/",
+    "markdown_bytes": 9234
+  },
+  {
+    "number": 75,
+    "title": "The Unreal Stencil Dragon A project I did as example for my tech art course. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/the-unreal-stencil-dragon/",
+    "file": "075-the-unreal-stencil-dragon.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/the-unreal-stencil-dragon/",
+    "markdown_bytes": 6135
+  },
+  {
+    "number": 74,
+    "title": "Simon's old VFX Breakdowns of my old VFX I did in 2009 and 2017. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/simons-old-vfx/",
+    "file": "074-simons-old-vfx.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/simons-old-vfx/",
+    "markdown_bytes": 4250
+  },
+  {
+    "number": 73,
+    "title": "Tech Art Learning Materials I gave several courses about rendering/tech at and made my materials public. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/tech-art-course/",
+    "file": "073-tech-art-course.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/tech-art-course/",
+    "markdown_bytes": 5671
+  },
+  {
+    "number": 72,
+    "title": "How to create VFX Textures My GDC/ADDON Talk about how (not) to create textures for VFX. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/how-not-to-create-textures-for-vfx/",
+    "file": "072-how-not-to-create-textures-for-vfx.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/how-not-to-create-textures-for-vfx/",
+    "markdown_bytes": 7056
+  },
+  {
+    "number": 71,
+    "title": "Mafia II - Hat vs Hair How to prevent the body from penetrating cloth and hats. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/mafia-ii-hat-vs-hair/",
+    "file": "071-mafia-ii-hat-vs-hair.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/mafia-ii-hat-vs-hair/",
+    "markdown_bytes": 4740
+  },
+  {
+    "number": 70,
+    "title": "GTA V - The Wormy Fountain Different techniques for water fountains in GTA V. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/gta-v-wormy-fountain/",
+    "file": "070-gta-v-wormy-fountain.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/gta-v-wormy-fountain/",
+    "markdown_bytes": 9894
+  },
+  {
+    "number": 69,
+    "title": "River 2k19 Edition I show my procedurally generated river based on tech from Horizon Zero Dawn. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/river/",
+    "file": "069-river.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/river/",
+    "markdown_bytes": 17952
+  },
+  {
+    "number": 68,
+    "title": "Zelda - The Bling Offset Genius ideas how to make items visible in high grass. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/zelda-the-bling-bling-offset/",
+    "file": "068-zelda-the-bling-bling-offset.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/zelda-the-bling-bling-offset/",
+    "markdown_bytes": 12737
+  },
+  {
+    "number": 67,
+    "title": "VFX in RIME - Water Edition My talk at Unreal Fest. This time I talk about the water in RiME instead of my waterfall. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/stylized-vfx-in-rime-water-edition/",
+    "file": "067-stylized-vfx-in-rime-water-edition.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/stylized-vfx-in-rime-water-edition/",
+    "markdown_bytes": 3263
+  },
+  {
+    "number": 66,
+    "title": "Cool Stuff with Textures My talk about what you can do with textures apart from using them as color. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/cool-stuff-with-textures/",
+    "file": "066-cool-stuff-with-textures.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/cool-stuff-with-textures/",
+    "markdown_bytes": 3497
+  },
+  {
+    "number": 65,
+    "title": "Stylized VFX in RIME My talk about VFX in RiME: Fire, Smoke and a Waterfall. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/stylized-vfx-in-rime/",
+    "file": "065-stylized-vfx-in-rime.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/stylized-vfx-in-rime/",
+    "markdown_bytes": 18168
+  },
+  {
+    "number": 64,
+    "title": "AC: Black Flag - Waterplane How they prevent water from being rendered in the boat. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/black-flag-waterplane/",
+    "file": "064-black-flag-waterplane.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/black-flag-waterplane/",
+    "markdown_bytes": 17290
+  },
+  {
+    "number": 63,
+    "title": "The Joy of VFX - Pintable 3 approaches to make a fancy \"pin table\". Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/pintable/",
+    "file": "063-pintable.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/pintable/",
+    "markdown_bytes": 25519
+  },
+  {
+    "number": 62,
+    "title": "Cutting Torch Comparison between geometry slicing in Alien Isolation and Wolfenstein. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/alien-vs-wolfenstein-cutting-torch/",
+    "file": "062-alien-vs-wolfenstein-cutting-torch.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/alien-vs-wolfenstein-cutting-torch/",
+    "markdown_bytes": 13133
+  },
+  {
+    "number": 61,
+    "title": "Top Down Trees How to display motion with only a few sprites for top down trees. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/darkmaus-topdown-trees/",
+    "file": "061-darkmaus-topdown-trees.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/darkmaus-topdown-trees/",
+    "markdown_bytes": 5737
+  },
+  {
+    "number": 60,
+    "title": "Diablo 3 - Wings of Angels The amazing tech behind Tyrael's wings and how they got transferred from 2d to 3D. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/diablo-3-wings-of-angels/",
+    "file": "060-diablo-3-wings-of-angels.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/diablo-3-wings-of-angels/",
+    "markdown_bytes": 16182
+  },
+  {
+    "number": 59,
+    "title": "Blubb! - Fish Tanks Several solutions of adding fish to games like X:Rebirth, Batman and Warcraft 3. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/fishtanks-in-games/",
+    "file": "059-fishtanks-in-games.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/fishtanks-in-games/",
+    "markdown_bytes": 9864
+  },
+  {
+    "number": 58,
+    "title": "Alpha 1 - Top 5 Use cases Create solutions to add more detail to your models by using Alpha1/Test. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/alpha1-top5/",
+    "file": "058-alpha1-top5.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/alpha1-top5/",
+    "markdown_bytes": 14862
+  },
+  {
+    "number": 57,
+    "title": "Diablo 3 - Spiderweb A realization why spiderwebs didn't look cool in Sacred 2. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/diablo-3-the-sacred-spiderweb/",
+    "file": "057-diablo-3-the-sacred-spiderweb.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/diablo-3-the-sacred-spiderweb/",
+    "markdown_bytes": 8396
+  },
+  {
+    "number": 56,
+    "title": "Fallout 4 - Explosion(s) One of the coolest tricks for making a long-living explosion. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/fallout-4-the-mushroom-case/",
+    "file": "056-fallout-4-the-mushroom-case.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/fallout-4-the-mushroom-case/",
+    "markdown_bytes": 20431
+  },
+  {
+    "number": 55,
+    "title": "What is Color Banding? An explanation about colors and why one can see \"bands\" of them from time to time. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/colorbanding/",
+    "file": "055-colorbanding.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/colorbanding/",
+    "markdown_bytes": 16689
+  },
+  {
+    "number": 54,
+    "title": "Fallout 4 - Wasteland Eyes A look into different techniques to add eye(balls) to characters. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/fallout4-wasteland-eyes/",
+    "file": "054-fallout4-wasteland-eyes.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/fallout4-wasteland-eyes/",
+    "markdown_bytes": 5316
+  },
+  {
+    "number": 53,
+    "title": "Geometric Lensflares Using geometry with vertex colors instead of textures for nice lensflares in X:Rebirth. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/xrebirth-geometric-lensflares/",
+    "file": "053-xrebirth-geometric-lensflares.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/xrebirth-geometric-lensflares/",
+    "markdown_bytes": 3830
+  },
+  {
+    "number": 52,
+    "title": "Sacred 2 - Fake Mirror How we used a mirror and an engine bug to generate nice cave entrances. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/sacred-2-fake-mirror/",
+    "file": "052-sacred-2-fake-mirror.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/sacred-2-fake-mirror/",
+    "markdown_bytes": 2289
+  },
+  {
+    "number": 51,
+    "title": "Rei Ayanami - Inner eyes Using an optical illusion to generate a \"follow\" effect for pupils. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/rei-ayanami-inner-eyes/",
+    "file": "051-rei-ayanami-inner-eyes.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/rei-ayanami-inner-eyes/",
+    "markdown_bytes": 4689
+  },
+  {
+    "number": 50,
+    "title": "Hyrule Travel Guide Several cool tricks from Zelda Wind Waker written by Warby and extended by me. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/zelda-wind-waker-hyrule-travel-guide/",
+    "file": "050-zelda-wind-waker-hyrule-travel-guide.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/zelda-wind-waker-hyrule-travel-guide/",
+    "markdown_bytes": 27850
+  },
+  {
+    "number": 49,
+    "title": "Render Hell 2.0 An illustrated overview about the rendering pipeline with cute animations. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/renderhell/",
+    "file": "049-renderhell.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/renderhell/",
+    "markdown_bytes": 17812
+  },
+  {
+    "number": 48,
+    "title": "Fake Interiors Different approaches for faking interiors in Assassins Creed 3, Saints Row and Bioshock Infinite Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/windows-ac-row-ininite/",
+    "file": "048-windows-ac-row-ininite.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/windows-ac-row-ininite/",
+    "markdown_bytes": 15429
+  },
+  {
+    "number": 47,
+    "title": "Diablo 2 - Parallax A look into the impressive \"perspective mode\" of Diablo 2 which gives the 2D world a 3D feel. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/dont-starve-diablo-parallax-7/",
+    "file": "047-dont-starve-diablo-parallax-7.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/dont-starve-diablo-parallax-7/",
+    "markdown_bytes": 14653
+  },
+  {
+    "number": 46,
+    "title": "Lara's Hot Secrets In-depth look at the torch in the Tomb Raider game. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/tomb-raider-laras-hot-secrets/",
+    "file": "046-tomb-raider-laras-hot-secrets.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/tomb-raider-laras-hot-secrets/",
+    "markdown_bytes": 5167
+  },
+  {
+    "number": 45,
+    "title": "Handmade Normal Maps Dynamic lighting thanks to hand made normal maps for pixel art. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/handmade-normal-maps/",
+    "file": "045-handmade-normal-maps.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/handmade-normal-maps/",
+    "markdown_bytes": 2686
+  },
+  {
+    "number": 44,
+    "title": "Tree vs Palm Different approaches for vegetation rendering of (palm)trees in Oblivion and Enemy Territory. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/oblivion-territory-tree-vs-palm/",
+    "file": "044-oblivion-territory-tree-vs-palm.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/oblivion-territory-tree-vs-palm/",
+    "markdown_bytes": 5501
+  },
+  {
+    "number": 43,
+    "title": "Blended Trunks Blending geometry with the underlying terrain in World of Warcraft, Torchlight and Dungeon Siege. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/world-of-torch-siege-blended-trunks/",
+    "file": "043-world-of-torch-siege-blended-trunks.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/world-of-torch-siege-blended-trunks/",
+    "markdown_bytes": 3312
+  },
+  {
+    "number": 42,
+    "title": "Flamethrower Using a flame ribbon instead of only particles for throwing flames in Company of Heroes. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/company-of-heroes-flamethrower/",
+    "file": "042-company-of-heroes-flamethrower.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/company-of-heroes-flamethrower/",
+    "markdown_bytes": 5123
+  },
+  {
+    "number": 41,
+    "title": "Volumetrically lit Smoke Adding volume to a flat particle by manipulating normals in Company of Heroes. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/company-of-heroes-shaded-smoke/",
+    "file": "041-company-of-heroes-shaded-smoke.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/company-of-heroes-shaded-smoke/",
+    "markdown_bytes": 2341
+  },
+  {
+    "number": 40,
+    "title": "Binding of I. - Composition Learning composition basics with Binding of Isaac. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/binding-of-isaac-composition/",
+    "file": "040-binding-of-isaac-composition.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/binding-of-isaac-composition/",
+    "markdown_bytes": 3164
+  },
+  {
+    "number": 39,
+    "title": "Seamless Worlds Making game worlds \"round\" aka seamless is quite tricky. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/1nsane-carpet-2-repetitive-worlds/",
+    "file": "039-1nsane-carpet-2-repetitive-worlds.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/1nsane-carpet-2-repetitive-worlds/",
+    "markdown_bytes": 7465
+  },
+  {
+    "number": 38,
+    "title": "Lego - Studs Many small round elements: A nightmare for rendering. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/lego-studs/",
+    "file": "038-lego-studs.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/lego-studs/",
+    "markdown_bytes": 6716
+  },
+  {
+    "number": 37,
+    "title": "Dungeon Keeper 2 - Walls Investigation about the nicely deformed walls in DK2. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/dungeon-keeper-2-walls/",
+    "file": "037-dungeon-keeper-2-walls.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/dungeon-keeper-2-walls/",
+    "markdown_bytes": 8105
+  },
+  {
+    "number": 36,
+    "title": "Lego Batman - Crawler Animating a caterpillar is quite a technical challenge. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/lego-batman-crawler/",
+    "file": "036-lego-batman-crawler.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/lego-batman-crawler/",
+    "markdown_bytes": 4392
+  },
+  {
+    "number": 35,
+    "title": "Scribble Cel A simple way to animate glitter on water surfaces. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/scribble-cel/",
+    "file": "035-scribble-cel.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/scribble-cel/",
+    "markdown_bytes": 1679
+  },
+  {
+    "number": 34,
+    "title": "Doom 3 - HDUI A deeper look inside the UI of Doom and how everything is little polygons. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/gat-doom-3-hdui/",
+    "file": "034-gat-doom-3-hdui.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/gat-doom-3-hdui/",
+    "markdown_bytes": 2798
+  },
+  {
+    "number": 33,
+    "title": "Doom 3 - Volumetric Glow Stunning way of using geometry as glow around light sources. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/doom-3-volumetric-glow/",
+    "file": "033-doom-3-volumetric-glow.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/doom-3-volumetric-glow/",
+    "markdown_bytes": 6108
+  },
+  {
+    "number": 32,
+    "title": "Starcraft 2 - Localization Even the textures are localized in Starcraft 2. Impressive! Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/starcraft-2-localization/",
+    "file": "032-starcraft-2-localization.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/starcraft-2-localization/",
+    "markdown_bytes": 2373
+  },
+  {
+    "number": 31,
+    "title": "Bioshock - Glossiness A small dive into glossiness. The comments contain great extra-infos! Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/bioshock-glossiness/",
+    "file": "031-bioshock-glossiness.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/bioshock-glossiness/",
+    "markdown_bytes": 2888
+  },
+  {
+    "number": 30,
+    "title": "Homeworld 2 - Hyperspace A super cool effect, how the ships enter a new sector. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/homeworld-2-hyperspace/",
+    "file": "030-homeworld-2-hyperspace.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/homeworld-2-hyperspace/",
+    "markdown_bytes": 5197
+  },
+  {
+    "number": 29,
+    "title": "Homeworld 2 - Engines Multi-Layer meshes give a nice volumetric feel to the engine fire. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/homeworld-2-engines/",
+    "file": "029-homeworld-2-engines.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/homeworld-2-engines/",
+    "markdown_bytes": 4182
+  },
+  {
+    "number": 28,
+    "title": "007 Legends - The World Pre-baked UVs help us to make a \"rotating earth\" in pure 2D. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/007-legends-the-world/",
+    "file": "028-007-legends-the-world.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/007-legends-the-world/",
+    "markdown_bytes": 4561
+  },
+  {
+    "number": 27,
+    "title": "Diablo 3 - Bubbles Wonderful and rich liquid animations thanks to creative UVs and several texture layers. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/diablo-3-resource-bubbles/",
+    "file": "027-diablo-3-resource-bubbles.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/diablo-3-resource-bubbles/",
+    "markdown_bytes": 15657
+  },
+  {
+    "number": 26,
+    "title": "Homeworld 2 - Backgrounds These backgrounds are not textures. They are meshes! Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/homeworld-2-backgrounds/",
+    "file": "026-homeworld-2-backgrounds.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/homeworld-2-backgrounds/",
+    "markdown_bytes": 10300
+  },
+  {
+    "number": 25,
+    "title": "Dead Space 3 - Reflections Observations about reflections in games. Don't forget to check out the updates! Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/dead-space-3-diffuse-reflections/",
+    "file": "025-dead-space-3-diffuse-reflections.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/dead-space-3-diffuse-reflections/",
+    "markdown_bytes": 6371
+  },
+  {
+    "number": 24,
+    "title": "Metal Gear Rising - Slicing Some observations about the slice-system from MG:R. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/metal-gear-rising-slicing/",
+    "file": "024-metal-gear-rising-slicing.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/metal-gear-rising-slicing/",
+    "markdown_bytes": 11458
+  },
+  {
+    "number": 23,
+    "title": "1943 - Retro Shadows Fake translucent shadows by just turning them off every 2nd frame. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/1943-retro-shadows/",
+    "file": "023-1943-retro-shadows.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/1943-retro-shadows/",
+    "markdown_bytes": 1602
+  },
+  {
+    "number": 22,
+    "title": "Airborn - Trees These may be the fluffiest trees the world has seen so far, thanks to normal manipulation. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/airborn-trees/",
+    "file": "022-airborn-trees.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/airborn-trees/",
+    "markdown_bytes": 7548
+  },
+  {
+    "number": 21,
+    "title": "AC3 - Bouncing Light Simon discovers bounce light for the first time. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/assassins-creed-3-bouncing-light/",
+    "file": "021-assassins-creed-3-bouncing-light.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/assassins-creed-3-bouncing-light/",
+    "markdown_bytes": 2067
+  },
+  {
+    "number": 20,
+    "title": "Sacred 2 - Burning Map A very nice fade in/out effect replicating burning paper. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/sacred-2-burning-map/",
+    "file": "020-sacred-2-burning-map.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/sacred-2-burning-map/",
+    "markdown_bytes": 1954
+  },
+  {
+    "number": 19,
+    "title": "Battlefield 2 - Flag Sound One of my favorites sounds in BF2 adds a lot without using any visual elements. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/battlefield-2-flag-sound/",
+    "file": "019-battlefield-2-flag-sound.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/battlefield-2-flag-sound/",
+    "markdown_bytes": 2046
+  },
+  {
+    "number": 18,
+    "title": "Battlefield BC2 - Smoke A simple texture overlay makes for huge scale smoke column. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/battlefield-bad-company-2-smoke-column/",
+    "file": "018-battlefield-bad-company-2-smoke-column.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/battlefield-bad-company-2-smoke-column/",
+    "markdown_bytes": 1464
+  },
+  {
+    "number": 17,
+    "title": "Sacred 2 - Pulse Shader Animating pulsing lights by using RGB channels for different timing values. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/sacred-2-pulse-shader/",
+    "file": "017-sacred-2-pulse-shader.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/sacred-2-pulse-shader/",
+    "markdown_bytes": 2100
+  },
+  {
+    "number": 16,
+    "title": "Sacred 2 - Crystal Reflexion Fake reflections by using the last rendered frame buffer. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/sacred-2-crystal-reflexion/",
+    "file": "016-sacred-2-crystal-reflexion.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/sacred-2-crystal-reflexion/",
+    "markdown_bytes": 1964
+  },
+  {
+    "number": 15,
+    "title": "Left 4 Dead 2 - Puke Bouncy puke in a bottle in Left for Dead 2. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/left-4-dead-2-puke/",
+    "file": "015-left-4-dead-2-puke.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/left-4-dead-2-puke/",
+    "markdown_bytes": 4904
+  },
+  {
+    "number": 14,
+    "title": "Kid Icarus - Tricks Several awesome \"old school\" tricks being observed in Kid Icarus. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/kid-icarus-tricks/",
+    "file": "014-kid-icarus-tricks.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/kid-icarus-tricks/",
+    "markdown_bytes": 2193
+  },
+  {
+    "number": 13,
+    "title": "AC3 - LoD Blending Soft blending between LoDs to prevent a sudden \"plopp\" when LoD levels switch. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/assassins-creed-3-lod-blending/",
+    "file": "013-assassins-creed-3-lod-blending.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/assassins-creed-3-lod-blending/",
+    "markdown_bytes": 2361
+  },
+  {
+    "number": 12,
+    "title": "AC3 - Windows Flat window shader fakes interior by using a nice bump offset. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/assassins-creed-3-windows/",
+    "file": "012-assassins-creed-3-windows.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/assassins-creed-3-windows/",
+    "markdown_bytes": 6303
+  },
+  {
+    "number": 11,
+    "title": "World of Warcraft - Balloon A genius way of faking a lit translucent volume by using fresnel. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/world-of-warcraft-balloon/",
+    "file": "011-world-of-warcraft-balloon.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/world-of-warcraft-balloon/",
+    "markdown_bytes": 6219
+  },
+  {
+    "number": 10,
+    "title": "Deus Ex - Scan Lines A moire effect gives a nice sci-fi touch to those screens. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/deus-ex-scanlines/",
+    "file": "010-deus-ex-scanlines.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/deus-ex-scanlines/",
+    "markdown_bytes": 957
+  },
+  {
+    "number": 9,
+    "title": "Deus Ex: HR - Folds A simple way to add movement to cloth without touching the geometry. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/deus-ex-3-folds/",
+    "file": "009-deus-ex-3-folds.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/deus-ex-3-folds/",
+    "markdown_bytes": 5292
+  },
+  {
+    "number": 8,
+    "title": "Deus Ex - Occlusion Some thoughts about occlusion in games. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/deus-ex-occlusion/",
+    "file": "008-deus-ex-occlusion.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/deus-ex-occlusion/",
+    "markdown_bytes": 3060
+  },
+  {
+    "number": 7,
+    "title": "Old School Outlines A simple way to create outlines for 2D/3D objects. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/cell-shading/",
+    "file": "007-cell-shading.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/cell-shading/",
+    "markdown_bytes": 3795
+  },
+  {
+    "number": 6,
+    "title": "Divine Divinity - 2D Reflection Reflections in an old 2D game. Nothing one would see every day. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/divine-divinity-2d-reflexion/",
+    "file": "006-divine-divinity-2d-reflexion.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/divine-divinity-2d-reflexion/",
+    "markdown_bytes": 629
+  },
+  {
+    "number": 5,
+    "title": "Warcraft 3 - Billboards A simple sprite plus fake shading give the impression of a real sphere. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/warcraft-3-billboards/",
+    "file": "005-warcraft-3-billboards.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/warcraft-3-billboards/",
+    "markdown_bytes": 897
+  },
+  {
+    "number": 4,
+    "title": "Diablo 3 - 2.5D Trees Diablo 3 uses simple meshes and awesome textures to give an organic feel to its assets. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/diablo-3-trees/",
+    "file": "004-diablo-3-trees.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/diablo-3-trees/",
+    "markdown_bytes": 4703
+  },
+  {
+    "number": 3,
+    "title": "Teleglitch - RGB Flickering How Teleglitch uses chromatic abberation to enhanve the look of its teleport effect. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/teleglitch-rgb-flickering/",
+    "file": "003-teleglitch-rgb-flickering.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/teleglitch-rgb-flickering/",
+    "markdown_bytes": 2062
+  },
+  {
+    "number": 2,
+    "title": "Teleglitch - View Cones How Teleglitch visualizes its field of vision with geometry. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/teleglitch-viewcones/",
+    "file": "002-teleglitch-viewcones.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/teleglitch-viewcones/",
+    "markdown_bytes": 3937
+  },
+  {
+    "number": 1,
+    "title": "Fallout 3 - Edges Geometry decals are used to add detail to broken edges. Click here to read the article.",
+    "url": "https://simonschreibt.de/gat/fallout-3-edges/",
+    "file": "001-fallout-3-edges.md",
+    "status": "converted-to-markdown",
+    "final_url": "https://simonschreibt.de/gat/fallout-3-edges/",
+    "markdown_bytes": 6098
+  }
+]

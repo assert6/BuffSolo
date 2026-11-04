@@ -44,9 +44,9 @@ func _run() -> void:
 	await process_frame
 	var app: TrainingApp = shell.screen as TrainingApp
 	app.set_physics_process(false)
-	_check(app.visual_style == "fresh_adventure", "森林大厅进入匹配的清新训练场")
+	_check(app.visual_style == "fresh_adventure", "森林大厅进入匹配的清新爬层场景")
 	var hero: KayKitCharacter = app.hero.find_child("KayKitKnight", true, false) as KayKitCharacter
-	_check(hero != null, "训练场复用 KayKit 骑士")
+	_check(hero != null, "爬层复用当前 KayKit 战士")
 	app.hero.movement_speed = 5.0
 	app.hero._process(0.1)
 	_check(hero.animation_player.current_animation == "Running_B", "移动播放跑步动画")

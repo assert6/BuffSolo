@@ -141,7 +141,7 @@ func _test_lobby_flow() -> void:
 	await create_timer(0.12).timeout
 	_check(home.presentation.knight.reaction_left > 0.0 and home.presentation.knight.phase > 0.0, "点击骑士触发回应且待机时间推进")
 	var friend: Button = home.find_child("FriendDuelButton", true, false) as Button
-	_check(friend.disabled, "未开放的好友对战不可点击")
+	_check(friend == null, "主界面已移除好友对战入口")
 	home.open_info(&"skills")
 	home.enter_training()
 	await process_frame

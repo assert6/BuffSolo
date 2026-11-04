@@ -1,0 +1,113 @@
+extends SceneTree
+## Presentation cannot deal damage, invent canceled impacts, or survive a reset.
+
+var failures: int = 0
+var checks: int = 0
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(message)
+	else:
+		print("PASS ", message)
+
+
+func _run() -> void:
+	var app: TrainingApp = load("res://scenes/app/app.tscn").instantiate() as TrainingApp
+	root.add_child(app)
+	await process_frame
+	app.set_physics_process(false)
+	app.set_process(false)
+	app.set_window_active(true)
+	app.hero.set_process(false)
+	app.battle_view.set_process(false)
+	app.battle_view.vfx.set_process(false)
+	var target: Dictionary = app.battle._spawn("melee", 1, app.battle.hero_position + Vector2(1.6, 0), 10000.0, 0.0, 0.32, 0.9)
+	target.cooldown = 100.0
+	var initial_hp: float = float(target.hp)
+	app._attack_held = true
+	app._physics_process(1.0 / 60.0)
+	app._attack_held = false
+	app.battle.step(1.0 / 60.0, app.movement.position, Vector2.RIGHT, true, false)
+	var canceled: Array[Dictionary] = app.battle.consume_events()
+	var has_impact: bool = false
+	for event: Dictionary in canceled:
+		if event.kind in ["hit", "attack"]:
+			has_impact = true
+	_check(not has_impact and float(target.hp) == initial_hp, "moving out of windup does not emit a strike or deal damage")
+	app.hero.cancel_combat()
+	app.battle_view.clear()
+	app._cast_skill("damage", Vector2.ZERO)
+	app._physics_process(0.17)
+	_check(float(target.hp) < initial_hp, "accepted whirlwind applies real combat damage")
+	_check(app.battle_view.vfx.active_count() > 0, "accepted whirlwind creates visible effects")
+	var hit_hp: float = float(target.hp)
+	var hero_hp: float = app.battle.hero_hp
+	app.battle_view.vfx.advance(0.15)
+	app.hero._process(0.15)
+	_check(float(target.hp) == hit_hp and app.battle.hero_hp == hero_hp, "advancing visuals never replays combat damage")
+	var count: int = app.battle_view.vfx.active_count()
+	app._cast_skill("damage", Vector2.ZERO)
+	_check(app.battle_view.vfx.active_count() == count, "cooldown-rejected cast does not spawn another effect")
+	app.battle_view.vfx.advance(10.0)
+	_check(app.battle_view.vfx.active_count() == 0, "transient effects expire without retaining active objects")
+
+	app._cast_skill("buff", Vector2.ZERO)
+	var rage_count: int = app.battle_view.vfx.active_count()
+	_check(rage_count > 0, "rage produces a visible effect")
+	app.hud.toggle_pause()
+	var elapsed: float = app.battle.elapsed
+	app._physics_process(1.0)
+	_check(app.battle.elapsed == elapsed, "paused scene does not advance effect source state")
+	app.hud.toggle_pause()
+	app.reset_training()
+	_check(app.battle_view.vfx.active_count() == 0, "retry clears rage and transient effects")
+	app.battle_view.vfx.sync_hero(Vector2(3, 1), 3.0)
+	app.battle_view.vfx.clear()
+	_check(app.battle_view.vfx.active_count() == 0, "explicit cleanup removes a sustained hero effect")
+	var source: PveBattle = PveBattle.new()
+	source.cast("damage", Vector2.RIGHT)
+	source.step(0.17, source.hero_position, Vector2.RIGHT, false, false)
+	for event: Dictionary in source.consume_events():
+		if event.kind != "cast":
+			continue
+		app.battle_view.handle_event(event)
+		var first_count: int = app.battle_view.vfx.active_count()
+		app.battle_view.handle_event(event)
+		_check(first_count > 0 and app.battle_view.vfx.active_count() == first_count, "routing the same cast event twice does not duplicate its visuals")
+	var expanded: PveBattle = PveBattle.new()
+	expanded.modifiers.counts["area"] = 2
+	expanded.modifiers.rebuild(expanded.card_definitions)
+	expanded.cast("damage", Vector2.RIGHT)
+	expanded.step(0.17, expanded.hero_position, Vector2.RIGHT, false, false)
+	var matched_range: bool = false
+	for event: Dictionary in expanded.consume_events():
+		if event.kind == "cast":
+			matched_range = is_equal_approx(float(event.get("radius", 0.0)), float(expanded.effective_skill("damage").radius))
+	_check(matched_range, "visual event radius matches the effective twice-expanded whirlwind radius")
+	app.battle_view.vfx.clear()
+	app.battle_view.vfx.sync_hero(Vector2(3, 1), 5.0)
+	_check(app.battle_view.vfx.active_count() > 0, "a live rage status creates its sustained aura")
+	app.battle_view.vfx.sync_hero(Vector2(3, 1), 0.0)
+	_check(app.battle_view.vfx.active_count() == 0, "expiring rage removes the visible aura")
+	app.battle_view.vfx.clear()
+	var rng_state: int = app.battle._rng.state
+	for i: int in range(100):
+		app.battle_view.vfx.play({"kind": "attack", "visual": "sword", "source_id": 0, "position": Vector2.ZERO, "direction": Vector2.RIGHT})
+	_check(app.battle_view.vfx.active_count() <= 64, "burst combat keeps at most 64 transient effects")
+	app.battle_view.vfx.advance(0.12)
+	_check(app.battle._rng.state == rng_state, "visual randomness does not consume the battle random stream")
+	app.battle_view.vfx.clear()
+	app.battle_view.vfx.advance(1.0)
+	_check(app.battle_view.vfx.active_count() == 0, "cleared effects never reappear when advanced")
+	app.queue_free()
+	await process_frame
+	_check(not paused, "leaving the scene clears the pause state")
+	print("Combat presentation: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

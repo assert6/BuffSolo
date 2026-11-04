@@ -26,7 +26,8 @@ func build(map_definition: LaneDefinition, style_id: String = "fresh_adventure",
 	foliage.build(definition)
 	_build_bridge()
 	_build_structure(definition.core_position, true, true)
-	_build_structure(definition.enemy_core_position, false, true)
+	if not definition.pve:
+		_build_structure(definition.enemy_core_position, false, true)
 	for point: Vector2 in definition.friendly_tower_positions:
 		_build_structure(point, true)
 	for point: Vector2 in definition.tower_positions:
