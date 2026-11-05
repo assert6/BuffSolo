@@ -86,5 +86,13 @@
     "rms_dbfs": -20.5,
     "bytes": 19448,
     "description": "Plucked bowstring and arrow air transient"
+  },
+  {
+    "file": "swing_alt.wav",
+    "duration_seconds": 0.22,
+    "peak": 0.5,
+    "rms_dbfs": -20.7,
+    "bytes": 19448,
+    "description": "Short low weapon air rush with an early whip transient"
   }
 ]

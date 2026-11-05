@@ -5,7 +5,7 @@ signal settings_changed
 signal cue_played(cue: String)
 
 const MUSIC_PATHS: Dictionary = {"lobby": "res://assets/audio/music/lobby.mp3", "battle": "res://assets/audio/music/battle.ogg"}
-const CUES: Array[String] = ["ui_click", "swing", "hit", "cast_magic", "dash", "heal", "level_up", "boss_spawn", "victory", "defeat", "bow"]
+const CUES: Array[String] = ["ui_click", "swing", "swing_alt", "hit", "cast_magic", "dash", "heal", "level_up", "boss_spawn", "victory", "defeat", "bow"]
 const VOICE_LIMIT: int = 12
 const SETTINGS_PATH: String = "user://audio_settings.cfg"
 
@@ -23,6 +23,7 @@ var _fade: Tween
 var _save_timer: Timer
 var _next_allowed: Dictionary = {}
 var _last_event_id: int = 0
+var _alternate_basic_attack: bool = false
 var _battle_paused: bool = false
 var _battle_ended: bool = false
 var _focused: bool = true
@@ -114,6 +115,7 @@ func set_context(value: String) -> void:
 func begin_battle() -> void:
 	stop_effects()
 	_last_event_id = 0
+	_alternate_basic_attack = false
 	set_context("battle")
 
 
@@ -186,10 +188,16 @@ func handle_battle_event(event: Dictionary, listener: Vector2) -> void:
 	match kind:
 		"attack_start":
 			if visual == "projectile":
-				play_cue("bow", gain, 1.0, 2 if personal else 0, "bow", 70)
+				if source == 0:
+					_play_basic_attack("bow", gain)
+				else:
+					play_cue("bow", gain, 1.0, 2 if personal else 0, "bow", 70)
 		"attack":
 			if visual != "projectile":
-				play_cue("swing", gain, 0.65 if visual == "boss" else 1.0, 2 if personal else 0, "hero_swing" if source == 0 else "unit_swing", 70)
+				if source == 0:
+					_play_basic_attack("swing", gain)
+				else:
+					play_cue("swing", gain, 0.65 if visual == "boss" else 1.0, 2 if personal else 0, "unit_swing", 70)
 		"hit":
 			if float(event.get("amount", 0.0)) > 0.0 or float(event.get("absorbed", 0.0)) > 0.0:
 				play_cue("hit", gain, 0.85 if target == 0 else 1.05, 2 if personal else 0, "hero_hit" if personal else "unit_hit", 65 if personal else 140)
@@ -212,13 +220,20 @@ func handle_battle_event(event: Dictionary, listener: Vector2) -> void:
 			play_cue("heal", 0.5, 0.85, 2, "respawn", 500)
 
 
-func play_cue(cue: String, gain: float = 1.0, pitch: float = 1.0, priority: int = 1, throttle_key: String = "", interval_ms: int = 60, allow_paused: bool = false) -> void:
+func _play_basic_attack(base_cue: String, gain: float) -> void:
+	var cue: String = "swing_alt" if _alternate_basic_attack else base_cue
+	# Only audible attacks advance the pair; skills and crowd sounds never do.
+	if play_cue(cue, gain, 1.0, 2, "hero_swing", 70):
+		_alternate_basic_attack = not _alternate_basic_attack
+
+
+func play_cue(cue: String, gain: float = 1.0, pitch: float = 1.0, priority: int = 1, throttle_key: String = "", interval_ms: int = 60, allow_paused: bool = false) -> bool:
 	if muted or sfx_volume <= 0.0 or not _focused or not _unlocked or (_battle_paused and not allow_paused) or _streams.get(cue) == null:
-		return
+		return false
 	var key: String = cue if throttle_key.is_empty() else throttle_key
 	var now: int = Time.get_ticks_msec()
 	if now < int(_next_allowed.get(key, 0)):
-		return
+		return false
 	var selected: AudioStreamPlayer
 	for voice: AudioStreamPlayer in _voices:
 		if not voice.playing:
@@ -227,7 +242,7 @@ func play_cue(cue: String, gain: float = 1.0, pitch: float = 1.0, priority: int 
 		if int(voice.get_meta("priority", 0)) < priority and (selected == null or int(voice.get_meta("priority", 0)) < int(selected.get_meta("priority", 0))):
 			selected = voice
 	if selected == null:
-		return
+		return false
 	_next_allowed[key] = now + interval_ms
 	selected.stop()
 	selected.stream = _streams[cue]
@@ -236,6 +251,7 @@ func play_cue(cue: String, gain: float = 1.0, pitch: float = 1.0, priority: int 
 	selected.set_meta("priority", priority)
 	selected.play()
 	cue_played.emit(cue)
+	return true
 
 
 func stop_effects() -> void:

@@ -10,6 +10,8 @@ const GoldOutline: Shader = preload("res://assets/shaders/lobby_stone_gold_outli
 const CREAM: Color = Color("fff5d4")
 const GOLD: Color = Color("ffda79")
 const MUTED: Color = Color("d6dfb8")
+const FLOAT_AMPLITUDE: float = LobbyCardsPage.FLOAT_AMPLITUDE
+const FLOAT_PERIOD: float = LobbyCardsPage.FLOAT_PERIOD
 
 var active_slot: String = "damage"
 var profession_id: String = "warrior"
@@ -19,6 +21,8 @@ var _items: Array[Dictionary] = []
 var _carousel: Control
 var _slots: Control
 var _motion_active: bool = true
+var _phase: float = 0.0
+var _application_focused: bool = true
 var _transition: float = 1.0
 var _transition_direction: int = 1
 var _center: Control
@@ -75,8 +79,11 @@ func _sync_equipped_indices() -> void:
 				break
 
 func advance(delta: float) -> void:
-	if not _motion_active or not is_visible_in_tree():
+	if not _motion_active or not _application_focused or not is_visible_in_tree():
 		return
+	if get_tree() != null and get_tree().paused:
+		return
+	_phase = fposmod(_phase + maxf(0.0, delta), FLOAT_PERIOD)
 	_transition = minf(1.0, _transition + maxf(0.0, delta) * 5.5)
 	_apply_motion()
 
@@ -276,14 +283,21 @@ func _apply_motion() -> void:
 	if not is_instance_valid(_center):
 		return
 	var remaining: float = pow(1.0 - _transition, 3.0)
-	_center.position = Vector2(420 + remaining * 24.0 * _transition_direction, 125)
+	var float_offset: float = sin(_phase * TAU / FLOAT_PERIOD) * FLOAT_AMPLITUDE
+	_center.position = Vector2(420 + remaining * 24.0 * _transition_direction, 125 + float_offset)
 	_center.modulate.a = 1.0 - remaining * 0.35
 	if is_instance_valid(_left):
-		_left.position = Vector2(190 + remaining * 12.0 * _transition_direction, 184)
+		_left.position = Vector2(190 + remaining * 12.0 * _transition_direction, 184 + float_offset)
 		_left.modulate.a = 1.0 - remaining * 0.25
 	if is_instance_valid(_right):
-		_right.position = Vector2(885 + remaining * 12.0 * _transition_direction, 184)
+		_right.position = Vector2(885 + remaining * 12.0 * _transition_direction, 184 + float_offset)
 		_right.modulate.a = 1.0 - remaining * 0.25
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_application_focused = false
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_application_focused = true
 
 func _clear_children(parent: Node) -> void:
 	for child: Node in parent.get_children():

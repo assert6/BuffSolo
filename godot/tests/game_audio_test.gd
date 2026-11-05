@@ -46,6 +46,7 @@ func _run() -> void:
 	audio.cue_played.connect(func(cue: String) -> void: cues.append(cue))
 	_test_resources()
 	_test_real_battle_events()
+	await _test_basic_attack_alternation()
 	_test_event_filtering()
 	_test_voice_budget()
 	_test_pause_and_results()
@@ -139,6 +140,54 @@ func _test_real_battle_events() -> void:
 	battle.step(1.01, battle.hero_position, Vector2.RIGHT, false, false)
 	_route(battle)
 	check(cues == ["heal"], "Actual regeneration healing emits a recovery sound")
+
+
+func _test_basic_attack_alternation() -> void:
+	var battle: Arena = _arena()
+	battle._spawn("melee", 1, battle.hero_position + Vector2(1.2, 0), 10000.0, 0.0, 0.32, 0.0)
+	var sequence: Array[String] = []
+	for index: int in range(4):
+		cues.clear()
+		check(battle.request_basic_attack(), "Repeated real basic attack is accepted after its cooldown")
+		_route(battle)
+		battle.step(0.31, battle.hero_position, Vector2.RIGHT, false, false)
+		var events: Array[Dictionary] = _route(battle)
+		for cue: String in cues:
+			if cue in ["swing", "swing_alt"]:
+				sequence.append(cue)
+		# Interleaved skill/enemy sounds and duplicate delivery must not consume a turn.
+		audio.handle_battle_event({"kind": "cast", "source_id": 0, "visual": "whirlwind"}, battle.hero_position)
+		audio.handle_battle_event({"kind": "attack", "source_id": 7, "visual": "melee"}, battle.hero_position)
+		for event: Dictionary in events:
+			audio.handle_battle_event(event, battle.hero_position)
+		battle.step(1.0, battle.hero_position, Vector2.RIGHT, false, false)
+		_route(battle)
+		await create_timer(0.35).timeout
+	check(sequence == ["swing", "swing_alt", "swing", "swing_alt"], "Only hero basic attacks alternate A/B through skills, enemies and duplicate events: %s" % [sequence])
+
+	audio.begin_battle()
+	cues.clear()
+	var attack: Dictionary = {"kind": "attack", "source_id": 0, "visual": "sword"}
+	audio.handle_battle_event(attack, Vector2.ZERO)
+	audio.handle_battle_event(attack, Vector2.ZERO)
+	check(cues == ["swing"], "Retry starts with A and both variants share one rate limit")
+	await create_timer(0.08).timeout
+	audio.muted = true
+	audio.handle_battle_event(attack, Vector2.ZERO)
+	audio.muted = false
+	audio.set_battle_paused(true)
+	audio.handle_battle_event(attack, Vector2.ZERO)
+	audio.set_battle_paused(false)
+	audio.handle_battle_event(attack, Vector2.ZERO)
+	check(cues == ["swing", "swing_alt"], "Muted, paused and rate-limited attacks do not advance the audible pair")
+
+	audio.begin_battle()
+	cues.clear()
+	var projectile: Dictionary = {"kind": "attack_start", "source_id": 0, "visual": "projectile"}
+	audio.handle_battle_event(projectile, Vector2.ZERO)
+	await create_timer(0.08).timeout
+	audio.handle_battle_event(projectile, Vector2.ZERO)
+	check(cues == ["bow", "swing_alt"], "Ranged basic attacks alternate while retaining their original release sound")
 
 
 func _test_event_filtering() -> void:

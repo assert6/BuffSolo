@@ -32,6 +32,96 @@ STYLE_EXCLUSIONS = (
     "scripts/presentation/material_pack.gd",
     "scripts/presentation/material_pack.gd.uid",
 )
+RESOURCE_PROFILE = "wechat-mobile-v1"
+MAIN_PACKAGE_LIMIT = 4 * 1024 * 1024
+# Current AppID preview/debug preflight accepts at most 16 MiB with the
+# official bigPackageSizeSupport option (8 MiB without it).
+TOTAL_PACKAGE_LIMIT = 16 * 1024 * 1024
+
+
+def set_import_parameter(text, key, value):
+    pattern = r"(?m)^" + re.escape(key) + r"=.*$"
+    if not re.search(pattern, text):
+        raise RuntimeError(f"微信资源导入配置缺少参数：{key}")
+    return re.sub(pattern, lambda _: f"{key}={value}", text)
+
+
+def wechat_ffmpeg():
+    """Find an encoder supporting both existing music formats."""
+    explicit = os.environ.get("BUFFSOLO_FFMPEG")
+    candidates = [explicit] if explicit else [shutil.which("ffmpeg")]
+    if not explicit:
+        try:
+            import imageio_ffmpeg
+            candidates.append(imageio_ffmpeg.get_ffmpeg_exe())
+        except (ImportError, RuntimeError):
+            pass
+    for candidate in candidates:
+        if not candidate or not Path(candidate).is_file():
+            continue
+        encoders = run([candidate, "-hide_banner", "-encoders"])
+        if all(re.search(r"\b" + codec + r"\b", encoders)
+               for codec in ("libmp3lame", "libvorbis")):
+            return candidate
+    raise RuntimeError("微信音乐压缩需要含 libmp3lame/libvorbis 的 FFmpeg。"
+                       "请设置 BUFFSOLO_FFMPEG，或运行 python3 -m pip install imageio-ffmpeg。")
+
+
+def optimize_wechat_resources(source, ffmpeg):
+    """Change only the disposable WeChat source copy, before Godot imports it."""
+    changed = 0
+    for directory in ("assets/characters", "assets/ui", "assets/styles/fresh_adventure"):
+        for path in (source / directory).rglob("*.import"):
+            text = path.read_text()
+            if 'importer="texture"' not in text:
+                continue
+            if directory == "assets/characters":
+                # KayKit's low-color palettes compress much better losslessly
+                # than as two fixed-rate GPU formats. Preserve UV dimensions.
+                parameters = {"compress/mode": 0, "detect_3d/compress_to": 0}
+            elif directory == "assets/ui":
+                # Keep atlas dimensions/coordinates and alpha unchanged.
+                parameters = {"compress/mode": 1, "compress/lossy_quality": 0.85,
+                              "detect_3d/compress_to": 0}
+                if path.name == "app_icon.png.import":
+                    parameters["process/size_limit"] = 256
+            else:
+                # Keep normal-map compression, with a smaller mobile texture.
+                if path.name == "normal.png.import":
+                    parameters = {"process/size_limit": 256}
+                else:
+                    parameters = {"compress/mode": 1, "compress/lossy_quality": 0.85,
+                                  "detect_3d/compress_to": 0, "process/size_limit": 1024}
+                    if path.name == "grass004_color_1k.jpg.import":
+                        parameters["process/size_limit"] = 512
+            for key, value in parameters.items():
+                text = set_import_parameter(text, key, value)
+            path.write_text(text)
+            changed += 1
+    # WeChat uses the icon configured in its developer portal. Godot otherwise
+    # exports the full desktop PNG in addition to its imported texture.
+    project = source / "project.godot"
+    project.write_text(set_import_parameter(project.read_text(), "config/icon", '""'))
+    importer = source / "wechat_build" / "trim_skeleton_animations.gd"
+    importer.parent.mkdir()
+    shutil.copy2(ROOT / "tools/wechat/trim_skeleton_animations.gd", importer)
+    for model in ("Skeleton_Minion", "Skeleton_Rogue", "Skeleton_Warrior"):
+        path = source / "assets/characters/kaykit_skeletons" / f"{model}.glb.import"
+        text = path.read_text()
+        if 'import_script/path=""' not in text:
+            raise RuntimeError(f"{model} 已有导入脚本，请先合并微信动画筛选。")
+        path.write_text(set_import_parameter(text, "import_script/path",
+                                            '"res://wechat_build/trim_skeleton_animations.gd"'))
+    for filename, codec in (("lobby.mp3", "libmp3lame"), ("battle.ogg", "libvorbis")):
+        path = source / "assets/audio/music" / filename
+        compressed = path.with_name("wechat-" + filename)
+        # Keep the complete tracks, stereo layout, file names and Godot import
+        # settings. Transient WAV effects and the original recordings stay intact.
+        run([ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+             "-i", path, "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1",
+             "-c:a", codec, "-b:a", "64k", "-ar", "32000", "-ac", "2", compressed])
+        compressed.replace(path)
+    return changed
 
 
 def source_ignores(directory, names):
@@ -50,7 +140,7 @@ def run(command, timeout=180):
     result = subprocess.run([str(x) for x in command], stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, timeout=timeout)
     clean = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout)
-    if result.returncode or re.search(r"(?:SCRIPT ERROR|ERROR):", clean):
+    if result.returncode or re.search(r"(?:SCRIPT ERROR|ERROR):|(?m:^\s*\[error\])", clean):
         raise RuntimeError(clean.strip() or f"命令失败：{command[0]}")
     return clean
 
@@ -98,7 +188,8 @@ def main():
         raise RuntimeError("根 project.config.json 中缺少有效小游戏 AppID。")
     if not shutil.which("curl"):
         raise RuntimeError("下载模板需要 curl。")
-    print(f"Godot：{version}\nAppID：{appid}\n构建模式：{args.mode}\n微信开发者工具：{'已安装' if cli.is_file() else '未找到'}", flush=True)
+    ffmpeg = wechat_ffmpeg()
+    print(f"Godot：{version}\nAppID：{appid}\n构建模式：{args.mode}\n微信开发者工具：{'已安装' if cli.is_file() else '未找到'}\n音乐编码器：{ffmpeg}", flush=True)
     if args.check:
         return
     if args.open and not cli.is_file():
@@ -112,11 +203,14 @@ def main():
         source = Path(source_directory) / "godot"
         print("构建风格：清新冒险（其他风格保留在仓库，不导入、不打包）", flush=True)
         shutil.copytree(ROOT / "godot", source, ignore=source_ignores)
+        texture_count = optimize_wechat_resources(source, ffmpeg)
+        print(f"微信资源优化：{texture_count} 张纹理、骷髅动画和两首背景音乐（仅修改构建副本）", flush=True)
         # The shared editor preset includes the dark material manifest. Only
         # the isolated WeChat preset should omit that editor-only include.
         preset = source / "export_presets.cfg"
         preset.write_text(preset.read_text().replace(
-            ",assets/styles/dark_epic/material_test/material_pack.json", ""))
+            ",assets/styles/dark_epic/material_test/material_pack.json", "").replace(
+            'exclude_filter="', 'exclude_filter="wechat_build/*,'))
         build_config = source / "scripts/app/build_config.gd"
         build_config.write_text(
             'class_name BuildConfig\nextends RefCounted\n\n'
@@ -169,6 +263,7 @@ def main():
             "GameGlobal.__GODOT_DISABLE_WXGLX = " + ("false" if args.wxglx else "true") + ";\n")
         project = json.loads((stage / "project.config.json").read_text())
         project.update(appid=appid, projectname=f"BuffSolo-Godot-{args.mode}", description="不服Solo · Godot 操作原型")
+        project.setdefault("setting", {})["bigPackageSizeSupport"] = True
         write_json(stage / "project.config.json", project)
         game = json.loads((stage / "game.json").read_text())
         game.update(deviceOrientation="landscape", subpackages=[{"name": "engine", "root": "engine/"}])
@@ -180,12 +275,16 @@ def main():
                     "verbose_logging": args.mode == "debug", "mode_checks_passed": True,
                     "template_kernel": "4.7.2-rc (upstream)", "pack_sha256": hashlib.sha256(pack.read_bytes()).hexdigest(),
                     "runtime_verified": False, "rendering": "wxglx" if args.wxglx else "webgl2"}
+        manifest.update(resource_profile=RESOURCE_PROFILE, optimized_textures=texture_count,
+                        big_package_size_support=True, device_runtime_verified=False,
+                        package_budget_bytes=TOTAL_PACKAGE_LIMIT,
+                        music_bitrate_kbps=64, music_sample_rate_hz=32000)
         write_json(stage / "buffsolo-build.json", manifest)
         shutil.copy2(ROOT / "tools" / "wechat-template.LICENSE", stage / "wechat-template.LICENSE")
         main_bytes = sum(p.stat().st_size for p in stage.rglob("*") if p.is_file() and "engine" not in p.relative_to(stage).parts)
         total_bytes = sum(p.stat().st_size for p in stage.rglob("*") if p.is_file())
-        if main_bytes > 4 * 1024 * 1024 or total_bytes > 20 * 1024 * 1024:
-            raise RuntimeError(f"当前主包 {main_bytes / 1024 / 1024:.2f} MiB / 总包 {total_bytes / 1024 / 1024:.2f} MiB，超过脚本采用的主包 4 MiB / 总包 20 MiB 门槛，请优化资源或配置分包。")
+        if main_bytes > MAIN_PACKAGE_LIMIT or total_bytes > TOTAL_PACKAGE_LIMIT:
+            raise RuntimeError(f"当前主包 {main_bytes / 1024 / 1024:.2f} MiB / 总包 {total_bytes / 1024 / 1024:.2f} MiB，超过脚本采用的主包 4 MiB / 总包 16 MiB 门槛，请优化资源。")
         # Keep the previous successful build until a complete new build exists.
         previous = output.with_name(output.name + ".previous")
         if previous.exists():
@@ -200,8 +299,15 @@ def main():
             raise
     print(f"构建完成：{output}\n主包约 {main_bytes / 1024:.0f} KiB，总包约 {total_bytes / 1024 / 1024:.1f} MiB")
     print("下一步在微信开发者工具编译并检查运行；生成工程不代表真机验证通过。")
+    print("已启用微信预览/真机调试大包选项；其服务端限制仍以开发者工具实际返回为准。")
     if args.open:
         try:
+            # Atomic directory replacement leaves the IDE's old file watcher
+            # and config cache attached to the previous build. Reopen only this
+            # project and clear compilation output, preserving saved game data.
+            subprocess.run([str(cli), "close", "--project", str(output)],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=45)
+            print(run([cli, "cache", "--clean", "compile", "--project", output], timeout=45))
             print(run([cli, "open", "--project", output], timeout=45))
         except (RuntimeError, subprocess.TimeoutExpired) as error:
             print(f"工程已构建成功，但自动打开工具未完成：{error}")

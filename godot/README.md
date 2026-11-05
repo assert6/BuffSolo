@@ -100,6 +100,8 @@ python3 tools/check_project.py
 
 ## 微信验证边界
 
-`python3 tools/build_wechat.py --open` 生成 debug 包，`--mode release` 生成独立 release 包。微信开发者工具导入 `build/wechat/`；首次在「设置 → 安全设置」开启服务端口。详见 [微信调试说明](../docs/微信调试说明.md)。
+在仓库根目录运行 `python3 tools/build_wechat.py --open` 或双击 `build_wechat_game.command` 生成 debug 包，`--mode release` 生成独立 release 包。微信开发者工具导入 `build/wechat/`；首次在「设置 → 安全设置」开启服务端口。`--open` 会关闭并重新打开当前构建目录、清理编译缓存，以免工具继续使用替换前的旧目录；不会清理游戏存档。详见 [微信调试说明](../docs/微信调试说明.md)。
 
-大厅三页更新后的 debug/release 构建成功，独立包加载和模式检查均 0 失败；两种包主包约 100 KiB、总包约 18.3 MiB。先前大厅/地图版本通过过微信模拟器启动，本轮未重新人工检查微信模拟器。桌面 headless、原生窗口、微信模拟器与手机真机是不同验证层级；手机双指触屏、安全区、性能和生命周期尚未实测。
+微信构建在临时副本中应用专用纹理设置、保留骷髅实际使用的六段动画和 RESET，并将两首完整背景音乐转为 64 kbps、32 kHz 双声道；原素材、WAV 音效和桌面导入配置不变。构建需要支持 `libmp3lame`、`libvorbis` 的 FFmpeg，可通过 `BUFFSOLO_FFMPEG` 指定；否则从 PATH 和 `imageio_ffmpeg` 查找。`python3 tools/build_wechat.py --check` 同时检查这项依赖。
+
+2026-11-05 优化后的 debug/release 均构建成功，本地工程约 15.54 MiB。独立包内四职业的大厅选择、战斗模型、武器、动画与返回大厅，以及三类骷髅的模型、武器、移动/攻击/死亡动画检查均 0 失败。生成工程启用 `bigPackageSizeSupport`，脚本采用主包 4 MiB、总包 16 MiB 预算；微信 CLI 预览已成功生成二维码，服务端返回总包 16,080,431 B。桌面 headless、微信模拟器、预览打包与手机真机是不同验证层级；手机尚未扫码验证，双指触屏、安全区、性能和生命周期尚未实测。完整范围见 [微信调试说明](../docs/微信调试说明.md)。

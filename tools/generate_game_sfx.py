@@ -84,6 +84,12 @@ def build_effect(name: str, seconds: float, rng: np.random.Generator) -> np.ndar
         air = band_noise(rng, t, 4000, 1350)
         output = body * np.sin(np.pi * np.minimum(t / seconds, 1.0)) ** 2
         output += 0.18 * air * np.exp(-((t - 0.08) / 0.035) ** 2)
+    elif name == "swing_alt":
+        # A shorter, lower air rush with an early whip transient, rather than
+        # a pitch-shifted copy. It also fits a staff flick or arrow release.
+        output = band_noise(rng, t, 1050, 700) * envelope(t, 0.012, 0.065)
+        output += 0.28 * band_noise(rng, t, 2800, 950) * np.exp(-((t - 0.045) / 0.023) ** 2)
+        output += 0.22 * chirp(t, 420, 160, 0.03) * envelope(t, 0.003, 0.052)
     elif name == "hit":
         output = 1.1 * chirp(t, 225, 85, 0.019) * envelope(t, 0.0008, 0.041)
         output += 0.32 * band_noise(rng, t, 1150, 950) * envelope(t, 0.0005, 0.018)
@@ -141,6 +147,8 @@ EFFECTS = [
     ("victory", 1.55, 0.65, "Short major fanfare"),
     ("defeat", 1.35, 0.54, "Soft descending minor resolution"),
     ("bow", 0.22, 0.55, "Plucked bowstring and arrow air transient"),
+    # Append new entries so existing effects retain their seed and waveform.
+    ("swing_alt", 0.22, 0.50, "Short low weapon air rush with an early whip transient"),
 ]
 
 

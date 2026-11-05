@@ -2,6 +2,8 @@ class_name LobbyKnight
 extends Node3D
 ## KayKit character display: one actor and the author's idle/interaction clips.
 
+const DISPLAY_YAW: float = PI + 0.25
+
 var actor: KayKitCharacter
 var phase: float = 0.0
 var reaction_left: float = 0.0
@@ -13,7 +15,7 @@ func _ready() -> void:
 	actor = KayKitCharacter.new()
 	actor.name = "KayKitKnight"
 	actor.scale = Vector3.ONE * (1.08 * 1.2)
-	actor.rotation.y = PI - 0.25
+	actor.rotation.y = DISPLAY_YAW
 	actor.position.y = 0.035
 	add_child(actor)
 
@@ -26,7 +28,7 @@ func show_profession(id: String) -> void:
 	phase = 0.0
 	actor.set_character(id)
 	actor.scale = Vector3.ONE * (1.05 if id == "mage" else 1.296)
-	actor.rotation.y = PI - 0.25
+	actor.rotation.y = DISPLAY_YAW
 
 func _build_paving() -> void:
 	var shadow: MeshInstance3D = MeshInstance3D.new()

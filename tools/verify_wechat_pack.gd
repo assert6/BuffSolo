@@ -1,6 +1,29 @@
 extends SceneTree
 ## Runs against the exported pack, never ships inside the game.
 
+class MemoryProgress extends "res://scripts/app/climb_progress.gd":
+	func _init() -> void:
+		highest = 1
+		records.clear()
+
+	func complete(floor_number: int, seconds: float) -> bool:
+		highest = maxi(highest, mini(floor_number + 1, 10))
+		records[str(floor_number)] = seconds
+		return true
+
+
+const PROFESSIONS: Dictionary = {
+	"warrior": {"model": "Knight.glb", "attachments": ["SwordAttachment", "ShieldAttachment"]},
+	"assassin": {"model": "Rogue.glb", "attachments": ["RightDaggerAttachment", "LeftDaggerAttachment"]},
+	"mage": {"model": "Mage.glb", "attachments": ["StaffAttachment"]},
+	"archer": {"model": "Ranger.glb", "attachments": ["BowAttachment"]},
+}
+const ENEMIES: Dictionary = {
+	"melee": {"model": "Skeleton_Minion.glb", "weapon": "Skeleton_Blade.gltf", "attack": "1H_Melee_Attack_Chop"},
+	"ranged": {"model": "Skeleton_Rogue.glb", "weapon": "Skeleton_Crossbow.gltf", "attack": "1H_Ranged_Shoot"},
+	"boss": {"model": "Skeleton_Warrior.glb", "weapon": "Skeleton_Blade.gltf", "attack": "2H_Melee_Attack_Chop"},
+}
+
 var failures: int = 0
 
 
@@ -15,7 +38,7 @@ func _run() -> void:
 	_check(config.MODE == expected, "pack mode matches requested mode")
 	_check(config.DEBUG_TOOLS_ENABLED == debug and config.VERBOSE_LOGGING == debug, "debug flags match mode")
 	_check(config.VISUAL_STYLES == ["fresh_adventure"] and config.DEFAULT_VISUAL_STYLE == "fresh_adventure", "WeChat only enables fresh adventure")
-	for path: String in ["assets/styles/dark_epic", "assets/characters/crimson_knight", "tests"]:
+	for path: String in ["assets/styles/dark_epic", "assets/characters/crimson_knight", "tests", "wechat_build"]:
 		_check(not DirAccess.dir_exists_absolute("res://" + path), "unused directory excluded: " + path)
 	for path: String in ["crimson_character.gd", "dark_lane.gd", "material_pack.gd"]:
 		_check(not ResourceLoader.exists("res://scripts/presentation/" + path), "dark implementation excluded: " + path)
@@ -24,6 +47,7 @@ func _run() -> void:
 		for path: String in ["debug", "scripts/debug", "scenes/debug", "assets/debug"]:
 			_check(not DirAccess.dir_exists_absolute("res://" + path), "debug resources excluded: " + path)
 	var shell = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	shell.progress = MemoryProgress.new()
 	root.add_child(shell)
 	await process_frame
 	_check(shell.screen.name == "HomeLobby", "exported game starts at lobby")
@@ -75,6 +99,8 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(shell.screen.name == "HomeLobby" and not paused, "return to lobby clears pause in both modes")
+	await _verify_professions(shell)
+	await _verify_enemies()
 	shell.queue_free()
 	await process_frame
 	# Stop persistent audio before exiting the headless fixture so the audio server
@@ -89,6 +115,78 @@ func _run() -> void:
 		await create_timer(0.1).timeout
 	print("Pack mode checks: %s, failures: %d" % [expected, failures])
 	quit(1 if failures else 0)
+
+
+func _verify_professions(shell: Node) -> void:
+	for id: String in PROFESSIONS:
+		var home = shell.screen
+		home.set_motion_enabled(false)
+		home.open_info(&"class")
+		home.modal.content.show_profession(id)
+		home.close_modal()
+		_check(home.selected_profession == id, id + ": exported lobby selects profession")
+		home.enter_training()
+		await process_frame
+		await process_frame
+		var app = shell.screen
+		_check(app.get("battle") != null, id + ": exported lobby enters battle")
+		if app.get("battle") == null:
+			return
+		app.set_physics_process(false)
+		app.set_process(false)
+		var actor = app.hero._kaykit
+		_check(app.profession_id == id and app.battle.profession_id == id, id + ": battle retains selected profession")
+		_check(is_instance_valid(actor) and actor.character_id == id, id + ": combat actor loads")
+		if is_instance_valid(actor):
+			_check(is_instance_valid(actor.model) and actor.model.scene_file_path.ends_with(str(PROFESSIONS[id].model)), id + ": matching model is in the pack")
+			_check(is_instance_valid(actor.skeleton) and actor.skeleton.get_bone_count() > 20, id + ": model retains its skeleton")
+			for attachment_name: String in PROFESSIONS[id].attachments:
+				var attachment: Node = actor.find_child(attachment_name, true, false)
+				_check(attachment != null and attachment.get_child_count() > 0, id + ": equipped weapon loads: " + attachment_name)
+			for clip: String in ["Idle_B", "Running_B", "Interact"]:
+				_check(actor.animation_player.has_animation(clip), id + ": animation is in the pack: " + clip)
+				if actor.animation_player.has_animation(clip):
+					actor.play_clip(clip, 0.0)
+					actor.advance(0.1)
+		app.hud.home_requested.emit()
+		await process_frame
+		await process_frame
+		_check(shell.screen.name == "HomeLobby" and shell.screen.selected_profession == id and not paused, id + ": returns to the lobby with selection intact")
+	print("Pack character checks: 4 professions")
+
+
+func _verify_enemies() -> void:
+	var unit_script = load("res://scripts/presentation/kaykit_battle_unit.gd")
+	for kind: String in ENEMIES:
+		var unit = unit_script.new()
+		unit.kind = kind
+		unit.visual_style = "fresh_adventure"
+		root.add_child(unit)
+		_check(is_instance_valid(unit.character) and unit.character.scene_file_path.ends_with(str(ENEMIES[kind].model)), kind + ": matching skeleton enemy loads")
+		var skeleton: Skeleton3D = unit.character.find_child("Skeleton3D", true, false) as Skeleton3D
+		_check(skeleton != null and skeleton.get_bone_count() > 20, kind + ": enemy retains its skeleton")
+		var weapon_found: bool = false
+		for attachment: BoneAttachment3D in unit.find_children("*", "BoneAttachment3D", true, false):
+			for weapon: Node in attachment.get_children():
+				weapon_found = weapon_found or weapon.scene_file_path.ends_with(str(ENEMIES[kind].weapon))
+		_check(weapon_found, kind + ": enemy weapon loads")
+		var player: AnimationPlayer = unit.animation_player
+		_check(player != null, kind + ": enemy animation player loads")
+		if player != null:
+			player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			for clip: String in ["Idle_B", "Running_B", str(ENEMIES[kind].attack), "Death_A"]:
+				_check(player.has_animation(clip), kind + ": enemy animation is in the pack: " + clip)
+			unit.set_moving(true)
+			_check(player.current_animation == "Running_B", kind + ": movement uses the exported animation")
+			unit.play_attack()
+			_check(player.current_animation == str(ENEMIES[kind].attack), kind + ": attack uses the exported animation")
+			unit.confirm_attack_impact()
+			unit.play_death()
+			player.advance(0.1)
+			_check(player.current_animation == "Death_A", kind + ": death uses the exported animation")
+		unit.queue_free()
+		await process_frame
+	print("Pack enemy checks: melee, ranged, boss")
 
 
 func _check(condition: bool, message: String) -> void:

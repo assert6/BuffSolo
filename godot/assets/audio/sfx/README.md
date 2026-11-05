@@ -20,6 +20,7 @@ the generator applies short fade ramps and checks that the peak is below 0.8.
 | --- | ---: | ---: | --- |
 | `ui_click.wav` | 0.14 s | 0.36 | Quiet woody click and chime for interface actions |
 | `swing.wav` | 0.24 s | 0.50 | Airy melee weapon sweep |
+| `swing_alt.wav` | 0.22 s | 0.50 | Shorter, lower air rush for alternating basic attacks |
 | `hit.wav` | 0.20 s | 0.74 | Rounded contact impact |
 | `cast_magic.wav` | 0.50 s | 0.57 | Magical release chime |
 | `dash.wav` | 0.28 s | 0.53 | Quick movement or blink air rush |

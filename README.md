@@ -13,9 +13,9 @@
 
 [试玩与开发说明](godot/README.md) · [游戏设计](docs/游戏设计.md) · [技术方案](docs/技术实现方案.md)
 
-双击 **`编译微信小游戏.command`**，或运行 `python3 tools/build_wechat.py --open`，可生成 `build/wechat/` 并打开微信开发者工具。首次需在工具「设置 → 安全设置」开启服务端口。[微信调试说明](docs/微信调试说明.md)
+双击 **`build_wechat_game.command`**，或运行 `python3 tools/build_wechat.py --open`，可生成 `build/wechat/` 并打开微信开发者工具。首次需在工具「设置 → 安全设置」开启服务端口。构建需含 `libmp3lame`、`libvorbis` 的 FFmpeg；先运行 `python3 tools/build_wechat.py --check` 检查依赖。[微信调试说明](docs/微信调试说明.md)
 
-早期爬层 debug/release 曾构建并通过独立包加载与模式检查（主包约 100 KiB、总包约 20.0 MiB），大厅/地图版本也通过过微信模拟器启动。这些历史记录不代表本轮四职业微信版本已验收；最新构建和验证范围见 [实施状态](docs/实施状态.md)，手机真机尚未验证。
+微信构建在临时副本中压缩纹理和两首背景音乐、筛选骷髅运行时动画，原素材与桌面导入配置保留。2026-11-05 优化后的 debug/release 均构建成功，本地工程约 15.54 MiB；独立包中的四职业、三类骷髅、模式与大厅往返检查均 0 失败。生成工程启用 `bigPackageSizeSupport`，脚本采用 16 MiB 总包预算；微信 CLI 预览已成功生成二维码，服务端返回总包 16,080,431 B。手机尚未扫码验证，完整范围见 [微信调试说明](docs/微信调试说明.md)。
 
 默认构建为 **debug**，提供“调手感”和速度读数；血量预览滑块已从实战移除。`python3 tools/build_wechat.py --mode release` 生成独立的 `build/wechat-release/`，隐藏调参和速度读数。Godot F5 使用 debug 配置。
 
