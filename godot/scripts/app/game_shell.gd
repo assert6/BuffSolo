@@ -41,6 +41,7 @@ func _show_home() -> void:
 	home.profession_selected.connect(func(id: String) -> void: selected_profession = id)
 	home.loadout_selected.connect(func(value: Dictionary) -> void: selected_loadout = BattleCatalog.sanitize_loadout(value))
 	_replace(home)
+	get_node("/root/AudioManager").set_context("lobby")
 	screen.set_progress(progress.highest)
 	screen.training_requested.connect(enter_training)
 

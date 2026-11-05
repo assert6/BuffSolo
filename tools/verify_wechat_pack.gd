@@ -52,10 +52,12 @@ func _run() -> void:
 	hud.set_preview_max_health(2000.0)
 	_check(app.battle.hero_hp == 500.0 and hud.hero_health_bar.current_health == 500.0, "legacy health preview cannot alter battle health")
 	_check(hud.hero_health_bar.max_health == app.battle.max_hp, "battle state owns maximum health in both modes")
+	var initial_move_speed: float = app.runtime_settings.move_speed
+	var initial_camera_size: float = app.runtime_settings.camera_size
 	hud.parameter_changed.emit(&"move_speed", 7.0)
 	hud.parameter_changed.emit(&"camera_size", 20.0)
-	_check(app.runtime_settings.move_speed == (7.0 if debug else 5.0), "movement tuning entry guarded")
-	_check(app.runtime_settings.camera_size == (20.0 if debug else 12.0), "camera tuning entry guarded")
+	_check(app.runtime_settings.move_speed == (7.0 if debug else initial_move_speed), "movement tuning entry guarded")
+	_check(app.runtime_settings.camera_size == (20.0 if debug else initial_camera_size), "camera tuning entry guarded")
 	hud.open_settings()
 	_check(paused == debug, "settings entry guarded")
 	hud.close_settings()
@@ -75,6 +77,16 @@ func _run() -> void:
 	_check(shell.screen.name == "HomeLobby" and not paused, "return to lobby clears pause in both modes")
 	shell.queue_free()
 	await process_frame
+	# Stop persistent audio before exiting the headless fixture so the audio server
+	# has time to release active stream playback resources.
+	var audio := root.get_node_or_null("AudioManager")
+	if audio != null:
+		for child: Node in audio.get_children():
+			if child is AudioStreamPlayer:
+				child.stop()
+				child.stream = null
+		audio.queue_free()
+		await create_timer(0.1).timeout
 	print("Pack mode checks: %s, failures: %d" % [expected, failures])
 	quit(1 if failures else 0)
 

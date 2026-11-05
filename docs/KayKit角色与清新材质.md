@@ -43,17 +43,26 @@ python3 tools/import_kaykit.py source/清新冒险风/角色/KayKit/KayKit_Adven
 
 ## 配套材质
 
-这三种是为本项目制作的 Godot 程序化材质，视觉上配合 KayKit；**不是 KayKit 官方贴图包，也不是写实 PBR 扫描材质**。没有引入外部纹理授权或 AI 生成图片。
+大厅石板、桥木和河岸岩石使用本项目制作的 Godot 程序化材质，视觉上配合 KayKit；清新对局道路另使用 3DTextures.me 的 CC0 风格化石板贴图。以上均不是 KayKit 官方贴图包。
 
 | 文件（位于 godot/assets/styles/fresh_adventure/） | 实际应用 | 可调属性 |
 | --- | --- | --- |
-| stone_path.tres | 大厅脚下石板、清新训练场石路 | base_color / shade_color；配合几何倒角与轻微色差 |
+| stone_path.tres | 大厅脚下石板 | base_color / shade_color；配合几何倒角与轻微色差 |
+| continuous_road.tres | 清新对局灰色石板路，Stylized Stone Floor 006 | tile_size / normal_strength；窄边缘草地混合 |
 | bridge_wood.tres | 中央桥面的每块木板 | base_color / shade_color；长条木纹和少量木结，沿板材长轴 |
 | river_rock.tres | 河岸两侧及道路旁岩石 | base_color / shade_color；多面体轮廓、顶部苔色、近水深色 |
 
 共同着色器 `terrain.gdshader` 使用世界坐标，避免拉长桥板时木纹被不均匀拉伸；木纹使用屏幕导数减轻远处闪烁。材质不包含 TIME，不依赖插件。另有 contact_shadow.gdshader，为大厅石板提供柔和接地阴影。
 
 道路与桥面沿用原有尺寸；新增河岸石块为装饰，避开桥口，不改变碰撞。大厅和训练场比例不同，但共用同一套角色模型与石路材质。树木、防御塔、核心仍使用现有原型美术。
+
+## 2026-11-05：灰色石板道路
+
+- 使用 [Stylized Stone Floor 006](https://3dtextures.me/2024/07/18/stylized-stone-floor-006/) 的免费 1K 颜色图和法线图。作者 Katsukagi / 3DTextures.me，[站点授权](https://3dtextures.me/about/)为 CC0-1.0。
+- 原图、许可说明、作者下载地址和 SHA-256 保存在 `source/清新冒险风/材质包/StylizedStoneFloor006/`；运行资源位于 `godot/assets/styles/fresh_adventure/stone_floor_006/`。未使用付费 4K 或 Substance 源文件，原图未修改。
+- 对局道路单独使用 `stone_road.gdshader`，按世界坐标平铺，整张贴图对应 9 米；降低颜色对比与紫色倾向，法线强度 0.18，只有道路两侧窄边缘混入草坪。共享道路网格、路面高度、贴地射线和碰撞不变。
+- 两张纹理启用 mipmap 和 VRAM 压缩；颜色保留 1K，法线在 Godot 导入时限制为 512。ETC2 导入文件合计 1,048,720 字节（约 1 MiB），不代表整包增量。沿用高粗糙度、不增加镜面高光。
+- 清新材质/模型专项 20、战斗集成 19 项通过；1280×720 的桥前、桥中、桥后、道路侧边和 1024×576 的瞄准/预警实渲染已检查。截图位于 `docs/previews/stone-road-006/`。仅验收清新风格的本机 Godot，未重新打包或测试手机。
 
 ## 验证
 

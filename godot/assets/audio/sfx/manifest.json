@@ -1,0 +1,90 @@
+[
+  {
+    "file": "ui_click.wav",
+    "duration_seconds": 0.14,
+    "peak": 0.36,
+    "rms_dbfs": -22.9,
+    "bytes": 12392,
+    "description": "Soft wooden click with a small high chime"
+  },
+  {
+    "file": "swing.wav",
+    "duration_seconds": 0.24,
+    "peak": 0.5,
+    "rms_dbfs": -19.8,
+    "bytes": 21212,
+    "description": "Short airy weapon sweep"
+  },
+  {
+    "file": "hit.wav",
+    "duration_seconds": 0.2,
+    "peak": 0.74,
+    "rms_dbfs": -17.2,
+    "bytes": 17684,
+    "description": "Rounded impact with a muted woody transient"
+  },
+  {
+    "file": "cast_magic.wav",
+    "duration_seconds": 0.5,
+    "peak": 0.57,
+    "rms_dbfs": -18.5,
+    "bytes": 44144,
+    "description": "Rising magical two-note chime"
+  },
+  {
+    "file": "dash.wav",
+    "duration_seconds": 0.28,
+    "peak": 0.53,
+    "rms_dbfs": -20.7,
+    "bytes": 24740,
+    "description": "Low, fast air rush"
+  },
+  {
+    "file": "heal.wav",
+    "duration_seconds": 0.6,
+    "peak": 0.48,
+    "rms_dbfs": -18.2,
+    "bytes": 52964,
+    "description": "Gentle ascending major triad"
+  },
+  {
+    "file": "level_up.wav",
+    "duration_seconds": 0.92,
+    "peak": 0.61,
+    "rms_dbfs": -17.5,
+    "bytes": 81188,
+    "description": "Four-note ascending reward chime"
+  },
+  {
+    "file": "boss_spawn.wav",
+    "duration_seconds": 1.1,
+    "peak": 0.7,
+    "rms_dbfs": -16.8,
+    "bytes": 97064,
+    "description": "Deep warning horn and rounded low impact"
+  },
+  {
+    "file": "victory.wav",
+    "duration_seconds": 1.55,
+    "peak": 0.65,
+    "rms_dbfs": -17.0,
+    "bytes": 136754,
+    "description": "Short major fanfare"
+  },
+  {
+    "file": "defeat.wav",
+    "duration_seconds": 1.35,
+    "peak": 0.54,
+    "rms_dbfs": -18.9,
+    "bytes": 119114,
+    "description": "Soft descending minor resolution"
+  },
+  {
+    "file": "bow.wav",
+    "duration_seconds": 0.22,
+    "peak": 0.55,
+    "rms_dbfs": -20.5,
+    "bytes": 19448,
+    "description": "Plucked bowstring and arrow air transient"
+  }
+]

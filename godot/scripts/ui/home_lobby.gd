@@ -367,7 +367,8 @@ func open_settings() -> void:
 		motion.add_theme_stylebox_override(state, _style(Color("253e35"), 14, Color("7e9269"), false))
 	_put(motion, box, Rect2(36, 124, 448, 54))
 	motion.toggled.connect(set_motion_enabled)
-	_label(box, "可通过爬层中的暂停菜单返回这里。", Rect2(38, 195, 444, 64), 17, MUTED)
+	var audio_settings: VBoxContainer = preload("res://scripts/ui/audio_settings.gd").new()
+	_put(audio_settings, box, Rect2(38, 188, 444, 100))
 
 
 func _open_modal(title: String, body: String) -> Panel:

@@ -16,6 +16,10 @@ config/description="横屏中路、训练角色与多点触控摇杆。"
 run/main_scene="res://scenes/app/game.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
+[autoload]
+
+AudioManager="*res://scripts/audio/game_audio.gd"
+
 [display]
 
 window/size/viewport_width=1280

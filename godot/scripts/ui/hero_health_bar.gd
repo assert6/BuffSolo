@@ -1,6 +1,6 @@
 class_name HeroHealthBar
 extends Control
-## 屏幕空间的头顶血条，每 100 点最大生命一个刻度；由战斗快照提供生命值。
+## 2D 绘制的头顶血条，大小跟随世界投影；每 100 点最大生命一个刻度。
 
 const HEALTH_PER_SEGMENT: float = 100.0
 const HEALTH_COLOR: Color = Color("5cd93f")
@@ -8,6 +8,7 @@ const BAR: Rect2 = Rect2(34.0, 20.0, 112.0, 10.0)
 const BADGE_CENTER: Vector2 = Vector2(18.0, 25.0)
 const BADGE_RADIUS: float = 15.0
 const VISUAL_BOUNDS: Rect2 = Rect2(2.0, 9.0, 146.0, 32.0)
+const WORLD_WIDTH: float = 2.2
 const EXPERIENCE_COLOR: Color = Color("f2cd58")
 const SHIELD_COLOR: Color = Color("7bcfff")
 
@@ -66,9 +67,17 @@ func set_shield(current: float, maximum: float) -> void:
 func follow_world_point(camera: Camera3D, point: Vector3) -> void:
 	visible = not camera.is_position_behind(point)
 	if visible:
-		var screen_point: Vector2 = get_parent().get_global_transform_with_canvas().affine_inverse() * camera.unproject_position(point)
+		var canvas_transform: Transform2D = get_parent().get_global_transform_with_canvas()
+		var projected: Vector2 = camera.unproject_position(point)
+		# Match the world-sized billboard bars: HUD stretch alone shrinks this bar
+		# in portrait while the 3D camera still keeps its vertical field of view.
+		var right: Vector3 = camera.global_basis.x.normalized() * WORLD_WIDTH
+		var projected_width: float = projected.distance_to(camera.unproject_position(point + right))
+		var canvas_scale: Vector2 = canvas_transform.get_scale().abs()
+		scale = Vector2.ONE * (projected_width / VISUAL_BOUNDS.size.x) / canvas_scale
+		var screen_point: Vector2 = canvas_transform.affine_inverse() * projected
 		# Center the complete visible group: experience badge plus health strip.
-		position = (screen_point - Vector2(VISUAL_BOUNDS.get_center().x, BAR.end.y + 10.0)).round()
+		position = (screen_point - Vector2(VISUAL_BOUNDS.get_center().x, BAR.end.y + 10.0) * scale).round()
 
 
 func _draw() -> void:

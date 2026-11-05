@@ -13,6 +13,7 @@ signal home_requested
 @onready var camera_rig: Node3D = $World/CameraRig
 @onready var camera: Camera3D = $World/CameraRig/Camera3D
 @onready var hud: TrainingHud = $HudLayer/TrainingHud
+@onready var _audio: Node = get_node("/root/AudioManager")
 
 var battle: PveBattle
 var battle_view: BattleView
@@ -31,6 +32,7 @@ var screen_shake: CombatScreenShake = CombatScreenShake.new()
 var runtime_settings: PrototypeSettings
 var movement: PrototypeMovement
 var _focused: bool = true
+var _web_portrait: bool = false
 var _hud_accumulator: float = 0.0
 var visual_style: String = BuildConfig.DEFAULT_VISUAL_STYLE
 var _style_button: Button
@@ -83,6 +85,9 @@ func _ready() -> void:
 	camera.fov = runtime_settings.camera_fov_degrees
 	reset_training()
 	_update_camera_pose()
+	if OS.has_feature("web"):
+		get_viewport().size_changed.connect(_on_web_viewport_changed)
+		_on_web_viewport_changed()
 
 
 func _build_style_switch() -> void:
@@ -171,6 +176,7 @@ func _physics_process(delta: float) -> void:
 func _present_events() -> void:
 	for event: Dictionary in battle.consume_events():
 		battle_view.handle_event(event)
+		_audio.handle_battle_event(event, battle.hero_position)
 		if not get_tree().paused and _focused and _aim_slot.is_empty() and battle.hero_hp > 0.0:
 			screen_shake.handle_event(event)
 		var kind: String = event.kind
@@ -206,6 +212,7 @@ func _update_battle() -> void:
 		if won and not progress.complete(floor_number, battle.elapsed):
 			reason += "（纪录暂未保存）"
 		hud.show_result(won, floor_number, reason)
+		_audio.play_result(won)
 	elif not battle.draft_options.is_empty() and not _draft_shown:
 		_draft_shown = true
 		hud.show_card_choices(battle.draft_options)
@@ -356,6 +363,7 @@ func reset_training() -> void:
 		skill_preview.reset_trial()
 		return
 	_clear_input()
+	_audio.begin_battle()
 	_result_shown = false
 	_draft_shown = false
 	hud.reset_modals()
@@ -522,9 +530,24 @@ func _on_modal_changed(_open: bool) -> void:
 
 
 func _sync_pause() -> void:
-	var paused: bool = not _focused or hud.is_modal_open()
+	var paused: bool = not _focused or _web_portrait or hud.is_modal_open()
 	hud.set_combat_input_enabled(not paused)
+	_audio.set_focused(_focused)
+	_audio.set_battle_paused(_web_portrait or hud.is_modal_open())
 	get_tree().paused = paused
+
+
+func _on_web_viewport_changed() -> void:
+	var size: Vector2 = get_viewport().get_visible_rect().size
+	_set_web_portrait(size.y > size.x)
+
+
+func _set_web_portrait(portrait: bool) -> void:
+	if _web_portrait == portrait:
+		return
+	_web_portrait = portrait
+	_clear_input()
+	_sync_pause()
 
 
 func _clear_input() -> void:
@@ -570,3 +593,6 @@ func _register_input_actions() -> void:
 func _exit_tree() -> void:
 	if is_inside_tree():
 		get_tree().paused = false
+	var audio: Node = get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.leave_battle()

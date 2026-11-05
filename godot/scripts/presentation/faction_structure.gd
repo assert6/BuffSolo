@@ -10,6 +10,7 @@ var rotor: Node3D
 var phase: float = 0.0
 var _hover_height: float
 var _aura: ShaderMaterial
+var _aura_mesh: MeshInstance3D
 var _light: OmniLight3D
 var _stone: StandardMaterial3D
 var _edge: StandardMaterial3D
@@ -21,6 +22,7 @@ var _collapse_pivot: Node3D
 var _rubble: Node3D
 const COLLAPSE_DURATION: float = 1.8
 const HIT_DURATION: float = 0.18
+const FRESH_AURA_STRENGTH: float = 2.0
 var _hit_left: float = 0.0
 var _hit_overlay: StandardMaterial3D
 var _hit_meshes: Array[MeshInstance3D] = []
@@ -156,14 +158,18 @@ func _build_light(color: Color) -> void:
 	var glow: MeshInstance3D = MeshInstance3D.new()
 	glow.name = "CrystalAura"
 	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2.ONE * (3.8 if core else 2.1)
+	quad.size = Vector2.ONE * ((3.8 if core else 2.1) if dark else (4.6 if core else 2.6))
 	glow.mesh = quad
 	glow.position.y = _hover_height
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_aura = ShaderMaterial.new()
-	_aura.shader = preload("res://assets/shaders/crystal_aura.gdshader")
+	_aura.shader = preload("res://assets/shaders/crystal_aura.gdshader") if dark else preload("res://assets/shaders/crystal_aura_layered.gdshader")
 	_aura.set_shader_parameter("tint", color)
+	if not dark:
+		_aura.set_shader_parameter("tint", color.lightened(0.16))
+		_aura.set_shader_parameter("strength", FRESH_AURA_STRENGTH)
 	glow.material_override = _aura
+	_aura_mesh = glow
 	add_child(glow)
 
 func _process(delta: float) -> void:
@@ -180,7 +186,10 @@ func _process(delta: float) -> void:
 	phase = fmod(phase + delta, TAU * 30.0)
 	rotor.rotation.y = fmod(rotor.rotation.y + delta * (0.30 if core else 0.48), TAU)
 	rotor.position.y = _hover_height + (sin(phase * 1.6) * 0.07 if core else 0.0)
-	_aura.set_shader_parameter("strength", 0.18 + sin(phase * 1.6) * 0.025)
+	_aura.set_shader_parameter("strength", (0.18 if dark else FRESH_AURA_STRENGTH) + sin(phase * 1.6) * (0.025 if dark else 0.12))
+	if not dark:
+		_aura.set_shader_parameter("phase", phase)
+		_aura_mesh.position.y = rotor.position.y
 
 func set_alive(alive: bool, animate: bool = true) -> void:
 	if alive == not destroyed:
@@ -196,6 +205,8 @@ func set_alive(alive: bool, animate: bool = true) -> void:
 		_collapse_pivot.queue_free()
 		_rubble.queue_free()
 		_light.light_energy = 1.0 if core else 0.55
+		if not dark:
+			_aura.set_shader_parameter("strength", FRESH_AURA_STRENGTH + sin(phase * 1.6) * 0.12)
 		show()
 		return
 	collapse_time = 0.0 if animate else COLLAPSE_DURATION
@@ -224,7 +235,7 @@ func advance_collapse(delta: float) -> void:
 	_collapse_pivot.position.y = -0.55 * fall - 3.0 * sink
 	_collapse_pivot.scale.y = lerpf(1.0, 0.65, fall)
 	_light.light_energy = (1.0 if core else 0.55) * (1.0 - fall)
-	_aura.set_shader_parameter("strength", 0.18 * (1.0 - fall))
+	_aura.set_shader_parameter("strength", (0.18 if dark else FRESH_AURA_STRENGTH) * (1.0 - fall))
 	var scatter: float = smoothstep(0.18, 1.05, collapse_time)
 	for i: int in range(_rubble.get_child_count()):
 		var stone: Node3D = _rubble.get_child(i)

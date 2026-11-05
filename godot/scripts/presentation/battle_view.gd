@@ -28,6 +28,7 @@ var visual_style: String = "dark_epic"
 func _ready() -> void:
 	vfx = CombatVfx.new()
 	vfx.name = "CombatVfx"
+	vfx.visual_style = visual_style
 	add_child(vfx)
 	_warnings = Node3D.new()
 	add_child(_warnings)
@@ -37,6 +38,9 @@ func _ready() -> void:
 
 func set_visual_style(value: String) -> void:
 	visual_style = value
+	if is_instance_valid(vfx) and vfx.visual_style != value:
+		vfx.clear()
+		vfx.visual_style = value
 	for body: Node3D in bodies.values():
 		var model: KayKitBattleUnit = body.get_node_or_null("Model") as KayKitBattleUnit
 		if model == null:

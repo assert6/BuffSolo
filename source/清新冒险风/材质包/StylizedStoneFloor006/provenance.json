@@ -1,0 +1,22 @@
+{
+  "title": "Stylized Stone Floor 006",
+  "author": "Katsukagi / 3DTextures.me",
+  "source_url": "https://3dtextures.me/2024/07/18/stylized-stone-floor-006/",
+  "download_folder": "https://drive.google.com/drive/folders/1Xk2yv94S-PVRBD_EjLSGxVcHHvpLZUvZ",
+  "license": "CC0-1.0",
+  "license_url": "https://3dtextures.me/about/",
+  "downloaded_on": "2026-11-05",
+  "processing": "Original free 1K base color and normal, unchanged.",
+  "files": {
+    "albedo.png": {
+      "source_url": "https://drive.usercontent.google.com/download?id=12YWMd7PQZihq9EqxRLVgOPRVls38859w&export=download&authuser=0&confirm=t",
+      "bytes": 1497341,
+      "sha256": "f713c97eb9b818c5280d4e347ad097f2cb2c5c3c62bfe8484e232c279d0a29d4"
+    },
+    "normal.png": {
+      "source_url": "https://drive.usercontent.google.com/download?id=1Vqch2uhRpBZYpw6OvJtmhPDIwoMqKHJz&export=download&authuser=0&confirm=t",
+      "bytes": 1548139,
+      "sha256": "50fe7cc08d6f3a03af81136e7a06c76af89fbdd9f710350faa34164a6489f4b9"
+    }
+  }
+}

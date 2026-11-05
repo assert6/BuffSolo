@@ -29,6 +29,7 @@ var _damage_areas: Dictionary = {}
 var _effect_pools: Dictionary = {}
 var _spark_mesh: ImmediateMesh
 var _plague_ring_cache: Dictionary = {}
+var visual_style: String = "dark_epic"
 
 func _init() -> void:
 	_rng.seed = 83017
@@ -246,7 +247,7 @@ func advance(delta: float) -> void:
 			color.a *= pow(1.0 - fade_t, float(part.fade_power))
 			if float(part.get("fade_in", 0.0)) > 0.0:
 				color.a *= minf(1.0, local_t / float(part.fade_in))
-			part.material.albedo_color = color
+			_tint_ribbon(part.material, color, float(effect.age))
 	for entity: Dictionary in _damage_projectiles.values():
 		_animate_damage_entity(entity, delta)
 	for entity: Dictionary in _damage_areas.values():
@@ -271,7 +272,7 @@ func advance(delta: float) -> void:
 				part.node.position.y = 0.15 + fposmod(_aura_phase * 1.15 + float(index) * 0.23, 2.25)
 			var color: Color = part.color
 			color.a *= (0.72 + sin(phase) * 0.16) * minf(1.0, _rage_left * 3.0)
-			part.material.albedo_color = color
+			_tint_ribbon(part.material, color, _aura_phase)
 
 # Entity existence and positions follow the authoritative snapshot; only decorative
 # phase is advanced here, so pause, collision, death and retry cannot diverge.
@@ -559,18 +560,19 @@ func _part(effect: Dictionary, mesh: Mesh, color: Color, point: Vector3 = Vector
 	else:
 		var created: MeshInstance3D = MeshInstance3D.new()
 		created.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var created_material: StandardMaterial3D = _material(color, bool(options.get("additive", false)))
+		var created_material: Material = _flow_material(color, float(options.get("flow_offset", 0.0))) if bool(options.get("flowing", false)) else _material(color, bool(options.get("additive", false)))
 		created.material_override = created_material
 		effect.node.add_child(created)
 		part = {"node": created, "material": created_material}
 		effect.parts.append(part)
 	var node: MeshInstance3D = part.node
-	var material: StandardMaterial3D = part.material
+	var material: Material = part.material
 	if node.mesh != mesh:
 		node.mesh = mesh
 	node.position = point
-	material.albedo_color = color
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if bool(options.get("additive", false)) else BaseMaterial3D.BLEND_MODE_MIX
+	_tint_ribbon(material, color, 0.0)
+	if material is StandardMaterial3D:
+		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if bool(options.get("additive", false)) else BaseMaterial3D.BLEND_MODE_MIX
 	part.merge({"color": color, "origin": point,
 		"velocity": options.get("velocity", Vector3.ZERO), "gravity": options.get("gravity", 0.0),
 		"rotation": options.get("rotation", Vector3.ZERO), "turn": options.get("turn", Vector3.ZERO),
@@ -595,6 +597,27 @@ func _material(color: Color, additive: bool = false) -> StandardMaterial3D:
 	material.disable_receive_shadows = true
 	return material
 
+func _flow_material(color: Color, offset: float = 0.0) -> ShaderMaterial:
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = preload("res://assets/shaders/combat_flow_ribbon.gdshader")
+	material.set_shader_parameter("tint", color)
+	material.set_shader_parameter("offset", offset)
+	return material
+
+func _tint_ribbon(material: Material, color: Color, phase: float) -> void:
+	if material is ShaderMaterial:
+		material.set_shader_parameter("tint", color)
+		material.set_shader_parameter("phase", phase)
+	else:
+		(material as StandardMaterial3D).albedo_color = color
+
+func _flow_part(effect: Dictionary, mesh: Mesh, color: Color, point: Vector3, options: Dictionary = {}) -> MeshInstance3D:
+	# Only non-pooled ribbons use this shader; frequent hit feedback keeps its pool.
+	var settings: Dictionary = options.duplicate()
+	settings.flowing = visual_style == "fresh_adventure"
+	settings.flow_offset = float(effect.part_count) * 0.37
+	return _part(effect, mesh, color, point, settings)
+
 func _sword(point: Vector2, direction: Vector2, radius: float, duration: float, color: Color, detailed: bool) -> void:
 	var effect: Dictionary = _group(point, duration, -direction.angle() + 0.38, -0.9)
 	var height: float = 0.85 if detailed else 0.65
@@ -614,9 +637,9 @@ func _whirlwind(point: Vector2, radius: float) -> void:
 		var outer: Color = Color(CYAN, 0.96 - float(index) * 0.035)
 		var rotation: Vector3 = Vector3(0, phase, 0.07 * float(index - 2))
 		var start: Vector3 = Vector3(0.58, 1, 0.58)
-		_part(effect, _crescent(radius, 0.64, -1.25, 0.65, 32), outer, Vector3(0, height, 0), {"rotation": rotation, "start_scale": start, "end_scale": Vector3.ONE, "delay": float(index) * 0.035, "fade_power": 1.0, "hold_until": 0.62})
+		_flow_part(effect, _crescent(radius, 0.64, -1.25, 0.65, 32), outer, Vector3(0, height, 0), {"rotation": rotation, "start_scale": start, "end_scale": Vector3.ONE, "delay": float(index) * 0.035, "fade_power": 1.0, "hold_until": 0.62})
 		_part(effect, _crescent(radius, 0.19, -1.18, 0.65, 30, true), Color(IVORY, 1.0), Vector3(0, height + 0.018, 0), {"rotation": rotation, "start_scale": start, "delay": float(index) * 0.035, "fade_power": 0.9, "hold_until": 0.55})
-		_part(effect, _crescent(radius * 0.77, 0.11, -1.6, -0.15, 24, true), Color(CYAN, 0.82), Vector3(0, height + 0.16, 0), {"rotation": rotation, "start_scale": Vector3(0.5, 1, 0.5), "end_scale": Vector3.ONE, "hold_until": 0.45})
+		_flow_part(effect, _crescent(radius * 0.77, 0.11, -1.6, -0.15, 24, true), Color(CYAN, 0.82), Vector3(0, height + 0.16, 0), {"rotation": rotation, "start_scale": Vector3(0.5, 1, 0.5), "end_scale": Vector3.ONE, "hold_until": 0.45})
 		var leading: Vector3 = Vector3(cos(0.65 - phase) * radius, height, sin(0.65 - phase) * radius)
 		_part(effect, _diamond(0.10, 0.6), IVORY, leading, {"rotation": Vector3(PI * 0.5, phase, 0), "end_scale": Vector3(0.1, 0.25, 0.1), "hold_until": 0.5})
 	_part(effect, _crescent(radius, 0.18, 0, TAU, 48), Color(CYAN, 0.65), Vector3(0, 0.06, 0), {"start_scale": Vector3(0.42, 1, 0.42), "end_scale": Vector3.ONE, "hold_until": 0.4})
@@ -634,7 +657,7 @@ func _rage(point: Vector2) -> void:
 		_part(effect, _diamond(0.17, 1.55), Color("ffce60"), start, {"velocity": Vector3(cos(angle) * 0.6, 1.25, sin(angle) * 0.6), "end_scale": Vector3(0.15, 0.45, 0.15), "rotation": Vector3(0.0, angle, 0.22), "hold_until": 0.35, "fade_power": 1.0})
 		_part(effect, _crescent(1.6, 0.24, -0.4, 0.55, 16), Color("fa7240"), Vector3(0, 0.08, 0), {"rotation": Vector3(0, angle, 0), "start_scale": Vector3(0.3, 1, 0.3), "end_scale": Vector3.ONE, "hold_until": 0.35})
 	for index: int in range(3):
-		_part(effect, _rising_ribbon(0.9, 2.6, index * TAU / 3.0, 0.2), Color("ffe8a0"), Vector3.ZERO, {"start_scale": Vector3(0.5, 0.65, 0.5), "end_scale": Vector3.ONE, "hold_until": 0.35})
+		_flow_part(effect, _rising_ribbon(0.9, 2.6, index * TAU / 3.0, 0.2), Color("ffe8a0"), Vector3.ZERO, {"start_scale": Vector3(0.5, 0.65, 0.5), "end_scale": Vector3.ONE, "hold_until": 0.35})
 	_sparks(effect, Vector3(0, 1.0, 0), 14, IVORY, 1.7, 0.095)
 
 func _buff_burst(point: Vector2, id: String, hit: bool = false) -> void:
@@ -899,7 +922,7 @@ func _build_aura() -> void:
 		node.mesh = _rising_ribbon(0.86, 2.35, float(index) * TAU / 7.0, 0.17)
 		var color: Color = Color("ffd975") if index % 2 == 0 else Color("fa7946")
 		color.a = 0.95
-		var material: StandardMaterial3D = _material(color)
+		var material: Material = _flow_material(color, float(index) * 0.37) if visual_style == "fresh_adventure" else _material(color)
 		node.material_override = material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_aura.add_child(node)
@@ -942,7 +965,7 @@ func _crescent(radius: float, thickness: float, start: float, finish: float, seg
 		var outside1: Vector3 = Vector3(cos(b), 0, sin(b)) * radius
 		var inside0: Vector3 = Vector3(cos(a), 0, sin(a)) * (radius - width0)
 		var inside1: Vector3 = Vector3(cos(b), 0, sin(b)) * (radius - width1)
-		_quad(mesh, outside0, outside1, inside1, inside0, Color(1, 1, 1, 1.0), Color(1, 1, 1, 1.0 if solid else 0.04))
+		_ribbon_quad(mesh, outside0, outside1, inside1, inside0, t0, t1, Color(1, 1, 1, 1.0), Color(1, 1, 1, 1.0 if solid else 0.04))
 	mesh.surface_end()
 	return mesh
 
@@ -970,7 +993,7 @@ func _rising_ribbon(radius: float, height: float, phase: float, width: float) ->
 		var p1: Vector3 = Vector3(cos(b) * radius, t1 * height + 0.12, sin(b) * radius)
 		var w0: Vector3 = Vector3(-sin(a), 0, cos(a)) * width * sin(t0 * PI)
 		var w1: Vector3 = Vector3(-sin(b), 0, cos(b)) * width * sin(t1 * PI)
-		_quad(mesh, p0 - w0, p1 - w1, p1 + w1, p0 + w0, Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.65))
+		_ribbon_quad(mesh, p0 - w0, p1 - w1, p1 + w1, p0 + w0, t0, t1, Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.65))
 	mesh.surface_end()
 	return mesh
 
@@ -1000,6 +1023,20 @@ func _quad(mesh: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, d: Vector3, 
 	_vertex(mesh, c, inner)
 	_vertex(mesh, a, edge)
 	_vertex(mesh, c, inner)
+	_vertex(mesh, d, inner)
+
+func _ribbon_quad(mesh: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, d: Vector3, t0: float, t1: float, edge: Color, inner: Color) -> void:
+	mesh.surface_set_uv(Vector2(t0, 0))
+	_vertex(mesh, a, edge)
+	mesh.surface_set_uv(Vector2(t1, 0))
+	_vertex(mesh, b, edge)
+	mesh.surface_set_uv(Vector2(t1, 1))
+	_vertex(mesh, c, inner)
+	mesh.surface_set_uv(Vector2(t0, 0))
+	_vertex(mesh, a, edge)
+	mesh.surface_set_uv(Vector2(t1, 1))
+	_vertex(mesh, c, inner)
+	mesh.surface_set_uv(Vector2(t0, 1))
 	_vertex(mesh, d, inner)
 
 func _triangle(mesh: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:

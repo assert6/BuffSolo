@@ -21,11 +21,48 @@
 
 安卓手机测试：运行 `python3 tools/build_android.py`，生成 `build/android/buffsolo-debug.apk`。脚本使用 Godot 4.7.2 的 Android 模板和本机 Java/Android SDK，仅打包清新冒险风、保留调试入口，原素材与编辑器配置不变。将 APK 传到安卓手机，允许该来源安装应用后打开即可；当前导出面向 ARM64 手机。Android APK 导出不经过微信工具。
 
+Web 导出（需 Godot 4.7.2 及匹配的 Web 导出模板）：
+
+```bash
+# 导出 debug 版本，启动本地服务并打开浏览器；Ctrl+C 停止服务
+python3 tools/build_web.py --open
+
+# 导出正式版本，隐藏调试入口
+python3 tools/build_web.py --mode release
+```
+
+输出分别为 `build/web/` 和 `build/web-release/`，仅包含清新冒险风，仓库原素材保留。发布时将输出目录内的全部文件上传到 HTTPS 静态托管，保留文件名，以 `index.html` 为入口；服务器应将 `.wasm` 返回为 `application/wasm`，不要将资源请求重写为 HTML。采用单线程 Web 导出，不需要多线程的跨源隔离响应头。不要直接双击 HTML，以 HTTP/HTTPS 方式访问。
+
+仅导出运行 `python3 tools/build_web.py`；自选预览端口可加 `--port 8090`，局域网监听可加 `--host 0.0.0.0`。构建会检查独立资源包及大厅/战斗入口，浏览器和手机的画面、触控与性能仍需实际试玩确认。Godot 编辑器的 Web 预设也可手动导出，但清新风筛选和 debug/release 配置由此脚本负责。
+
+Web 横屏入口由脚本自动加入：触屏设备点击进入时尝试全屏并锁定横屏；竖屏时显示旋转提示、阻止游戏输入，并暂停对局，恢复横屏后仍保留已有的手动暂停状态。浏览器不支持方向锁定时，请关闭手机竖屏锁定并手动横放。这一限制无法仅靠 Godot 设置绕过；桌面横屏窗口直接进入大厅。直接在编辑器中导出不包含此网页入口，发布请使用脚本。
+
+GitHub Pages 试玩部署：
+
+```bash
+# 重新构建 release，并上传到公开试玩仓库（pages remote）的 gh-pages 分支
+python3 tools/deploy_github_pages.py
+
+# 已构建好时直接发布现有 release
+python3 tools/deploy_github_pages.py --skip-build
+
+# 只检查已有发布包，不上传
+python3 tools/deploy_github_pages.py --skip-build --dry-run
+```
+
+每次发布会用当前构建重新创建一个无父提交，并覆盖 `gh-pages`，该分支始终只保留一个最新构建提交，不累积构建历史。已有的旧提交链会在下次成功发布时从分支历史中移除；其他分支不受影响。脚本使用带明确远端版本检查的强制推送，如果上传期间别人也更新了发布分支，会拒绝覆盖，重新运行即可。GitHub 上不再可达的旧对象仍可能暂时保留，强制推送不等于立即清空服务器存储。
+
+首次上传后，进入 [BuffSolo-Web 的 Pages 设置](https://github.com/assert6/BuffSolo-Web/settings/pages)，Source 选 **Deploy from a branch**，Branch 选 **gh-pages**，目录选 **/(root)**，点击 **Save**。等待仓库 Actions 中 Pages 部署成功，再打开 `https://assert6.github.io/BuffSolo-Web/`；若配置过自定义域名，以 Pages 设置显示的地址为准。以后再次运行部署命令，分支更新就会触发发布。[GitHub 官方配置说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+脚本在临时 Git 仓库中操作，只上传导出结果与 `.nojekyll`，不切换当前源码分支，也不提交源码中的未提交修改；已有站点的 `CNAME` 会保留。默认使用 `pages` 的推送地址和本机 Git 身份，`origin` 继续指向私有源码仓库。新克隆的工作区需先运行 `git remote add pages https://github.com/assert6/BuffSolo-Web.git`。公开仓库的写入仍需 GitHub 身份认证；HTTPS 需配置 Git 凭据，SSH 需配置密钥。推送成功只代表分支已上传，最终是否上线仍需看 Pages 部署结果。
+
+免费套餐支持公开仓库的 Pages；本项目的公开试玩仓库为 `assert6/BuffSolo-Web`，私有源码保留在 `assert6/BuffSolo`。可用 `--remote <名称>` 指定其他发布仓库。试玩站点公开可访问。手机建议横屏打开链接；首次需要下载引擎和资源，加载速度取决于网络。
+
 
 ## 目录
 
 - `godot/`：玩法源码、场景、技能/卡牌定义和表现资源。
-- `tools/`：检查、字体处理与微信/Android 构建脚本。
+- `tools/`：检查、字体处理与微信/Android/Web 构建脚本。
 - `docs/`：设计、技术方案、调试说明和实施状态。
 - `source/`：各风格原始素材、交付清单与许可，见 [素材提供说明](source/素材提供说明.md)。清新/暗黑资源保留，正式对局不提供风格切换控件。
 - `build/wechat/`、`build/wechat-release/`：生成的 debug/release 微信工程。

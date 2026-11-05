@@ -5,6 +5,7 @@
     <explicitIncludes />
     <explicitExcludes>
       <Path>godot/tests</Path>
+      <Path>source</Path>
     </explicitExcludes>
   </component>
 </project>

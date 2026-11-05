@@ -1,0 +1,104 @@
+<!-- Included in exported index.html by build_web.py. No external asset paths. -->
+<style>
+  #landscape-gate[hidden], #landscape-fullscreen[hidden] { display: none; }
+  #landscape-gate {
+    position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+    padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+    box-sizing: border-box; background: radial-gradient(ellipse at top, #28483a, #101e1b 75%);
+    color: #fff0c5; font: 600 16px/1.6 system-ui, sans-serif; text-align: center;
+  }
+  #landscape-gate .landscape-panel { max-width: 420px; }
+  #landscape-gate .landscape-phone {
+    width: 94px; height: 48px; border: 4px solid #a7dda1; border-radius: 12px;
+    margin: 0 auto 22px; box-shadow: 0 0 24px #67c78b33;
+  }
+  #landscape-title { margin: 0 0 12px; font-size: 28px; }
+  #landscape-message { color: #cad5c8; margin: 0 0 24px; }
+  #landscape-enter, #landscape-fullscreen {
+    color: #fff0c5; background: #245b40; border: 1px solid #bdab6b;
+    border-radius: 12px; font: inherit; font-weight: 700; touch-action: manipulation;
+  }
+  #landscape-enter { padding: 12px 30px; min-height: 48px; }
+  #landscape-enter:active, #landscape-fullscreen:active { background: #36754f; }
+  #landscape-fullscreen {
+    position: fixed; z-index: 90; left: 50%; bottom: max(8px, env(safe-area-inset-bottom));
+    transform: translateX(-50%); padding: 8px 16px; font-size: 13px;
+  }
+</style>
+<section id="landscape-gate" role="dialog" aria-modal="true" aria-labelledby="landscape-title" hidden>
+  <div class="landscape-panel">
+    <div class="landscape-phone" aria-hidden="true"></div>
+    <h1 id="landscape-title">请横屏游玩</h1>
+    <p id="landscape-message" role="status">请关闭手机竖屏锁定，将手机横过来。</p>
+    <button id="landscape-enter" type="button">尝试横屏全屏</button>
+  </div>
+</section>
+<button id="landscape-fullscreen" type="button" hidden>全屏游玩</button>
+<script>
+(() => {
+  const gate = document.getElementById('landscape-gate');
+  const title = document.getElementById('landscape-title');
+  const message = document.getElementById('landscape-message');
+  const enter = document.getElementById('landscape-enter');
+  const fullscreen = document.getElementById('landscape-fullscreen');
+  const canvas = document.getElementById('canvas');
+  const touchDevice = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  let entered = !touchDevice;
+  let requesting = false;
+  let manualRotation = false;
+  const portrait = () => window.innerHeight > window.innerWidth;
+  const inFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const canFullscreen = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+
+  function update() {
+    const blocked = portrait() || !entered;
+    const wasBlocked = !gate.hidden;
+    gate.hidden = !blocked;
+    canvas.inert = blocked;
+    canvas.style.visibility = blocked ? 'hidden' : '';
+    fullscreen.hidden = blocked || !touchDevice || inFullscreen() || !canFullscreen();
+    title.textContent = portrait() ? '请横屏游玩' : '不服 SOLO';
+    message.textContent = portrait()
+      ? (manualRotation ? '请手动关闭竖屏锁定，再将手机横过来。竖屏期间对局会暂停。' : '请关闭手机竖屏锁定，将手机横过来。')
+      : '横屏操作，准备开始冒险。';
+    enter.textContent = requesting ? '正在切换…' : (portrait() ? '尝试横屏全屏' : '进入游戏');
+    enter.disabled = requesting;
+    if (blocked && document.activeElement === canvas) canvas.blur();
+    if (!blocked && wasBlocked) canvas.focus();
+  }
+
+  async function enterLandscape() {
+    if (requesting) return;
+    entered = true;
+    requesting = true;
+    // Keep the fullscreen request in this user-gesture handler.
+    const root = document.documentElement;
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!inFullscreen() && request) {
+      try { await request.call(root); } catch (_) { /* Manual rotation remains available. */ }
+    }
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+      try { await screen.orientation.lock('landscape'); } catch (_) { manualRotation = true; }
+    } else {
+      manualRotation = true;
+    }
+    requesting = false;
+    update();
+  }
+
+  enter.addEventListener('click', enterLandscape);
+  fullscreen.addEventListener('click', enterLandscape);
+  window.addEventListener('resize', update);
+  document.addEventListener('fullscreenchange', update);
+  document.addEventListener('webkitfullscreenchange', update);
+  if (screen.orientation) screen.orientation.addEventListener('change', update);
+  // A hidden canvas must not keep receiving keyboard gameplay shortcuts.
+  for (const type of ['keydown', 'keyup']) {
+    document.addEventListener(type, event => {
+      if (!gate.hidden && event.target !== enter) event.stopImmediatePropagation();
+    }, true);
+  }
+  update();
+})();
+</script>
