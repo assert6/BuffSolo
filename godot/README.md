@@ -68,7 +68,7 @@
 - 大厅保留实时 3D 骑士、作者骨骼动作、云层/落叶/传送门动效；设置可关闭，失焦或弹窗时停止持续刷新。
 - 阵营色由 `scripts/definitions/faction_colors.gd` 共用；水晶/塔表现由 `scripts/presentation/faction_structure.gd` 管理，战斗阻挡来自逻辑定义。
 - debug 可调整镜头、摇杆和移动手感，当前运行有效。基础设置在 `data/prototype_settings.tres`，地图定义在 `data/lane_definition.tres`，实战使用其 PvE 副本。
-- 镜头默认方位/俯角 45°、视野 12、30° FOV；中路从左下通往右上，摇杆通过地面射线换算方向。
+- 镜头默认方位 45°、俯角 40°、视野 12、30° FOV；中路从左下通往右上，摇杆通过地面射线换算方向。
 - 地形沿用平坦连续道路与桥面，清新/暗黑差异只改变表现。资源来源见 [KayKit 角色与材质](../docs/KayKit角色与清新材质.md)、[草坪许可](assets/styles/fresh_adventure/GRASS_LICENSE.md)。字体 OFL 许可见 `assets/fonts/OFL.txt`。
 
 ## 检查

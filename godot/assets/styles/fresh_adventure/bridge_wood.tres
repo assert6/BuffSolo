@@ -6,5 +6,5 @@
 resource_name = "Fresh/BridgeWood"
 shader = ExtResource("1")
 shader_parameter/surface_kind = 1
-shader_parameter/base_color = Color(0.47, 0.29, 0.14, 1)
-shader_parameter/shade_color = Color(0.30, 0.18, 0.09, 1)
+shader_parameter/base_color = Color(0.53, 0.31, 0.14, 1)
+shader_parameter/shade_color = Color(0.36, 0.21, 0.10, 1)

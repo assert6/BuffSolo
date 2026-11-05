@@ -31,9 +31,9 @@ void fragment() {
 
 	float bank_distance = 2.7 - abs(p.x);
 	float shallows = 1.0 - smoothstep(0.12, 0.95, bank_distance);
-	vec3 water = mix(vec3(0.12, 0.29, 0.31), vec3(0.24, 0.39, 0.35), shallows);
+	vec3 water = mix(vec3(0.10, 0.43, 0.51), vec3(0.18, 0.54, 0.56), shallows);
 	water += (current - 0.5) * vec3(0.025, 0.045, 0.04);
-	water += streak * vec3(0.11, 0.17, 0.15);
+	water += streak * vec3(0.08, 0.19, 0.19);
 
 	// A broken shoreline ribbon, visible between the overlapping bank stones.
 	float bank_noise = soft_noise(vec2(p.y * 2.1, sign(p.x) * 3.7));
@@ -43,7 +43,7 @@ void fragment() {
 	foam *= smoothstep(0.30, 0.65, soft_noise(flow * vec2(3.0, 2.4)));
 	// Keep the bank detail outside the bridge opening and playable corridor.
 	foam *= smoothstep(5.6, 6.2, abs(p.y));
-	water = mix(water, vec3(0.54, 0.66, 0.57), foam * 0.55);
+	water = mix(water, vec3(0.54, 0.83, 0.77), foam * 0.55);
 	float wet_edge = 1.0 - smoothstep(0.02, 0.16, bank_distance);
 	water *= 1.0 - wet_edge * 0.16;
 	ALBEDO = water;

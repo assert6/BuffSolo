@@ -45,17 +45,28 @@ func _build_light() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color("101e25")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("c1d8d3")
-	environment.ambient_light_energy = 0.45
+	environment.ambient_light_color = Color("d6e2e4")
+	environment.ambient_light_energy = 0.50
 	world_environment.environment = environment
 	add_child(world_environment)
 	var light: DirectionalLight3D = DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-55.0, -28.0, 0.0)
-	light.light_color = Color("fff2d8")
-	light.light_energy = 0.85
+	# With the default 45-degree azimuth / 40-degree elevation camera, +25 yaw places the sun at screen upper-right
+	# and throws the ground shadow mostly left, matching the battle concept art.
+	light.rotation_degrees = Vector3(-55.0, 25.0, 0.0)
+	light.light_color = Color("fff2ce")
+	light.light_energy = 0.92
 	light.shadow_enabled = true
+	light.shadow_opacity = 0.90
 	light.directional_shadow_max_distance = 65.0
 	add_child(light)
+	# A soft sky fill opens camera-facing facets without adding another shadow map.
+	var fill: DirectionalLight3D = DirectionalLight3D.new()
+	fill.name = "FreshSkyFill"
+	fill.rotation_degrees = Vector3(-35.0, -95.0, 0.0)
+	fill.light_color = Color("cce7e4")
+	fill.light_energy = 0.10
+	fill.shadow_enabled = false
+	add_child(fill)
 
 
 func _build_ground() -> void:
@@ -128,10 +139,10 @@ func _build_forest() -> void:
 			var z: float = side * _rng.randf_range(7.6, 9.5)
 			var scale_factor: float = _rng.randf_range(0.85, 1.35)
 			trunks.append(_transform(Vector3(x, 0.85, z), Vector3.ONE * scale_factor))
-			trunk_colors.append(Color("685d45"))
+			trunk_colors.append(Color("8b6840"))
 			for layer: int in range(2):
 				crowns.append(_transform(Vector3(x, 2.0 + float(layer) * 0.95, z), Vector3.ONE * scale_factor * (1.0 - float(layer) * 0.18)))
-				crown_colors.append(Color("3d6257").lightened(_rng.randf_range(0.0, 0.14)))
+				crown_colors.append(Color("4f8061").lightened(_rng.randf_range(0.0, 0.14)))
 		for i: int in range(24):
 			var x: float = _rng.randf_range(-35.0, 35.0)
 			if absf(x) < 3.8:

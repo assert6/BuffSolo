@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
+#include "res://assets/styles/fresh_adventure/fresh_palette.gdshaderinc"
 
 // Original lightweight materials; deliberately broad marks, no photographic noise.
 uniform int surface_kind : hint_range(0, 3) = 0;
@@ -54,8 +55,7 @@ void fragment() {
 		float coverage = smoothstep(0.25, 0.78, stone_tone * 0.72 + broad * 0.22);
 		color = mix(vec3(0.30, 0.40, 0.32), color * (0.94 + broad * 0.12), coverage);
 		vec3 lawn = texture(grass_texture, p / 2.5).rgb;
-		float value = dot(lawn, vec3(0.299, 0.587, 0.114));
-		lawn = mix(vec3(0.29, 0.37, 0.27), mix(vec3(value), lawn, 0.45) * vec3(0.68, 0.75, 0.62), 0.16);
+		lawn = fresh_lawn_color(lawn, p);
 		color = mix(lawn, color * 0.93, mix(0.15, 0.88, coverage));
 	} else {
 		// Broad tonal patches keep individual beveled stones readable at game scale.

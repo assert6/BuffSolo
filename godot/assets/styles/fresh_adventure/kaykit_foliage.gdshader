@@ -19,7 +19,7 @@ void vertex() {
 void fragment() {
 	vec3 leaf = texture(atlas, UV).rgb;
 	float value = dot(leaf, vec3(0.299, 0.587, 0.114));
-	// Preserve the authored volume while softening bright yellow-green accents.
-	ALBEDO = mix(vec3(value), leaf, 0.62) * vec3(0.76, 0.83, 0.74) * instance_tint.rgb;
+	// Preserve the authored volume and sunny yellow-green tips instead of graying it.
+	ALBEDO = mix(vec3(value), leaf, 0.82) * vec3(0.90, 0.93, 0.78) * mix(vec3(1.0), instance_tint.rgb, 0.75);
 	ROUGHNESS = 0.95;
 }

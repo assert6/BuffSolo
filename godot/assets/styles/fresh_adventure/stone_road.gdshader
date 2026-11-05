@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
+#include "res://assets/styles/fresh_adventure/fresh_palette.gdshaderinc"
 
 uniform sampler2D stone_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -21,11 +22,10 @@ void fragment() {
 	float stone_value = dot(stone, vec3(0.299, 0.587, 0.114));
 	// Keep the stone shapes and moss, while softening purple tones and scratches.
 	stone = mix(vec3(stone_value), stone, 0.55);
-	stone = mix(vec3(0.24, 0.25, 0.25), stone, 0.62);
+	stone = mix(vec3(0.38, 0.40, 0.36), stone, 0.58);
 
 	vec3 lawn = texture(grass_texture, p / 2.5).rgb;
-	float grass_value = dot(lawn, vec3(0.299, 0.587, 0.114));
-	lawn = mix(vec3(0.29, 0.37, 0.27), mix(vec3(grass_value), lawn, 0.45) * vec3(0.68, 0.75, 0.62), 0.16);
+	lawn = fresh_lawn_color(lawn, p);
 	// The painted vertex mask confines the transition to the road shoulders.
 	float edge_variation = sin(p.x * 3.2 + sin(p.y * 2.1)) * 0.045;
 	float paving = smoothstep(0.08, 0.68, road_coverage + edge_variation);
