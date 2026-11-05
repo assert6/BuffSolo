@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbjulww7uelm0"
 path.s3tc="res://.godot/imported/WhiteArmorSpec.png-ce310f1d5926d8413f196283c8d77fe3.s3tc.ctex"
+path.etc2="res://.godot/imported/WhiteArmorSpec.png-ce310f1d5926d8413f196283c8d77fe3.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/crimson_knight/Textures/1/WhiteArmorSpec.png"
-dest_files=["res://.godot/imported/WhiteArmorSpec.png-ce310f1d5926d8413f196283c8d77fe3.s3tc.ctex"]
+dest_files=["res://.godot/imported/WhiteArmorSpec.png-ce310f1d5926d8413f196283c8d77fe3.s3tc.ctex", "res://.godot/imported/WhiteArmorSpec.png-ce310f1d5926d8413f196283c8d77fe3.etc2.ctex"]
 
 [params]
 

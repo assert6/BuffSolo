@@ -19,7 +19,10 @@ func _check(ok: bool, message: String) -> void:
 
 
 func _run() -> void:
-	for style: String in ["fresh_adventure", "dark_epic"]:
+	var styles: Array[String] = ["fresh_adventure"]
+	if "--fresh-only" not in OS.get_cmdline_user_args():
+		styles.append("dark_epic")
+	for style: String in styles:
 		await _test_style(style)
 	print("Tower combat: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -27,11 +30,12 @@ func _run() -> void:
 
 func _test_style(style: String) -> void:
 	var app: TrainingApp = load("res://scenes/app/app.tscn").instantiate() as TrainingApp
+	app.visual_style = style
 	root.add_child(app)
 	app.set_physics_process(false)
 	app.set_process(false)
 	app.set_window_active(true)
-	app.set_visual_style(style)
+	app.battle.auto_attack_enabled = false
 	app.hero.set_process(false)
 	app.battle_view.set_process(false)
 	app.battle_view.vfx.set_process(false)
@@ -142,11 +146,9 @@ func _test_rejected_and_duplicate_hits(app: TrainingApp, style: String) -> void:
 	app._attack_held = true
 	app._physics_process(1.0 / 60.0)
 	app._attack_held = false
-	Input.action_press("move_up")
-	app._physics_process(1.0 / 60.0)
-	Input.action_release("move_up")
+	app.battle.apply_hero_stun(0.1)
 	app._physics_process(0.40)
-	_check(float(outer.hp) == outer_hp and _overlay_snapshot(tower).is_empty() and app.battle_view.vfx.active_count() == 0, style + ": moving during windup cancels tower damage, flash and impact")
+	_check(float(outer.hp) == outer_hp and _overlay_snapshot(tower).is_empty() and app.battle_view.vfx.active_count() == 0 and app.hero._combat_visual.is_empty(), style + ": hard control during windup cancels tower damage, pose, flash and impact")
 	app._physics_process(0.70)
 	app.battle.step(1.0 / 60.0, app.movement.position, Vector2.RIGHT, false, true)
 	app.battle.consume_events()

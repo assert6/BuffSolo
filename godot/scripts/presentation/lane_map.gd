@@ -61,7 +61,7 @@ func _build_ground() -> void:
 	grass.name = "FreshGrassGround"
 	grass.material_override = FreshTerrain.GRASS
 	WalkSurface.add_box(self, grass.position, Vector3(118.0, 0.22, 68.0))
-	for limits: Vector2 in [Vector2(-35.0, definition.river_x - 2.8), Vector2(definition.river_x + 2.8, 35.0)]:
+	for limits: Vector2 in [Vector2(definition.walk_bounds.position.x - 3.0, definition.river_x - 2.8), Vector2(definition.river_x + 2.8, definition.walk_bounds.end.x + 3.0)]:
 		var road: MeshInstance3D = MeshInstance3D.new()
 		road.name = "FreshStonePath%d" % (0 if limits.x < definition.river_x else 1)
 		road.mesh = ContinuousRoad.mesh(limits.x, limits.y, 0.0)

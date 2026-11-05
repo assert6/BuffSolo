@@ -1,0 +1,12 @@
+{
+  "mode": "built-in image_gen",
+  "date": "2026-11-04",
+  "skill_id": "shadow_step",
+  "display_name": "回溯",
+  "prompt": "Use case: stylized-concept. Asset type: a single transparent skill icon for a cheerful fantasy action RPG, skill name Rewind (回溯). Primary request: an elegant compact golden hourglass with luminous turquoise sand, embraced by ONE bold counterclockwise cyan-blue curved arrow, clearly conveying rewinding time and returning to a previous position. Keep just these two interlocking elements as one strong readable symbol. Style: premium hand-painted chunky faceted 3D fantasy game icon, clean beveled gold edges, rich azure and turquoise glass, restrained ivory highlights, soft warm upper-left lighting. Match bright fantasy sword, fireball and crystal skill icons, not a flat app UI icon. Composition: centered in a square canvas, near-frontal three-quarter view, symbol fills about 76% of canvas with generous fully transparent margins on all sides. The arrowhead is unmistakable, the hourglass silhouette is clean and symmetrical. Sand is stylized in broad simple shapes. No letters, no numerals, no clock face, no text, no frame, no tile, no base plaque, no feet, no boots, no people, no duplicate arrows, no scene, no dense particles, no large glow halo, no watermark. Genuine transparent background.",
+  "generated_source": "/Users/a10982/.codex/generated_images/01a1a096-87f8-7f42-9d32-3be80a7596c9/exec-dc439cc2-5f43-427b-a901-7d08636fd2ee.png",
+  "source_file": "shadow_step.png",
+  "supersedes": "archive/shadow_step-footprints-v1.png",
+  "atlas": "godot/assets/ui/skills/skill-icons.webp",
+  "cell_index": 6
+}

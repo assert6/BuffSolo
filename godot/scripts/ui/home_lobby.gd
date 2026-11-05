@@ -4,6 +4,7 @@ extends Control
 
 signal training_requested
 signal profession_selected(id: String)
+signal loadout_selected(loadout: Dictionary)
 
 const INK: Color = Color("fff0c1")
 const MUTED: Color = Color("c6c8ac")
@@ -22,8 +23,12 @@ var _forest_material: ShaderMaterial
 var _departure_left: float = 0.0
 var _focused: bool = true
 var _floor_label: Label
+var _profession_label: Label
+var _skill_icons: Dictionary = {}
+var _skill_labels: Dictionary = {}
 var selected_floor: int = 1
 var selected_profession: String = "warrior"
+var selected_loadout: Dictionary = BattleCatalog.warrior_loadout()
 var _highest_floor: int = 1
 var _previous_floor: Button
 var _next_floor: Button
@@ -31,6 +36,7 @@ var _page_hidden_controls: Array[CanvasItem] = []
 
 
 func _ready() -> void:
+	selected_loadout = BattleCatalog.sanitize_loadout(selected_loadout)
 	var ui_theme: Theme = Theme.new()
 	ui_theme.default_font = load("res://assets/fonts/buffsolo_ui_bold.ttf") as Font
 	ui_theme.default_font_size = 18
@@ -122,6 +128,9 @@ func set_profession(id: String) -> void:
 		return
 	var changed: bool = selected_profession != id
 	selected_profession = id
+	if is_instance_valid(_profession_label):
+		_profession_label.text = str(ProfessionCatalog.definition(id).name)
+	_refresh_skill_icons()
 	if is_instance_valid(presentation):
 		presentation.show_profession(id)
 	if modal is LobbyPages:
@@ -135,6 +144,17 @@ func _refresh_motion() -> void:
 	presentation.set_active(motion_enabled and _focused and not is_instance_valid(modal))
 	if modal is LobbyPages:
 		modal.set_motion_active(motion_enabled and _focused)
+
+
+func set_loadout(value: Dictionary) -> void:
+	var sanitized: Dictionary = BattleCatalog.sanitize_loadout(value)
+	if selected_loadout == sanitized:
+		return
+	selected_loadout = sanitized
+	_refresh_skill_icons()
+	if modal is LobbyPages:
+		modal.set_loadout(selected_loadout)
+	loadout_selected.emit(selected_loadout.duplicate(true))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -153,7 +173,6 @@ func _build_header() -> void:
 	_put(logo, stage, Rect2(44, 28, 356, 128))
 	var settings: Button = _button(stage, "", Rect2(1172, 28, 76, 76), false)
 	settings.name = "LobbySettingsButton"
-	settings.tooltip_text = "设置"
 	_stone_slot(settings)
 	_art_icon(settings, 3, Rect2(15, 15, 46, 46))
 	settings.pressed.connect(open_settings)
@@ -181,7 +200,8 @@ func _build_challenge() -> void:
 	_ornament(card, Rect2(0, 271, 342, 17), false)
 	_label(card, "击败 Boss，解锁更高层", Rect2(30, 304, 282, 34), 19, INK, true)
 	var tag: Panel = _panel(stage, Rect2(542, 550, 196, 48), CREAM, 20)
-	_label(tag, "战士", Rect2(28, 2, 140, 42), 25, INK, true)
+	_profession_label = _label(tag, str(ProfessionCatalog.definition(selected_profession).name), Rect2(28, 2, 140, 42), 25, INK, true)
+	_profession_label.name = "HomeProfessionLabel"
 
 
 func _build_skills() -> void:
@@ -191,20 +211,39 @@ func _build_skills() -> void:
 	_ornament(card, Rect2(0, -20, 404, 122))
 	_label(card, "准备你的招式", Rect2(27, 41, 350, 52), 34, INK, true)
 	_label(card, "三个技能位，无限种可能", Rect2(28, 111, 348, 32), 18, MUTED, true)
-	var titles: Array[String] = ["伤害", "增益", "位移"]
-	var indices: Array[int] = [0, 4, 2]
-	for i: int in range(3):
+	var slots: Array[String] = ["damage", "buff", "mobility"]
+	for i: int in range(slots.size()):
 		var button: Button = _button(card, "", Rect2(27 + i * 120, 181, 110, 110), false)
 		button.name = "SkillSlot%d" % i
 		_stone_slot(button)
-		_art_icon(button, indices[i], Rect2(2, 2, 106, 106), true)
-		_label(card, titles[i], Rect2(27 + i * 120, 300, 110, 40), 24, INK, true)
-		button.pressed.connect(open_info.bind(&"skills"))
+		var icon: TextureRect = LobbyPageArt.picture(button, _current_skill_icon(slots[i]), Rect2(2, 2, 106, 106))
+		icon.name = "HomeSkillIcon" + slots[i].capitalize()
+		_skill_icons[slots[i]] = icon
+		var skill: Dictionary = LobbySkillCatalog.current_slot(slots[i], selected_profession, selected_loadout)
+		var caption: Label = _label(card, str(skill.name), Rect2(27 + i * 120, 300, 110, 40), 24, INK, true)
+		caption.name = "HomeSkillName" + slots[i].capitalize()
+		_skill_labels[slots[i]] = caption
+		button.pressed.connect(open_skill_slot.bind(slots[i]))
+
+
+func _refresh_skill_icons() -> void:
+	for slot: String in _skill_icons:
+		var icon: TextureRect = _skill_icons[slot] as TextureRect
+		if is_instance_valid(icon):
+			icon.texture = _current_skill_icon(slot)
+		var caption: Label = _skill_labels.get(slot) as Label
+		if is_instance_valid(caption):
+			caption.text = str(LobbySkillCatalog.current_slot(slot, selected_profession, selected_loadout).name)
+
+
+func _current_skill_icon(slot: String) -> Texture2D:
+	var skill: Dictionary = LobbySkillCatalog.current_slot(slot, selected_profession, selected_loadout)
+	return LobbyPageArt.icon(str(skill.icon)) if skill.has("icon") else LobbyPageArt.rune_icon(int(skill.get("rune", 0)))
 
 
 func _build_navigation() -> void:
 	_panel(stage, Rect2(36, 598, 414, 104), CREAM, 28)
-	var items: Array[String] = ["职业", "技能", "强化图鉴"]
+	var items: Array[String] = ["职业", "技能", "强化卡"]
 	var keys: Array[StringName] = [&"class", &"skills", &"cards"]
 	for i: int in range(3):
 		var button: Button = _button(stage, "", Rect2(53 + i * 130, 606, 120, 88), false)
@@ -217,7 +256,7 @@ func _build_navigation() -> void:
 	start.name = "StartTrainingButton"
 	start.add_theme_font_size_override("font_size", 40)
 	# Center the text and chevron as one group, rather than pinning the chevron to the rim.
-	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		start.get_theme_stylebox(state).set_content_margin(SIDE_RIGHT, 48)
 	_art_icon(start, 4, Rect2(278, 42, 36, 36))
 	start.pressed.connect(enter_training)
@@ -246,14 +285,14 @@ func _stone_panel(parent: Node, rectangle: Rect2) -> Panel:
 
 
 func _flat_button(button: Button) -> void:
-	for state: String in ["normal", "disabled"]:
+	for state: String in ["normal", "disabled", "hover", "focus"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	for state: String in ["hover", "focus", "pressed"]:
+	for state: String in ["pressed", "hover_pressed"]:
 		button.add_theme_stylebox_override(state, _style(Color(0.7, 0.8, 0.6, 0.08), 8, Color(0.9, 0.8, 0.5, 0.35), false))
 
 
 func _stone_slot(button: Button) -> void:
-	for state: String in ["normal", "hover", "pressed", "focus"]:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	var slot: LobbyRuneSlot = LobbyRuneSlot.new()
 	_put(slot, button, Rect2(Vector2.ZERO, button.size))
@@ -282,6 +321,14 @@ func enter_training() -> void:
 		training_requested.emit()
 
 
+func open_skill_slot(slot: String) -> void:
+	if _entering or slot not in ["damage", "buff", "mobility"]:
+		return
+	open_info(&"skills")
+	if modal is LobbyPages:
+		modal.show_skill_slot(slot)
+
+
 func open_info(section: StringName) -> void:
 	if _entering:
 		return
@@ -296,7 +343,9 @@ func open_info(section: StringName) -> void:
 	var pages: LobbyPages = LobbyPages.new()
 	pages.active_section = section
 	pages.selected_profession = selected_profession
+	pages.selected_loadout = selected_loadout.duplicate(true)
 	pages.profession_selected.connect(set_profession)
+	pages.loadout_selected.connect(set_loadout)
 	modal = pages
 	_put(pages, stage, Rect2(Vector2.ZERO, DESIGN_SIZE))
 	pages.closed.connect(close_modal)
@@ -308,6 +357,7 @@ func open_settings() -> void:
 		return
 	var box: Panel = _open_modal("设置", "在森林里，按自己的节奏出发。")
 	var motion: CheckButton = CheckButton.new()
+	motion.focus_mode = Control.FOCUS_NONE
 	motion.name = "LobbyMotionToggle"
 	motion.text = "背景与角色动效"
 	motion.button_pressed = motion_enabled
@@ -382,22 +432,20 @@ func _panel(parent: Node, rectangle: Rect2, _fill: Color, _radius: int) -> Panel
 
 func _button(parent: Node, title: String, rectangle: Rect2, primary: bool) -> Button:
 	var button: Button = Button.new()
+	button.focus_mode = Control.FOCUS_NONE
 	button.text = title
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size", 20)
 	if primary:
 		button.add_theme_font_override("font", load("res://assets/fonts/buffsolo_ui_bold.ttf") as Font)
 	var texture: Texture2D = LobbyRuneArt.bar(primary)
-	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var tint: Color = Color.WHITE
-		if state == "hover" or state == "focus":
-			tint = Color(1.12, 1.10, 1.04)
-		elif state == "pressed":
+		if state in ["pressed", "hover_pressed"]:
 			tint = Color(0.82, 0.88, 0.84)
 		elif state == "disabled":
 			tint = Color(0.55, 0.60, 0.55)
 		button.add_theme_stylebox_override(state, LobbyRuneArt.style(texture, tint))
-	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(state, INK)
 	button.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	button.add_theme_constant_override("shadow_offset_y", 2)

@@ -6,12 +6,20 @@ signal held_changed(held: bool)
 signal released(direction: Vector2)
 signal aiming(direction: Vector2, active: bool)
 
+const ATTACK_ART: Texture2D = preload("res://assets/ui/battle/basic-attack-emerald.png")
+
 var title: String = ""
 var hotkey: String = ""
 var hold_action: bool = false
+var distance_aim: bool = false
+const AIM_DEADZONE: float = 12.0
+const AIM_RADIUS: float = 90.0
 var accent: Color = Color("91e7c9")
 var cooldown: float = 0.0
 var cooldown_duration: float = 0.0
+var secondary_available: bool = false
+var secondary_remaining: float = 0.0
+var secondary_duration: float = 2.0
 var icon_id: String = "sword"
 var enabled: bool = true
 var _pointer: int = -99
@@ -21,11 +29,14 @@ var _cancelled: bool = false
 var _title_label: Label
 var _cooldown_label: Label
 var _hotkey_label: Label
+var _name_plate: PanelContainer
+var _name_label: Label
 var _cooldown_material: ShaderMaterial
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_cooldown_material = ShaderMaterial.new()
 	_cooldown_material.shader = preload("res://assets/shaders/skill_button_cooldown.gdshader")
 	material = _cooldown_material
@@ -34,6 +45,9 @@ func _ready() -> void:
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title_label.add_theme_font_size_override("font_size", 15)
+	_title_label.add_theme_color_override("font_color", Color.WHITE)
+	_title_label.add_theme_color_override("font_outline_color", Color("142b30"))
+	_title_label.add_theme_constant_override("outline_size", 5)
 	add_child(_title_label)
 	_title_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cooldown_label = Label.new()
@@ -50,23 +64,55 @@ func _ready() -> void:
 	_hotkey_label = Label.new()
 	_hotkey_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hotkey_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hotkey_label.add_theme_font_override("font", LobbyPageArt.BOLD)
 	_hotkey_label.add_theme_font_size_override("font_size", 11)
+	_hotkey_label.add_theme_color_override("font_color", Color("fff0bf"))
 	_hotkey_label.add_theme_color_override("font_outline_color", Color("101b1e"))
 	_hotkey_label.add_theme_constant_override("outline_size", 4)
 	add_child(_hotkey_label)
+	_name_plate = PanelContainer.new()
+	_name_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tag: StyleBoxFlat = StyleBoxFlat.new()
+	tag.bg_color = Color("18382d")
+	tag.border_color = Color("f3cf78")
+	tag.set_border_width_all(2)
+	tag.set_corner_radius_all(6)
+	tag.content_margin_left = 5
+	tag.content_margin_right = 5
+	tag.content_margin_top = 1
+	tag.content_margin_bottom = 1
+	_name_plate.add_theme_stylebox_override("panel", StyleBoxEmpty.new() if hold_action else tag)
+	add_child(_name_plate)
+	_name_label = Label.new()
+	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_label.add_theme_font_override("font", LobbyPageArt.BOLD)
+	_name_label.add_theme_color_override("font_color", Color("fff0c7"))
+	_name_label.add_theme_color_override("font_shadow_color", Color("123325"))
+	_name_label.add_theme_constant_override("shadow_offset_y", 2)
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_name_plate.add_child(_name_label)
 	refresh()
 
 
 func refresh() -> void:
 	if is_instance_valid(_title_label):
-		_title_label.text = "取消" if _cancelled else ""
-		_cooldown_label.text = str(ceili(cooldown)) if cooldown > 0.0 else ""
-		_hotkey_label.text = hotkey
-		_hotkey_label.position = Vector2(0, size.y - 20)
-		_hotkey_label.size = Vector2(size.x, 16)
-		_hotkey_label.visible = cooldown <= 0.0 and not _cancelled
-		_cooldown_material.set_shader_parameter("cooling_down", cooldown > 0.0)
-		tooltip_text = title + (" · " + hotkey if not hotkey.is_empty() else "")
+		_title_label.text = "取消" if _cancelled else ("返回" if secondary_available else "")
+		_title_label.add_theme_font_size_override("font_size", 20 if secondary_available else 15)
+		_cooldown_label.text = str(ceili(cooldown)) if cooldown > 0.0 and not secondary_available else ""
+		_hotkey_label.text = "%.1f 秒" % maxf(0.0, secondary_remaining) if secondary_available else ""
+		_hotkey_label.position = Vector2(0, size.y * 0.64)
+		_hotkey_label.size = Vector2(size.x, 22)
+		_hotkey_label.visible = secondary_available and not _cancelled
+		_name_label.text = title
+		_name_label.add_theme_font_size_override("font_size", 25 if hold_action else 17)
+		if hold_action:
+			_name_plate.position = Vector2(size.x * 0.17, size.y * 0.68)
+			_name_plate.size = Vector2(size.x * 0.66, 33)
+		else:
+			_name_plate.position = Vector2((size.x - 78.0) * 0.5, size.y - 8.0)
+			_name_plate.size = Vector2(78.0, 27.0)
+		_cooldown_material.set_shader_parameter("cooling_down", cooldown > 0.0 and not secondary_available)
 	queue_redraw()
 
 
@@ -123,7 +169,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _start(pointer: int, point: Vector2) -> void:
-	if _pointer != -99 or not get_global_rect().has_point(point) or cooldown > 0.0:
+	if _pointer != -99 or not get_global_rect().has_point(point) or (cooldown > 0.0 and not secondary_available):
 		return
 	_pointer = pointer
 	_origin = point
@@ -142,14 +188,14 @@ func _move(point: Vector2) -> void:
 	# Cancel region is visibly drawn above the button while aiming.
 	_cancelled = point.distance_to(get_global_rect().get_center() + Vector2(0, -135)) < 38.0
 	if not hold_action:
-		aiming.emit(_drag.normalized() if _drag.length() > 12.0 else Vector2.ZERO, not _cancelled)
+		aiming.emit(_aim_vector(), not _cancelled)
 	refresh()
 	get_viewport().set_input_as_handled()
 
 
 func _finish(point: Vector2, system_cancel: bool) -> void:
 	_move(point)
-	var direction: Vector2 = _drag.normalized() if _drag.length() > 12.0 else Vector2.ZERO
+	var direction: Vector2 = _aim_vector()
 	var accepted: bool = not system_cancel and not _cancelled
 	cancel()
 	if not hold_action and accepted:
@@ -157,24 +203,42 @@ func _finish(point: Vector2, system_cancel: bool) -> void:
 	get_viewport().set_input_as_handled()
 
 
+func _aim_vector() -> Vector2:
+	if _drag.length() <= AIM_DEADZONE:
+		return Vector2.ZERO
+	return _drag.limit_length(AIM_RADIUS) / AIM_RADIUS if distance_aim else _drag.normalized()
+
+
 func _draw() -> void:
 	var center: Vector2 = size * 0.5
-	var radius: float = minf(size.x, size.y) * 0.48
-	draw_circle(center + Vector2(0, 4), radius, Color(0, 0, 0, 0.22))
-	draw_circle(center, radius, Color("17313a") if _pointer == -99 else Color("31594d"))
-	var icon_size: Vector2 = Vector2.ONE * radius * 1.65
-	draw_texture_rect(LobbyPageArt.icon(icon_id), Rect2(center - icon_size * 0.5, icon_size), false, Color(1, 1, 1, 0.3 if _cancelled else 1.0))
-	if cooldown > 0.0:
-		draw_colored_polygon(cooldown_sector(center, radius - 2), Color(0, 0, 0, 0.64))
+	var radius: float = minf(size.x, size.y) * 0.45
+	if hold_action:
+		var pressed_tint: Color = Color.WHITE if _pointer == -99 else Color(0.78, 0.88, 0.78)
+		draw_texture_rect(ATTACK_ART, Rect2(Vector2.ZERO, size), false, pressed_tint)
+	else:
+		draw_circle(center + Vector2(0, 5), radius + 5.0, Color(0.01, 0.05, 0.035, 0.4))
+		draw_circle(center, radius + 4.0, Color("345740"))
+		draw_circle(center, radius, Color("102b29") if _pointer == -99 else Color("2a5340"))
+		draw_arc(center, radius + 2.0, 0, TAU, 64, Color("ffe39a"), 3.0, true)
+		draw_arc(center, radius - 3.0, 0, TAU, 64, Color(accent, 0.45), 1.0, true)
+		var icon_size: Vector2 = Vector2.ONE * radius * 1.65
+		var icon_center: Vector2 = center + Vector2(0, -3)
+		draw_texture_rect(LobbyPageArt.icon(icon_id), Rect2(icon_center - icon_size * 0.5, icon_size), false, Color(1, 1, 1, 0.3 if _cancelled else 1.0))
+	if cooldown > 0.0 and not secondary_available:
+		draw_colored_polygon(cooldown_sector(center, radius - 3), Color(0, 0, 0, 0.68))
 		var angle: float = -PI * 0.5 + TAU * cooldown_progress()
-		draw_line(center, center + Vector2.from_angle(angle) * (radius - 2), Color(1, 1, 1, 0.4), 1, true)
+		draw_line(center, center + Vector2.from_angle(angle) * (radius - 3), Color(1, 1, 1, 0.4), 1, true)
 		if cooldown_progress() > 0.0:
-			draw_arc(center, radius, -PI * 0.5, angle, 64, Color("d5dedc"), 2, true)
-	draw_arc(center, radius, 0, TAU, 64, Color(accent, 0.35 if cooldown > 0.0 else 0.9), 2, true)
+			draw_arc(center, radius - 1.0, -PI * 0.5, angle, 64, Color("f9df9d"), 2, true)
+	if not hold_action:
+		draw_arc(center, radius, -PI * 0.5, PI * 0.2, 32, Color(accent, 0.35 if cooldown > 0.0 and not secondary_available else 0.95), 3, true)
+	if secondary_available:
+		var window_ratio: float = clampf(secondary_remaining / maxf(0.01, secondary_duration), 0.0, 1.0)
+		draw_arc(center, radius + 2.0, -PI / 2.0, -PI / 2.0 + TAU * window_ratio, 64, Color("a9dcff"), 3, true)
 	if _pointer != -99 and not hold_action:
 		var cancel_point: Vector2 = center + Vector2(0, -135)
 		draw_circle(cancel_point, 38, Color(0.5, 0.12, 0.12, 0.85))
 		draw_line(cancel_point - Vector2(10, 10), cancel_point + Vector2(10, 10), Color.WHITE, 3, true)
 		draw_line(cancel_point - Vector2(10, -10), cancel_point + Vector2(10, -10), Color.WHITE, 3, true)
-		if _drag.length() > 12 and not _cancelled:
-			draw_line(center, center + _drag.limit_length(90), accent, 3, true)
+		if _drag.length() > AIM_DEADZONE and not _cancelled:
+			draw_line(center, center + _drag.limit_length(AIM_RADIUS), accent, 3, true)

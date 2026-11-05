@@ -16,24 +16,17 @@ var emphasis: float = 0.0
 var burst: float = 0.0
 var chosen: bool = false
 var _motion: Tween
-var _hover: Tween
 var _breathing: bool = false
 var _breath_time: float = 0.0
 
 func configure(option: Dictionary) -> void:
 	card_id = str(option.id)
 	name = "Card_" + card_id
-	tooltip_text = str(option.get("name", "强化")) + " · " + str(option.get("description", ""))
 	icon_index = _icon_for(card_id)
 	accent = [GOLD, Color("91e0b5"), Color("8bcefa"), GOLD, Color("a0d3e9"), Color("fba4a2"), GOLD, Color("91e0b5"), Color("ffb663")][icon_index]
-	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	focus_mode = Control.FOCUS_ALL
-	mouse_entered.connect(_set_emphasis.bind(true))
-	mouse_exited.connect(_set_emphasis.bind(false))
-	focus_entered.connect(_set_emphasis.bind(true))
-	focus_exited.connect(_set_emphasis.bind(false))
+	focus_mode = Control.FOCUS_NONE
 	_label(str(option.get("name", "强化")), Rect2(23, 247, 254, 45), 30, true)
 	_label(str(option.get("description", "")), Rect2(31, 320, 238, 74), 19, false)
 
@@ -69,22 +62,12 @@ func enter() -> void:
 	_motion.tween_property(self, "modulate:a", 1.0, 0.22)
 	_motion.finished.connect(func() -> void: _breathing = true)
 
-func _set_emphasis(active: bool) -> void:
-	if disabled:
-		return
-	if _hover != null:
-		_hover.kill()
-	_hover = create_tween()
-	_hover.tween_property(self, "emphasis", 1.0 if active or has_focus() else 0.0, 0.13)
-
 func resolve(selected: bool) -> void:
 	_breathing = false
 	disabled = true
 	chosen = selected
 	if _motion != null:
 		_motion.kill()
-	if _hover != null:
-		_hover.kill()
 	_motion = create_tween().set_parallel(true)
 	if selected:
 		modulate.a = 1.0
@@ -136,7 +119,7 @@ static func _icon_for(id: String) -> int:
 		"damage_haste", "buff_haste", "global_haste": return 3
 		"armor", "shield": return 4
 		"health": return 5
-		"crit", "crit_damage", "elite_damage": return 6
+		"crit", "crit_damage": return 6
 		"area": return 7
 		"burn": return 8
 		_: return 0

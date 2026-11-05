@@ -8,6 +8,10 @@ const GOLD: Color = Color("f4d080")
 const ATLAS: Texture2D = preload("res://assets/ui/lobby_pages/skill-and-controls.png")
 const BOLD: Font = preload("res://assets/fonts/buffsolo_ui_bold.ttf")
 const REGULAR: Font = preload("res://assets/fonts/buffsolo_ui.ttf")
+const SKILL_ATLAS: Texture2D = preload("res://assets/ui/skills/skill-icons.webp")
+const SKILL_INDICES: Dictionary = {"shield": 0, "empower": 1, "regeneration": 2, "rapid_strikes": 3, "bloodlust": 4, "flash": 5, "shadow_step": 6, "leap_strike": 7, "shadow_veil": 8}
+const DAMAGE_ATLAS: Texture2D = preload("res://assets/ui/skills/damage-icons.webp")
+const DAMAGE_INDICES: Dictionary = {"chain_lightning": 0, "plague": 1, "earth_slash": 2}
 static var _icons: Dictionary = {}
 
 static func put(node: Control, parent: Node, rectangle: Rect2) -> void:
@@ -50,36 +54,30 @@ static func panel(parent: Node, rectangle: Rect2) -> Panel:
 
 static func button(parent: Node, value: String, rectangle: Rect2, selected: bool = false) -> Button:
 	var node: Button = Button.new()
+	node.focus_mode = Control.FOCUS_NONE
 	node.text = value
-	node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	node.add_theme_font_override("font", BOLD)
 	node.add_theme_font_size_override("font_size", 24)
-	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var tint: Color = Color.WHITE
-		if state in ["hover", "focus"]:
-			tint = Color(1.13, 1.12, 1.06)
-		elif state == "pressed":
+		if state in ["pressed", "hover_pressed"]:
 			tint = Color(0.8, 0.9, 0.85)
 		elif state == "disabled":
 			tint = Color(0.6, 0.65, 0.6)
 		node.add_theme_stylebox_override(state, LobbyRuneArt.style(LobbyRuneArt.bar(selected), tint))
-	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		node.add_theme_color_override(state, INK)
 	put(node, parent, rectangle)
 	return node
 
 static func arrow(parent: Node, rectangle: Rect2, direction: int) -> Button:
 	var node: Button = Button.new()
-	node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+	node.focus_mode = Control.FOCUS_NONE
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		node.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	put(node, parent, rectangle)
 	var art: TextureRect = picture(node, icon("left" if direction < 0 else "right"), Rect2(Vector2.ZERO, rectangle.size))
 	art.name = "StoneArrowArt"
-	node.mouse_entered.connect(func() -> void: art.modulate = Color(1.16, 1.14, 1.08))
-	node.mouse_exited.connect(func() -> void: art.modulate = Color.WHITE)
-	node.focus_entered.connect(func() -> void: art.modulate = Color(1.16, 1.14, 1.08))
-	node.focus_exited.connect(func() -> void: art.modulate = Color.WHITE)
 	node.button_down.connect(func() -> void: art.modulate = Color(0.82, 0.88, 0.82))
 	node.button_up.connect(func() -> void: art.modulate = Color.WHITE)
 	return node
@@ -87,6 +85,21 @@ static func arrow(parent: Node, rectangle: Rect2, direction: int) -> Button:
 static func icon(key: String) -> Texture2D:
 	if _icons.has(key):
 		return _icons[key]
+	if DAMAGE_INDICES.has(key):
+		var damage_icon: AtlasTexture = AtlasTexture.new()
+		damage_icon.atlas = DAMAGE_ATLAS
+		damage_icon.region = Rect2(Vector2(int(DAMAGE_INDICES[key]) * 256 + 8, 8), Vector2(240, 240))
+		damage_icon.filter_clip = true
+		_icons[key] = damage_icon
+		return damage_icon
+	if SKILL_INDICES.has(key):
+		var skill_icon: AtlasTexture = AtlasTexture.new()
+		var index: int = int(SKILL_INDICES[key])
+		skill_icon.atlas = SKILL_ATLAS
+		skill_icon.region = Rect2(Vector2(index % 3, index / 3) * 256.0 + Vector2(8, 8), Vector2(240, 240))
+		skill_icon.filter_clip = true
+		_icons[key] = skill_icon
+		return skill_icon
 	var indices: Dictionary = {"whirlwind": 0, "fireball": 1, "ice_arrow": 2, "rage": 3, "flying_kick": 4, "blood": 5, "warrior": 6, "left": 7, "right": 8}
 	var texture: Texture2D
 	if indices.has(key):

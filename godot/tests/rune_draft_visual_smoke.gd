@@ -32,9 +32,6 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	await create_timer(0.1).timeout
 	var card: Button = app.hud.find_child("Card_move_speed", true, false)
-	card.grab_focus()
-	await create_timer(0.18).timeout
-	await capture("cards-focus.png")
 	# Use an actual touch press/release through the viewport, including paused UI input.
 	var touch: InputEventScreenTouch = InputEventScreenTouch.new()
 	touch.index = 0

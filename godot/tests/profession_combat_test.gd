@@ -39,6 +39,7 @@ func near(actual: float, expected: float) -> bool:
 
 func arena(id: String) -> Arena:
 	var battle := Arena.new(1, id)
+	battle.auto_attack_enabled = false # Isolate explicit skill/passive damage from idle auto-attacks.
 	battle.stats.crit = 0.0
 	return battle
 
@@ -101,7 +102,7 @@ func _test_catalog_and_stats() -> void:
 		check(near(boosted.attack, third.attack * 1.3) and near(boosted.max_hp, third.max_hp * 1.2), id + " attack/health cards scale its own grown base")
 		check(near(boosted.armor, third.armor + 30.0), id + " armor card adds after growth")
 		check(near(boosted.attack_speed, third.attack_speed + first.attack_speed * 0.2), id + " attack-speed cards and growth share the additive bonus group")
-		check(near(boosted.move_speed, first.move_speed * 1.1) and near(boosted.move_speed_multiplier, 1.1), id + " final movement includes the profession and card")
+		check(near(boosted.move_speed, first.move_speed * 1.2) and near(boosted.move_speed_multiplier, 1.2), id + " final movement includes the profession and card")
 		var battle: Arena = arena(id)
 		battle.hero_hp -= 200.0
 		battle.award_xp(50)

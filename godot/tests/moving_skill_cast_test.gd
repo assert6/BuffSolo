@@ -23,6 +23,7 @@ func _initialize() -> void:
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	app = load("res://scenes/app/app.tscn").instantiate() as TrainingApp
+	app.visual_style = "fresh_adventure"
 	root.add_child(app)
 	await process_frame
 	app.set_physics_process(false)
@@ -39,7 +40,7 @@ func _run() -> void:
 	_test_move_during_windup()
 	_test_effect_uses_current_position()
 	_test_cancel_aim()
-	_test_basic_attack_still_cancels()
+	_test_basic_attack_survives_movement()
 	_test_interruptible_definition(false)
 	_test_interruptible_definition(true)
 	_release_inputs()
@@ -53,6 +54,7 @@ func _prepare() -> void:
 	_release_inputs()
 	app.hud.reset_modals()
 	battle.restart(1)
+	battle.auto_attack_enabled = false
 	battle.delivered.clear()
 	battle.stats.crit = 0.0
 	app.movement.reset()
@@ -163,7 +165,7 @@ func _test_cancel_aim() -> void:
 	_tick(12)
 	_check(battle.cooldowns.damage == 0.0 and _events("cast", "whirlwind").is_empty(), "system-canceled skill touch also spends no cooldown")
 
-func _test_basic_attack_still_cancels() -> void:
+func _test_basic_attack_survives_movement() -> void:
 	_prepare()
 	_key(KEY_SPACE, true)
 	_tick(1)
@@ -171,9 +173,10 @@ func _test_basic_attack_still_cancels() -> void:
 	_check(_events("attack_start", "sword").size() == 1, "stationary basic attack starts its ordinary windup")
 	_key(KEY_D, true)
 	_tick(24)
-	_check(float(target.hp) == 10000.0 and _events("attack", "sword").is_empty(), "moving during a basic attack still cancels its unlanded hit")
-	_check(_events("action_cancel").size() == 1 and battle._basic_left > 0.0, "basic cancellation retains the spent attack interval")
-	_check(app.battle_view.vfx.active_count() == 0 and app.hero._combat_visual.is_empty(), "canceled basic attack produces no strike visual and clears the pose")
+	_check(is_equal_approx(float(target.hp), 9910.0) and _events("attack", "sword").size() == 1, "moving during a basic attack preserves one real hit")
+	_check(_events("action_cancel").is_empty() and battle._basic_left > 0.0, "movement does not cancel or bypass the ordinary attack interval")
+	_check(app.battle_view.vfx.active_count() > 0 and app.hero._combat_visual == "sword", "moving basic attack produces its strike visual and combat pose")
+	_check(app.movement.position.distance_to(initial_position) > 0.2, "accepted basic attack keeps movement responsive")
 
 func _test_interruptible_definition(explicit_false: bool) -> void:
 	_prepare()

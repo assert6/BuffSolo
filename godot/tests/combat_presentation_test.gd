@@ -20,6 +20,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	var app: TrainingApp = load("res://scenes/app/app.tscn").instantiate() as TrainingApp
+	app.visual_style = "fresh_adventure"
 	root.add_child(app)
 	await process_frame
 	app.set_physics_process(false)
@@ -28,20 +29,16 @@ func _run() -> void:
 	app.hero.set_process(false)
 	app.battle_view.set_process(false)
 	app.battle_view.vfx.set_process(false)
+	app.battle.auto_attack_enabled = false
 	var target: Dictionary = app.battle._spawn("melee", 1, app.battle.hero_position + Vector2(1.6, 0), 10000.0, 0.0, 0.32, 0.9)
 	target.cooldown = 100.0
 	var initial_hp: float = float(target.hp)
 	app._attack_held = true
 	app._physics_process(1.0 / 60.0)
 	app._attack_held = false
-	app.battle.step(1.0 / 60.0, app.movement.position, Vector2.RIGHT, true, false)
-	var canceled: Array[Dictionary] = app.battle.consume_events()
-	var has_impact: bool = false
-	for event: Dictionary in canceled:
-		if event.kind in ["hit", "attack"]:
-			has_impact = true
-	_check(not has_impact and float(target.hp) == initial_hp, "moving out of windup does not emit a strike or deal damage")
-	app.hero.cancel_combat()
+	app.battle.apply_hero_stun(0.1)
+	app._physics_process(0.4)
+	_check(float(target.hp) == initial_hp and app.battle_view.vfx.active_count() == 0 and app.hero._combat_visual.is_empty(), "hard control during windup cancels the actual pose without emitting a strike or damage")
 	app.battle_view.clear()
 	app._cast_skill("damage", Vector2.ZERO)
 	app._physics_process(0.17)
@@ -72,6 +69,7 @@ func _run() -> void:
 	app.battle_view.vfx.clear()
 	_check(app.battle_view.vfx.active_count() == 0, "explicit cleanup removes a sustained hero effect")
 	var source: PveBattle = PveBattle.new()
+	source.auto_attack_enabled = false
 	source.cast("damage", Vector2.RIGHT)
 	source.step(0.17, source.hero_position, Vector2.RIGHT, false, false)
 	for event: Dictionary in source.consume_events():
@@ -82,6 +80,7 @@ func _run() -> void:
 		app.battle_view.handle_event(event)
 		_check(first_count > 0 and app.battle_view.vfx.active_count() == first_count, "routing the same cast event twice does not duplicate its visuals")
 	var expanded: PveBattle = PveBattle.new()
+	expanded.auto_attack_enabled = false
 	expanded.modifiers.counts["area"] = 2
 	expanded.modifiers.rebuild(expanded.card_definitions)
 	expanded.cast("damage", Vector2.RIGHT)

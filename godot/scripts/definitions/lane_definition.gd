@@ -3,7 +3,9 @@ extends Resource
 ## 地图视觉与移动阻挡共用定义；避免出现看不见的塔或穿过塔基。
 
 @export var pve: bool = false
-@export var walk_bounds: Rect2 = Rect2(-32.0, -4.8, 64.0, 9.6)
+const DEFAULT_WALK_BOUNDS: Rect2 = Rect2(-36.0, -4.8, 72.0, 9.6)
+
+@export var walk_bounds: Rect2 = DEFAULT_WALK_BOUNDS
 @export var spawn: Vector2 = Vector2(-5.0, 0.0)
 @export var river_x: float = 0.0
 @export var core_position: Vector2 = Vector2(-30.0, 0.0)

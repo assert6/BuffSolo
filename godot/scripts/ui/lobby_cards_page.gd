@@ -40,11 +40,9 @@ func _ready() -> void:
 	Art.put(_card_layer, self, Rect2(0, 0, 1280, 620))
 	var previous: Button = Art.arrow(self, Rect2(91, 318, 72, 82), -1)
 	previous.name = "PreviousCards"
-	previous.tooltip_text = "上一组强化卡"
 	previous.pressed.connect(browse.bind(-1))
 	var next: Button = Art.arrow(self, Rect2(1117, 318, 72, 82), 1)
 	next.name = "NextCards"
-	next.tooltip_text = "下一组强化卡"
 	next.pressed.connect(browse.bind(1))
 	_rebuild_cards()
 
@@ -61,6 +59,7 @@ func page_count() -> int:
 func visible_cards() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var start: int = page_index * CARDS_PER_PAGE
+	# The lobby explains all builds using generic slot names; only battle drafts resolve skills.
 	for index: int in range(start, mini(start + CARDS_PER_PAGE, _definitions.size())):
 		result.append(_definitions[index].duplicate(true))
 	return result
@@ -111,7 +110,6 @@ func _rebuild_cards() -> void:
 		card.focus_mode = Control.FOCUS_NONE
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.mouse_default_cursor_shape = Control.CURSOR_ARROW
-		card.tooltip_text = ""
 		_card_layer.add_child(card)
 		card.set_process(false)
 		_cards.append(card)

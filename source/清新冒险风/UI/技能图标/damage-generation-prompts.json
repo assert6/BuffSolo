@@ -1,0 +1,31 @@
+{
+  "mode": "built-in image_gen",
+  "date": "2026-11-04",
+  "prompts": {
+    "chain_lightning": "Use case: stylized-concept. Asset type: one transparent fantasy RPG skill icon for a mobile game. Style: polished chunky faceted 3D hand-painted fantasy adventure icon, saturated jewel colors, crisp beveled edges, bright warm top-left lighting, clear at 64 pixels. A single large readable centered symbol occupies about 76% of a square canvas with generous transparent margin. Match the cheerful illustrated sword/fireball/ice icon aesthetic visible in this conversation. Genuine transparent background. No frame, no tile, no panel, no lettering, no labels, no watermark, no scene, no dark background. Restrained clean sparks, no huge diffuse glow. Subject: chain lightning, a bold electric blue and violet zigzag thunderbolt branching through three small luminous crystal nodes along a diagonal. Bright near-white bevel highlights and cobalt blue sides. Convey electricity hopping between distinct targets with one coherent compact silhouette.",
+    "plague": "Use case: stylized-concept. Asset type: one transparent fantasy RPG skill icon for a mobile game. Style: polished chunky faceted 3D hand-painted fantasy adventure icon, saturated jewel colors, crisp beveled edges, bright warm top-left lighting, clear at 64 pixels. A single large readable centered symbol occupies about 76% of a square canvas with generous transparent margin. Match the cheerful illustrated sword/fireball/ice icon aesthetic visible in this conversation. Genuine transparent background. No frame, no tile, no panel, no lettering, no labels, no watermark, no scene, no dark background. Restrained clean sparks, no huge diffuse glow. Subject: a vivid emerald poisonous cloud rising from a small swirling toxic pool, three chunky round bubbles and a clear stylized green skull-shaped vapor in the center. Friendly fantasy magical poison, no gore, no horror. Acid lime highlights, deep emerald faceted shading, a few purple accents. Compact bold readable silhouette.",
+    "earth_slash": "Use case: stylized-concept. Asset type: one transparent fantasy RPG skill icon for a mobile game. Style: polished chunky faceted 3D hand-painted fantasy adventure icon, saturated jewel colors, crisp beveled edges, bright warm top-left lighting, clear at 64 pixels. A single large readable centered symbol occupies about 76% of a square canvas with generous transparent margin. Match the cheerful illustrated sword/fireball/ice icon aesthetic visible in this conversation. Genuine transparent background. No frame, no tile, no panel, no lettering, no labels, no watermark, no scene, no dark background. Restrained clean sparks, no huge diffuse glow. Subject: a golden sword striking into a fan of cracked earth, three chunky brown stone shards erupt outwards along glowing amber fissures. Short steel blue blade and gold hilt, orange impact arc. Show forward cone shockwave and broken ground in a compact single symbol, avoid background terrain."
+  },
+  "images": [
+    {
+      "id": "chain_lightning",
+      "source": "/Users/a10982/.codex/generated_images/01a1a096-87f8-7f42-9d32-3be80a7596c9/exec-72320000-c8ec-4569-a760-b24d2c5388be.png"
+    },
+    {
+      "id": "plague",
+      "source": "/Users/a10982/.codex/generated_images/01a1a096-87f8-7f42-9d32-3be80a7596c9/exec-268f09f8-3535-4784-be2b-694922fabdc8.png"
+    },
+    {
+      "id": "earth_slash",
+      "source": "/Users/a10982/.codex/generated_images/01a1a096-87f8-7f42-9d32-3be80a7596c9/exec-4e69089d-c535-4f9b-9943-263dfe60989e.png"
+    }
+  ],
+  "runtime": {
+    "file": "godot/assets/ui/skills/damage-icons.webp",
+    "columns": 3,
+    "rows": 1,
+    "cell": 256,
+    "gutter": 8,
+    "quality": 0.9
+  }
+}

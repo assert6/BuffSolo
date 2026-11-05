@@ -39,7 +39,6 @@ var _motion_active: bool = true
 var _detail: Control
 var _future_icon: TextureRect
 var _future_note: Label
-var _name_label: Label
 
 
 func _ready() -> void:
@@ -54,15 +53,11 @@ func _ready() -> void:
 	_future_icon.name = "ProfessionFutureIcon"
 	_future_note = Art.label(self, "职业预览 · 尚未开放", Rect2(230, 487, 405, 40), 21, Art.INK, true)
 	_future_note.name = "ProfessionPreviewNote"
-	Art.picture(self, LobbyRuneArt.bar(), Rect2(304, 552, 258, 62))
-	_name_label = Art.label(self, "战士", Rect2(324, 559, 218, 47), 33, Art.INK, true)
 	var previous: Button = Art.arrow(self, Rect2(91, 320, 72, 82), -1)
 	previous.name = "PreviousProfessionButton"
-	previous.tooltip_text = "查看上一个职业"
 	previous.pressed.connect(browse.bind(-1))
 	var next: Button = Art.arrow(self, Rect2(678, 320, 72, 82), 1)
 	next.name = "NextProfessionButton"
-	next.tooltip_text = "查看下一个职业"
 	next.pressed.connect(browse.bind(1))
 	for index: int in range(PROFESSIONS.size()):
 		if str(PROFESSIONS[index].id) == selected_profession:
@@ -103,7 +98,6 @@ func _refresh() -> void:
 	_future_icon.visible = not has_model
 	_future_note.hide()
 	_future_icon.texture = Art.icon(str(profession.icon))
-	_name_label.text = str(profession.name)
 	if is_instance_valid(_detail):
 		remove_child(_detail)
 		_detail.queue_free()
@@ -128,7 +122,6 @@ func _refresh() -> void:
 	description.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	description.text = str(profession.description)
 	description.size = Vector2(352, 80)
-	_detail.tooltip_text = str(rules.passive_description)
 	_refresh_motion()
 	if selected_profession != preview_profession:
 		selected_profession = preview_profession

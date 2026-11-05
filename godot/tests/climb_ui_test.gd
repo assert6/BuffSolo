@@ -29,6 +29,28 @@ func run() -> void:
 	hud.update_battle({"floor_number": 3, "hero_hp": 600.0, "max_hp": 1200.0, "core_hp": 1000, "core_max_hp": 2000, "level": 2, "skill_info": {"damage": {"name": "旋风斩", "cooldown": 0.0}}})
 	check(hud.hero_health_bar.current_health == 600.0, "Snapshot HP not shown")
 	check(hud.find_child("HealthPreviewSlider", true, false) == null, "Live battle must not expose HP cheat")
+	hud.update_battle({"level": 2, "xp": 15, "xp_needed": 30})
+	check(hud.hero_health_bar._level_label.text == "2" and is_equal_approx(hud.hero_health_bar.experience_ratio, 0.5), "Badge shows actual level and half-filled experience")
+	hud.update_battle({"level": 3, "xp": 5, "xp_needed": 40})
+	check(hud.hero_health_bar._level_label.text == "3" and is_equal_approx(hud.hero_health_bar.experience_ratio, 0.125), "Level-up ring uses leftover XP and the new threshold")
+	hud.update_battle({"level": 12, "level_cap": 12, "xp": 999, "xp_needed": 130})
+	check(is_equal_approx(hud.hero_health_bar.experience_ratio, 1.0), "Max-level badge remains full with overflow XP")
+	hud.update_battle({"level": 1, "xp": 0, "xp_needed": 20, "respawn_left": 3.0})
+	check(is_zero_approx(hud.hero_health_bar.experience_ratio) and hud._respawn_label.visible, "Reset clears experience and death still shows respawn countdown")
+	hud.update_battle({"level": 1, "xp": 0, "xp_needed": 20})
+	check(not hud._respawn_label.visible and hud._respawn_label.text.is_empty(), "Living hero has no old top-left progression text")
+	var camera: Camera3D = Camera3D.new()
+	root.add_child(camera)
+	camera.position = Vector3(0, 4, 8)
+	camera.look_at(Vector3.ZERO)
+	var head: Vector3 = Vector3(1, 2, 0)
+	for ui_scale: float in [1.0, 0.8]:
+		hud.scale = Vector2.ONE * ui_scale
+		hud.hero_health_bar.follow_world_point(camera, head)
+		var group_center: Vector2 = hud.hero_health_bar.get_global_transform_with_canvas() * HeroHealthBar.VISUAL_BOUNDS.get_center()
+		check(absf(group_center.x - camera.unproject_position(head).x) < 1.0, "Experience badge and health strip stay centered as a whole over the head")
+	hud.scale = Vector2.ONE
+	camera.queue_free()
 	var button: BattleSkillButton = hud._skill_buttons.damage
 	var press: InputEventScreenTouch = InputEventScreenTouch.new()
 	press.index = 2

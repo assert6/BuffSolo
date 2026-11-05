@@ -4,11 +4,13 @@ extends Control
 
 signal closed
 signal profession_selected(id: String)
+signal loadout_selected(loadout: Dictionary)
 
 const Art = preload("res://scripts/ui/lobby_page_art.gd")
-const TITLES: Dictionary = {&"class": "职业选择", &"skills": "技能选择", &"cards": "强化图鉴"}
+const TITLES: Dictionary = {&"class": "职业选择", &"skills": "技能选择", &"cards": "强化卡"}
 var active_section: StringName = &"class"
 var selected_profession: String = "warrior"
+var selected_loadout: Dictionary = BattleCatalog.warrior_loadout()
 var content: Control
 var _pages: Dictionary = {}
 var _title: Label
@@ -16,6 +18,7 @@ var _nav: Dictionary = {}
 var _motion_active: bool = true
 
 func _ready() -> void:
+	selected_loadout = BattleCatalog.sanitize_loadout(selected_loadout)
 	name = "LobbyPages"
 	size = Vector2(1280, 720)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -39,18 +42,18 @@ func _build_shared_shell() -> void:
 	var navigation: Control = Control.new()
 	navigation.name = "PageNavigation"
 	navigation.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Art.put(navigation, self, Rect2(175, 630, 930, 76))
-	var background: TextureRect = Art.picture(navigation, LobbyRuneArt.bar(), Rect2(0, 0, 930, 76))
+	Art.put(navigation, self, Rect2(175, 610, 930, 96))
+	var background: TextureRect = Art.picture(navigation, LobbyRuneArt.bar(), Rect2(0, 0, 930, 96))
 	background.stretch_mode = TextureRect.STRETCH_SCALE
 	background.name = "NavigationPlate"
 	var keys: Array[StringName] = [&"class", &"skills", &"cards"]
-	var captions: Array[String] = ["职业", "技能", "强化图鉴"]
+	var captions: Array[String] = ["职业", "技能", "强化卡"]
 	for index: int in range(3):
 		var key: StringName = keys[index]
-		var button: Button = Art.button(navigation, "", Rect2(18 + index * 302, 7, 290, 62))
+		var button: Button = Art.button(navigation, "", Rect2(18 + index * 302, 7, 290, 82))
 		button.name = "PageNav_" + key
-		Art.picture(button, LobbyRuneArt.icon(index), Rect2(41 if index < 2 else 20, 6, 50, 50))
-		Art.label(button, captions[index], Rect2(99 if index < 2 else 77, 5, 195, 52), 29, Art.INK)
+		Art.picture(button, LobbyRuneArt.icon(index), Rect2(41 if index < 2 else 20, 16, 50, 50))
+		Art.label(button, captions[index], Rect2(99 if index < 2 else 77, 15, 195, 52), 29, Art.INK)
 		button.pressed.connect(show_section.bind(key))
 		_nav[key] = button
 
@@ -73,6 +76,8 @@ func show_section(section: StringName) -> void:
 			&"skills":
 				page = LobbySkillsPage.new()
 				page.profession_id = selected_profession
+				page.selected_loadout = selected_loadout.duplicate(true)
+				page.loadout_selected.connect(set_loadout)
 			&"cards": page = LobbyCardsPage.new()
 		Art.put(page, self, Rect2(0, 0, 1280, 620))
 		# Content is always behind the shared chrome and cannot cover its input.
@@ -84,8 +89,15 @@ func show_section(section: StringName) -> void:
 	_title.text = TITLES[section]
 	for key: StringName in _nav:
 		var button: Button = _nav[key]
-		for state: String in ["normal", "hover", "pressed", "focus"]:
-			button.add_theme_stylebox_override(state, LobbyRuneArt.style(LobbyRuneArt.bar(key == section), Color(1.12, 1.10, 1.04) if state in ["hover", "focus"] else Color.WHITE))
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			button.add_theme_stylebox_override(state, LobbyRuneArt.style(LobbyRuneArt.bar(key == section), Color(0.8, 0.9, 0.85) if state in ["pressed", "hover_pressed"] else Color.WHITE))
+
+func show_skill_slot(slot: String) -> void:
+	if slot not in ["damage", "buff", "mobility"]:
+		return
+	show_section(&"skills")
+	if content is LobbySkillsPage:
+		content.select_slot(slot, true)
 
 func set_profession(id: String) -> void:
 	if not ProfessionCatalog.is_available(id) or selected_profession == id:
@@ -96,6 +108,15 @@ func set_profession(id: String) -> void:
 	if _pages.has(&"skills"):
 		_pages[&"skills"].set_profession(id)
 	profession_selected.emit(id)
+
+func set_loadout(value: Dictionary) -> void:
+	var sanitized: Dictionary = BattleCatalog.sanitize_loadout(value)
+	if selected_loadout == sanitized:
+		return
+	selected_loadout = sanitized
+	if _pages.has(&"skills"):
+		_pages[&"skills"].set_loadout(selected_loadout)
+	loadout_selected.emit(selected_loadout.duplicate(true))
 
 func set_motion_active(active: bool) -> void:
 	_motion_active = active

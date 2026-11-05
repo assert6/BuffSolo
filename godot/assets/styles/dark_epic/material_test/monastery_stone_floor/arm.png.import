@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckc6t1qtekf5h"
 path.s3tc="res://.godot/imported/arm.png-8248a73af5610361d2a0aa5cdfaa4d2f.s3tc.ctex"
+path.etc2="res://.godot/imported/arm.png-8248a73af5610361d2a0aa5cdfaa4d2f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/styles/dark_epic/material_test/monastery_stone_floor/arm.png"
-dest_files=["res://.godot/imported/arm.png-8248a73af5610361d2a0aa5cdfaa4d2f.s3tc.ctex"]
+dest_files=["res://.godot/imported/arm.png-8248a73af5610361d2a0aa5cdfaa4d2f.s3tc.ctex", "res://.godot/imported/arm.png-8248a73af5610361d2a0aa5cdfaa4d2f.etc2.ctex"]
 
 [params]
 

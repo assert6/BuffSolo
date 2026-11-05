@@ -108,6 +108,23 @@ func apply_combat_pose(visual: String, phase: float, strength: float = 1.0) -> v
 	var blade_direction: Vector3 = Vector3.ZERO
 	var blade_weight: float = 0.0
 	match visual:
+		"spell_cast_ready", "spell_cast":
+			var cast: float = (smoothstep(0.0, 0.7, p) if visual.ends_with("ready") else 1.0 - smoothstep(0.12, 1.0, p)) * weight
+			_combat_rotate("chest", -0.14 * cast, Vector3.UP)
+			_combat_aim("upperarm.r", "lowerarm.r", Vector3(-0.25, 0.2, 1.0), cast)
+			_combat_aim("lowerarm.r", "wrist.r", Vector3(0.10, 0.15, 1.0), cast)
+			_combat_rotate("upperarm.l", -0.45 * cast, Vector3.RIGHT)
+			_combat_rotate("lowerarm.l", -0.65 * cast, Vector3.RIGHT)
+		"earth_slash_ready", "earth_slash":
+			var strike: float = (smoothstep(0.0, 1.0, p) if visual.ends_with("ready") else 1.0 - smoothstep(0.2, 1.0, p)) * weight
+			var raised: bool = visual.ends_with("ready")
+			_combat_rotate("upperarm.r", (-2.1 if raised else -0.8) * strike, Vector3.RIGHT)
+			_combat_rotate("upperarm.l", (-1.8 if raised else -0.65) * strike, Vector3.RIGHT)
+			_combat_rotate("lowerarm.r", -0.45 * strike, Vector3.RIGHT)
+			_combat_rotate("lowerarm.l", -0.5 * strike, Vector3.RIGHT)
+			_combat_rotate("chest", (-0.16 if raised else 0.3) * strike, Vector3.RIGHT)
+			_combat_rotate("upperleg.r", -0.3 * strike, Vector3.RIGHT)
+			_combat_rotate("lowerleg.r", 0.45 * strike, Vector3.RIGHT)
 		"magic_shot_ready", "magic_shot":
 			var aim: float = smoothstep(0.0, 0.22, p) if visual.ends_with("ready") else 1.0 - smoothstep(0.0, 1.0, p)
 			var release: float = smoothstep(0.22, 0.4, p) if visual.ends_with("ready") else 1.0
@@ -172,6 +189,29 @@ func apply_combat_pose(visual: String, phase: float, strength: float = 1.0) -> v
 			_combat_rotate("lowerleg.l", -0.7 * kick, Vector3.RIGHT)
 			_combat_rotate("upperarm.r", 0.5 * kick, Vector3.RIGHT)
 			_combat_rotate("upperarm.l", -0.65 * kick, Vector3.RIGHT)
+		"blink":
+			var settle: float = sin(PI * p) * weight
+			_combat_rotate("chest", 0.16 * settle, Vector3.RIGHT)
+			_combat_rotate("upperleg.l", -0.25 * settle, Vector3.RIGHT)
+			_combat_rotate("upperleg.r", -0.25 * settle, Vector3.RIGHT)
+			_combat_rotate("lowerleg.l", 0.38 * settle, Vector3.RIGHT)
+			_combat_rotate("lowerleg.r", 0.38 * settle, Vector3.RIGHT)
+		"leap_strike":
+			var tuck: float = sin(PI * p) * weight
+			_combat_rotate("upperleg.r", -0.85 * tuck, Vector3.RIGHT)
+			_combat_rotate("upperleg.l", -0.7 * tuck, Vector3.RIGHT)
+			_combat_rotate("lowerleg.r", 1.2 * tuck, Vector3.RIGHT)
+			_combat_rotate("lowerleg.l", 1.05 * tuck, Vector3.RIGHT)
+			_combat_rotate("upperarm.r", -0.75 * tuck, Vector3.RIGHT)
+			_combat_rotate("upperarm.l", -0.65 * tuck, Vector3.RIGHT)
+			_combat_rotate("chest", 0.12 * tuck, Vector3.RIGHT)
+		"leap_land":
+			var brace: float = sin(PI * p) * weight
+			_combat_rotate("upperleg.r", -0.6 * brace, Vector3.RIGHT)
+			_combat_rotate("upperleg.l", -0.55 * brace, Vector3.RIGHT)
+			_combat_rotate("lowerleg.r", 0.95 * brace, Vector3.RIGHT)
+			_combat_rotate("lowerleg.l", 0.85 * brace, Vector3.RIGHT)
+			_combat_rotate("chest", 0.22 * brace, Vector3.RIGHT)
 
 	if blade_weight > 0.0:
 		# The verified sword mesh's long axis is handslot local +Y.

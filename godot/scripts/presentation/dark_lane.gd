@@ -68,7 +68,7 @@ func _build_road(definition: LaneDefinition, material_test: bool) -> void:
 			stone_arm = test_stone.ao_texture
 			stone_tile_meters = 1.0 / test_stone.uv1_scale.x
 	var shader: Shader = load(ASSETS + "continuous_road.gdshader") as Shader
-	for limits: Vector2 in [Vector2(-35.0, definition.river_x - 2.8), Vector2(definition.river_x + 2.8, 35.0)]:
+	for limits: Vector2 in [Vector2(definition.walk_bounds.position.x - 3.0, definition.river_x - 2.8), Vector2(definition.river_x + 2.8, definition.walk_bounds.end.x + 3.0)]:
 		var material: ShaderMaterial = ShaderMaterial.new()
 		material.shader = shader
 		material.set_shader_parameter("stone_texture", stone)

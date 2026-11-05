@@ -61,6 +61,8 @@ func _test_profession(id: String) -> void:
 			break
 		_press(professions, "NextProfessionButton")
 	_check(professions.selected_profession == id and home.selected_profession == id and pages.selected_profession == id, id + ": the actual profession arrow immediately updates the selected character")
+	_check(home._profession_label.text == str(ProfessionCatalog.definition(id).name), id + ": the home profession label follows selection")
+	_check(_home_skill_icons_match(home), id + ": home skill icons show the equipped damage, buff and mobility skills")
 	_check(professions.presentation.profession_id == id and professions.presentation.knight.actor.model.scene_file_path.ends_with(str(EXPECTED[id].model)), id + ": profession selection displays the matching model")
 	_press(pages, "CloseLobbyModalButton")
 	_check(home.presentation.profession_id == id and home.presentation.knight.actor.character_id == id, id + ": returning to the home shows the selected model")
@@ -78,6 +80,8 @@ func _test_profession(id: String) -> void:
 	_press(skills, "NextSkill")
 	_check(str(skills.current_preview().id) != "whirlwind", id + ": future active skills can still be browsed")
 	home.close_modal()
+	_check(_home_skill_icons_match(home), id + ": browsing an available skill updates the equipped home icon")
+	var equipped_loadout: Dictionary = home.selected_loadout.duplicate(true)
 	home.enter_training()
 	await process_frame
 	await process_frame
@@ -96,12 +100,12 @@ func _test_profession(id: String) -> void:
 	for stat: String in ["max_hp", "attack", "armor", "attack_speed", "move_speed", "basic_range"]:
 		_check(is_equal_approx(float(app.battle.stats.get(stat, -1.0)), float(EXPECTED[id][stat])), "%s: live %s uses the profession's design value" % [id, stat])
 	_check(is_equal_approx(app.battle.max_hp, float(EXPECTED[id].max_hp)) and is_equal_approx(app.runtime_settings.move_speed, float(EXPECTED[id].move_speed)), id + ": real health and movement configuration use profession attributes")
-	_check(app.battle.loadout == BattleCatalog.warrior_loadout() and app.battle.effective_skill("damage").id == "whirlwind" and app.battle.effective_skill("buff").id == "rage" and app.battle.effective_skill("mobility").id == "flying_kick", id + ": future skill browsing never replaces the three current active skills")
+	_check(app.battle.loadout == equipped_loadout and app.battle.effective_skill("damage").id == equipped_loadout.damage and app.battle.effective_skill("buff").id == equipped_loadout.buff and app.battle.effective_skill("mobility").id == equipped_loadout.mobility, id + ": the selected skills enter combat")
 	_check(app.battle.modifiers.counts.is_empty() and app.battle.level == 1, id + ": new battle starts without borrowed progression or catalog rewards")
-	_check(app.hud._progress_label.text.begins_with("%s Lv.1" % definition.name), id + ": the live HUD names the actual selected profession")
-	_check(app.hud.hero_health_bar._title_label.text == "%s Lv. 1" % definition.name, id + ": the overhead health bar names the actual selected profession")
+	_check(app.hud.hero_health_bar._profession_id == id, id + ": overhead health tracks the selected profession")
+	_check(app.hud.hero_health_bar._level_label.text == "1", id + ": the overhead badge shows the starting level")
 	app.hud.hero_health_bar.set_level(2)
-	_check(app.hud.hero_health_bar._title_label.text == "%s Lv. 2" % definition.name, id + ": the legacy single-argument level update preserves its profession")
+	_check(app.hud.hero_health_bar._level_label.text == "2" and app.hud.hero_health_bar._profession_id == id, id + ": single-argument level updates preserve the profession")
 	app.hud.update_battle(app.battle.snapshot())
 
 	# A genuine result button resets run state while retaining the selected profession.
@@ -123,7 +127,11 @@ func _test_profession(id: String) -> void:
 	_check(app.floor_number == 2 and app.battle.floor_number == 2 and app.battle.profession_id == id and app.battle.level == 1 and app.battle.modifiers.counts.is_empty() and is_equal_approx(app.battle.max_hp, float(EXPECTED[id].max_hp)), id + ": the next floor retains profession attributes without carrying run upgrades")
 	_check(_matching_model(app, id), id + ": next-floor reset retains the selected model")
 	_check(_matching_labels(app, str(definition.name), 1), id + ": next floor retains the profession on HUD and overhead labels")
-	app.hud.toggle_pause()
+	_press(app.hud, "BattlePauseButton")
+	_check(paused and app.hud._manual_pause, id + ": the battle pause button opens the pause menu")
+	_press_text(app.hud, "重试本层")
+	_check(not paused and app.floor_number == 2 and app.battle.result.is_empty(), id + ": retry remains available from the pause menu")
+	_press(app.hud, "BattlePauseButton")
 	_press(app.hud, "ReturnHomeButton")
 	await process_frame
 	await process_frame
@@ -133,6 +141,8 @@ func _test_profession(id: String) -> void:
 		returned.set_process(false)
 		returned.set_motion_enabled(false)
 		_check(returned.selected_profession == id and shell.selected_profession == id and returned.presentation.profession_id == id and returned.presentation.knight.actor.character_id == id, id + ": returning from combat retains the profession and matching home model")
+		_check(returned._profession_label.text == str(definition.name), id + ": returning from combat shows the selected profession on the home label")
+		_check(_home_skill_icons_match(returned), id + ": returning from combat restores the equipped skill icons")
 		returned.open_info(&"class")
 		var selected: LobbyProfessionPage = (returned.modal as LobbyPages).content as LobbyProfessionPage
 		_check(selected.selected_profession == id and selected.preview_profession == id, id + ": the profession page also retains selection after a complete battle lifecycle")
@@ -145,8 +155,17 @@ func _matching_model(app: TrainingApp, id: String) -> bool:
 	return app.hero.profession_id == id and is_instance_valid(app.hero._kaykit) and app.hero._kaykit.character_id == id and app.hero._kaykit.model.scene_file_path.ends_with(str(EXPECTED[id].model))
 
 
+func _home_skill_icons_match(home: HomeLobby) -> bool:
+	for slot: String in ["damage", "buff", "mobility"]:
+		var skill: Dictionary = LobbySkillCatalog.current_slot(slot, home.selected_profession, home.selected_loadout)
+		var icon: TextureRect = home._skill_icons.get(slot) as TextureRect
+		if not is_instance_valid(icon) or icon.texture != LobbyPageArt.icon(str(skill.icon)):
+			return false
+	return true
+
+
 func _matching_labels(app: TrainingApp, profession_name: String, level: int) -> bool:
-	return app.hud._progress_label.text.begins_with("%s Lv.%d" % [profession_name, level]) and app.hud.hero_health_bar._title_label.text == "%s Lv. %d" % [profession_name, level]
+	return ProfessionCatalog.definition(app.hud.hero_health_bar._profession_id).name == profession_name and app.hud.hero_health_bar._level_label.text == str(level)
 
 
 func _press(parent: Node, node_name: String) -> void:

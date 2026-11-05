@@ -14,6 +14,7 @@ func check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	var app: TrainingApp = load("res://scenes/app/app.tscn").instantiate()
+	app.visual_style = "fresh_adventure"
 	root.add_child(app)
 	await process_frame
 	app.set_physics_process(false)

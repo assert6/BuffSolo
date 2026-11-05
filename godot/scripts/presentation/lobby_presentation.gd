@@ -8,7 +8,6 @@ var viewport: SubViewport
 var knight: LobbyKnight
 var image: TextureRect
 var profession_id: String = "warrior"
-var _hit: Button
 
 
 func _ready() -> void:
@@ -61,15 +60,12 @@ func _ready() -> void:
 	hit.name = "LobbyHeroButton"
 	hit.flat = true
 	hit.focus_mode = Control.FOCUS_NONE
-	hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	hit.tooltip_text = "点一下，和战士打个招呼"
-	for state: String in ["normal", "hover", "pressed", "focus"]:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		hit.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	add_child(hit)
 	hit.position = Vector2(100, 55)
 	hit.size = Vector2(320, 370)
 	hit.pressed.connect(func() -> void: hero_pressed.emit())
-	_hit = hit
 	show_profession(profession_id)
 
 
@@ -83,9 +79,6 @@ func show_profession(id: String) -> void:
 	profession_id = id
 	if is_instance_valid(knight):
 		knight.show_profession(id)
-	if is_instance_valid(_hit):
-		var titles: Dictionary = {"warrior": "战士", "mage": "法师", "assassin": "刺客", "archer": "射手"}
-		_hit.tooltip_text = "点一下，和%s打个招呼" % titles[id]
 	if is_instance_valid(viewport):
 		# Refresh a new model even when the motion preference has frozen this viewport.
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE

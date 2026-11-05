@@ -2,6 +2,8 @@ class_name LobbySkillsPage
 extends Control
 ## A browsable skill carousel: profession passive plus the three current active skills.
 
+signal loadout_selected(loadout: Dictionary)
+
 const Catalog = preload("res://scripts/ui/lobby_skill_catalog.gd")
 const Art = preload("res://scripts/ui/lobby_page_art.gd")
 const GoldOutline: Shader = preload("res://assets/shaders/lobby_stone_gold_outline.gdshader")
@@ -11,6 +13,7 @@ const MUTED: Color = Color("d6dfb8")
 
 var active_slot: String = "damage"
 var profession_id: String = "warrior"
+var selected_loadout: Dictionary = BattleCatalog.warrior_loadout()
 var preview_index: int = 0
 var _items: Array[Dictionary] = []
 var _carousel: Control
@@ -25,6 +28,8 @@ var _slot_buttons: Dictionary = {}
 var _slot_indices: Dictionary = {"passive": 0, "damage": 0, "buff": 0, "mobility": 0}
 
 func _ready() -> void:
+	selected_loadout = BattleCatalog.sanitize_loadout(selected_loadout)
+	_sync_equipped_indices()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name = "LobbySkillsPage"
 	_carousel = Control.new()
@@ -50,17 +55,38 @@ func set_profession(id: String) -> void:
 	if is_node_ready():
 		_rebuild()
 
+func set_loadout(value: Dictionary) -> void:
+	var sanitized: Dictionary = BattleCatalog.sanitize_loadout(value)
+	if selected_loadout == sanitized:
+		return
+	selected_loadout = sanitized
+	_sync_equipped_indices()
+	if is_node_ready():
+		_rebuild()
+
+func _sync_equipped_indices() -> void:
+	for slot: String in ["damage", "buff", "mobility"]:
+		var items: Array[Dictionary] = Catalog.slot_items(slot, profession_id, selected_loadout)
+		for index: int in range(items.size()):
+			if str(items[index].id) == str(selected_loadout[slot]):
+				_slot_indices[slot] = index
+				if active_slot == slot:
+					preview_index = index
+				break
+
 func advance(delta: float) -> void:
 	if not _motion_active or not is_visible_in_tree():
 		return
 	_transition = minf(1.0, _transition + maxf(0.0, delta) * 5.5)
 	_apply_motion()
 
-func select_slot(slot: String) -> void:
+func select_slot(slot: String, show_equipped: bool = false) -> void:
 	if slot not in ["passive", "damage", "buff", "mobility"]:
 		return
 	_slot_indices[active_slot] = preview_index
 	active_slot = slot
+	if show_equipped:
+		_sync_equipped_indices()
 	preview_index = int(_slot_indices.get(slot, 0))
 	_transition = 0.0 if _motion_active else 1.0
 	_transition_direction = 1
@@ -73,13 +99,28 @@ func browse(direction: int) -> void:
 	_slot_indices[active_slot] = preview_index
 	_transition = 0.0 if _motion_active else 1.0
 	_transition_direction = direction
+	_apply_preview_selection()
 	_rebuild_carousel()
+	_rebuild_slots()
+
+func _apply_preview_selection() -> void:
+	# Implemented choices apply immediately; future carousel items stay read-only.
+	if active_slot not in ["damage", "buff", "mobility"] or bool(_items[preview_index].get("preview", true)):
+		return
+	var candidate: Dictionary = selected_loadout.duplicate(true)
+	candidate[active_slot] = str(_items[preview_index].id)
+	candidate = BattleCatalog.sanitize_loadout(candidate)
+	if candidate == selected_loadout:
+		return
+	selected_loadout = candidate
+	_items = Catalog.slot_items(active_slot, profession_id, selected_loadout)
+	loadout_selected.emit(selected_loadout.duplicate(true))
 
 func current_preview() -> Dictionary:
 	return _items[preview_index].duplicate(true) if not _items.is_empty() else {}
 
 func _rebuild() -> void:
-	_items = Catalog.slot_items(active_slot, profession_id)
+	_items = Catalog.slot_items(active_slot, profession_id, selected_loadout)
 	preview_index = posmod(preview_index, _items.size())
 	_rebuild_carousel()
 	_rebuild_slots()
@@ -88,12 +129,10 @@ func _rebuild_carousel() -> void:
 	_clear_children(_carousel)
 	var previous: Button = Art.arrow(_carousel, Rect2(89, 263, 69, 78), -1)
 	previous.name = "PreviousSkill"
-	previous.tooltip_text = "上一个技能"
 	previous.disabled = _items.size() <= 1
 	previous.pressed.connect(func() -> void: browse(-1))
 	var next: Button = Art.arrow(_carousel, Rect2(1122, 263, 69, 78), 1)
 	next.name = "NextSkill"
-	next.tooltip_text = "下一个技能"
 	next.disabled = _items.size() <= 1
 	next.pressed.connect(func() -> void: browse(1))
 	_center = _detail_card(_items[preview_index])
@@ -154,10 +193,8 @@ func _preview_card(item: Dictionary, rectangle: Rect2, direction: int) -> Contro
 	var target: Button = Button.new()
 	target.flat = true
 	target.focus_mode = Control.FOCUS_NONE
-	target.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	target.tooltip_text = "查看" + str(item.name)
 	var empty: StyleBoxEmpty = StyleBoxEmpty.new()
-	for state: String in ["normal", "hover", "pressed", "focus"]:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		target.add_theme_stylebox_override(state, empty)
 	Art.put(target, panel, Rect2(0, 0, rectangle.size.x, rectangle.size.y))
 	target.pressed.connect(func() -> void: browse(direction))
@@ -174,11 +211,10 @@ func _rebuild_slots() -> void:
 	]
 	for index: int in range(definitions.size()):
 		var slot: String = definitions[index].slot
-		var current: Dictionary = Catalog.current_slot(slot, profession_id)
+		var current: Dictionary = Catalog.current_slot(slot, profession_id, selected_loadout)
 		var rectangle: Rect2 = Rect2(238 + index * 209, 493, 188, 88)
 		var button: Button = Art.button(_slots, "", rectangle, slot == active_slot)
 		button.name = "SkillSlot" + slot.capitalize()
-		button.tooltip_text = str(definitions[index].label) + "技能"
 		button.pressed.connect(func() -> void: select_slot(slot))
 		Art.picture(button, _texture(current), Rect2(4, 6, 76, 76))
 		Art.label(button, str(definitions[index].label), Rect2(82, 7, 99, 27), 20, CREAM, true)

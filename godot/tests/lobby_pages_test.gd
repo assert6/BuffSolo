@@ -1,5 +1,5 @@
 extends SceneTree
-## Real profession selection alongside read-only skill previews and card browsing.
+## Real profession/buff selection alongside future skill previews and card browsing.
 
 var checks: int = 0
 var failures: int = 0
@@ -89,6 +89,7 @@ func _run() -> void:
 	((home.modal as LobbyPages).content as LobbyProfessionPage).show_profession("mage")
 	home.close_modal()
 	_check(home.selected_profession == "mage" and home.presentation.profession_id == "mage" and home.presentation.knight.actor.character_id == "mage", "Returning from profession selection updates the actual home character")
+	var selected_loadout: Dictionary = home.selected_loadout.duplicate(true)
 	home.set_motion_enabled(false)
 	home.enter_training()
 	await process_frame
@@ -98,7 +99,7 @@ func _run() -> void:
 	if app != null:
 		app.set_physics_process(false)
 		app.set_process(false)
-		_check(app.profession_id == "mage" and app.battle.profession_id == "mage" and app.battle.loadout == loadout_before and is_equal_approx(app.battle.max_hp, 850.0) and is_equal_approx(float(app.battle.stats.attack), 95.0), "Selected mage enters combat with its own attributes and the current three active skills")
+		_check(app.profession_id == "mage" and app.battle.profession_id == "mage" and app.battle.loadout == selected_loadout and app.battle.loadout.buff == "shield" and is_equal_approx(app.battle.max_hp, 850.0) and is_equal_approx(float(app.battle.stats.attack), 95.0), "Selected mage enters combat with its own attributes and the selected buff")
 		_check(app.battle.modifiers.counts.is_empty() and app.battle.draft_options.is_empty() and app.battle.level == 1, "Catalog card presses grant no upgrades, levels or pending draft to the battle")
 	shell.queue_free()
 	await process_frame
@@ -114,6 +115,8 @@ func _test_cards(home: HomeLobby, pages: LobbyPages) -> void:
 		return
 	var first: Array[String] = _card_ids(cards)
 	_check(first == ["basic_damage", "move_speed", "mobility_haste"], "The first catalog group matches the approved sword, boots and dash cards")
+	_check("位移技能冷却缩短30%" in "".join(_label_texts(cards)).replace(" ", ""), "Lobby cards display generic skill categories")
+	_check("飞踢冷却缩短30%" not in "".join(_label_texts(cards)).replace(" ", ""), "Lobby card descriptions do not resolve equipped skill names")
 	var expected: Dictionary = {}
 	for definition: Dictionary in BattleCatalog.cards():
 		expected[str(definition.id)] = str(definition.description)
@@ -205,16 +208,15 @@ func _test_skills(skills: LobbySkillsPage) -> void:
 	var numbers: Array[String] = _label_texts(skills)
 	_check("150% 攻击力" in numbers and "半径 2.5 码  ·  冷却 6 秒" in numbers, "Whirlwind shows the real coefficient, radius and cooldown")
 	_press(skills, "NextSkill")
-	_press(skills, "NextSkill")
-	_check(str(skills.current_preview().id) == "fireball" and "旋风斩" in _label_texts(skills.find_child("CurrentSkillSlots", true, false)), "Previewing a future damage skill does not replace the current slot")
+	_check(str(skills.current_preview().id) == "fireball" and skills.selected_loadout.damage == "fireball" and "火球术" in _label_texts(skills.find_child("CurrentSkillSlots", true, false)), "Browsing an implemented damage skill immediately equips it in the current slot")
 	_press(skills, "SkillSlotBuff")
 	_check(str(skills.current_preview().id) == "rage", "The buff slot browses its own current skill")
 	_press(skills, "NextSkill")
-	_check(str(skills.current_preview().id) == "shield" and "狂暴" in _label_texts(skills.find_child("CurrentSkillSlots", true, false)), "Previewing a future buff leaves the actual buff slot intact")
+	_check(str(skills.current_preview().id) == "shield" and skills.selected_loadout.buff == "shield" and "护盾" in _label_texts(skills.find_child("CurrentSkillSlots", true, false)), "Browsing an implemented buff immediately equips it in the current slot")
 	_press(skills, "SkillSlotMobility")
 	_check(str(skills.current_preview().id) == "flying_kick", "The mobility slot begins with the real equipped kick")
 	_press(skills, "NextSkill")
-	_check(str(skills.current_preview().id) == "flash" and "飞踢" in _label_texts(skills.find_child("CurrentSkillSlots", true, false)), "Mobility browsing cannot equip a preview-only movement skill")
+	_check(str(skills.current_preview().id) == "flash" and skills.selected_loadout.mobility == "flash" and "闪现" in _label_texts(skills.find_child("CurrentSkillSlots", true, false)), "Browsing an implemented mobility skill immediately equips it in the current slot")
 	_press(skills, "SkillSlotPassive")
 	_check(str(skills.current_preview().name) == "嗜血" and (skills.find_child("NextSkill", true, false) as Button).disabled, "The passive slot shows the warrior's blood recovery without fictitious alternatives")
 	_press(skills, "SkillSlotDamage")

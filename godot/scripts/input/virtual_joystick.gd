@@ -106,19 +106,21 @@ func _resting_center() -> Vector2:
 func _draw() -> void:
 	var active: bool = _pointer != -1 and enabled
 	var opacity: float = 1.0 if enabled else 0.35
-	var accent: Color = Color(0.59, 0.95, 0.83, opacity)
-	draw_circle(_base, radius + 11.0, Color(0.035, 0.09, 0.1, 0.32 * opacity))
-	draw_circle(_base, radius, Color(0.08, 0.16, 0.18, 0.58 * opacity))
-	draw_arc(_base, radius, 0.0, TAU, 64, Color(0.69, 0.85, 0.79, 0.4 * opacity), 1.5, true)
-	draw_arc(_base, radius * 0.65, 0.0, TAU, 48, Color(0.55, 0.8, 0.72, 0.1 * opacity), 1.0, true)
+	var accent: Color = Color(0.98, 0.84, 0.51, opacity)
+	draw_circle(_base + Vector2(0, 5), radius + 13.0, Color(0.015, 0.06, 0.045, 0.27 * opacity))
+	draw_circle(_base, radius + 8.0, Color(0.1, 0.2, 0.16, 0.72 * opacity))
+	draw_circle(_base, radius, Color(0.08, 0.18, 0.15, 0.68 * opacity))
+	draw_arc(_base, radius + 6.0, 0.0, TAU, 64, Color(0.94, 0.75, 0.39, 0.75 * opacity), 2.0, true)
+	draw_arc(_base, radius - 7.0, 0.0, TAU, 64, Color(0.58, 0.75, 0.54, 0.32 * opacity), 1.0, true)
+	draw_arc(_base, radius * 0.65, 0.0, TAU, 48, Color(0.78, 0.87, 0.63, 0.17 * opacity), 1.0, true)
 	for i: int in range(4):
 		var direction: Vector2 = Vector2.from_angle(float(i) * PI * 0.5)
-		draw_line(_base + direction * (radius - 8.0), _base + direction * (radius - 2.0), Color(0.69, 0.85, 0.79, 0.5 * opacity), 2.0, true)
+		draw_line(_base + direction * (radius - 7.0), _base + direction * (radius + 4.0), Color(1.0, 0.86, 0.55, 0.8 * opacity), 2.0, true)
 	if active:
-		draw_line(_base, _base + _thumb, Color(0.55, 0.94, 0.8, 0.45), 3.0, true)
+		draw_line(_base, _base + _thumb, Color(0.88, 0.95, 0.65, 0.55), 3.0, true)
 		draw_arc(_base, radius + 4.0, _thumb.angle() - 0.4, _thumb.angle() + 0.4, 16, accent, 3.0, true)
 	var knob_radius: float = radius * 0.37
-	draw_circle(_base + _thumb + Vector2(0.0, 4.0), knob_radius + 1.0, Color(0.0, 0.03, 0.04, 0.25 * opacity))
-	draw_circle(_base + _thumb, knob_radius, Color(0.33, 0.51, 0.5, 0.85 * opacity) if active else Color(0.31, 0.43, 0.44, 0.8 * opacity))
-	draw_arc(_base + _thumb, knob_radius, 0.0, TAU, 40, accent if active else Color(0.7, 0.85, 0.79, 0.55 * opacity), 1.5, true)
-	draw_circle(_base + _thumb, 3.0, accent)
+	draw_circle(_base + _thumb + Vector2(0.0, 4.0), knob_radius + 3.0, Color(0.0, 0.03, 0.025, 0.35 * opacity))
+	draw_circle(_base + _thumb, knob_radius, Color(0.26, 0.48, 0.35, 0.92 * opacity) if active else Color(0.21, 0.37, 0.29, 0.9 * opacity))
+	draw_arc(_base + _thumb, knob_radius, 0.0, TAU, 40, accent, 2.0, true)
+	draw_circle(_base + _thumb, 3.0, Color(0.91, 1.0, 0.79, opacity))

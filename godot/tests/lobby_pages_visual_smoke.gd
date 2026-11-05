@@ -26,7 +26,7 @@ func _run() -> void:
 	await create_timer(0.3).timeout
 	await _capture("skills.png")
 	await _click(home.modal, "NextSkill")
-	_expect((home.modal as LobbyPages).content.current_preview().id == "ice_arrow", "Pointer browses skill")
+	_expect((home.modal as LobbyPages).content.current_preview().id == "fireball", "Pointer browses skill")
 	await create_timer(0.3).timeout
 	await _capture("skill-preview.png")
 	await _click(home.modal, "SkillSlotPassive")

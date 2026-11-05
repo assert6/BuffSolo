@@ -4,19 +4,26 @@ extends Control
 
 const HEALTH_PER_SEGMENT: float = 100.0
 const HEALTH_COLOR: Color = Color("5cd93f")
-const BAR: Rect2 = Rect2(1.0, 21.0, 112.0, 10.0)
+const BAR: Rect2 = Rect2(34.0, 20.0, 112.0, 10.0)
+const BADGE_CENTER: Vector2 = Vector2(18.0, 25.0)
+const BADGE_RADIUS: float = 15.0
+const VISUAL_BOUNDS: Rect2 = Rect2(2.0, 9.0, 146.0, 32.0)
+const EXPERIENCE_COLOR: Color = Color("f2cd58")
+const SHIELD_COLOR: Color = Color("7bcfff")
 
 var current_health: float = 1100.0
 var max_health: float = 1100.0
+var current_shield: float = 0.0
+var max_shield: float = 0.0
 var _profession_id: String = "warrior"
 var _level: int = 1
-var _title_label: Label
-var _value_label: Label
+var _level_label: Label
+var experience_ratio: float = 0.0
 var _fill_texture: GradientTexture2D
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(114.0, 33.0)
+	custom_minimum_size = Vector2(148.0, 42.0)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var gradient: Gradient = Gradient.new()
@@ -28,32 +35,31 @@ func _ready() -> void:
 	_fill_texture.height = 32
 	_fill_texture.fill_from = Vector2.ZERO
 	_fill_texture.fill_to = Vector2(0.0, 1.0)
-	var title: Label = Label.new()
-	_title_label = title
-	title.text = "%s Lv. %d" % [ProfessionCatalog.definition(_profession_id).name, _level]
-	title.add_theme_font_size_override("font_size", 11)
-	title.add_theme_color_override("font_color", Color("e4ede2"))
-	title.add_theme_constant_override("outline_size", 4)
-	title.add_theme_color_override("font_outline_color", Color("142c2b"))
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(title)
-	_value_label = Label.new()
-	_value_label.position = Vector2(54.0, 0.0)
-	_value_label.size = Vector2(60.0, 18.0)
-	_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_value_label.add_theme_font_size_override("font_size", 10)
-	_value_label.add_theme_constant_override("outline_size", 4)
-	_value_label.add_theme_color_override("font_outline_color", Color("142c2b"))
-	_value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_value_label)
+	_level_label = Label.new()
+	_level_label.name = "LevelNumber"
+	# Center the visible digit ink, accounting for this font's bearings/baseline.
+	_level_label.position = BADGE_CENTER - Vector2(14, 14) + Vector2(1.0, 0.0)
+	_level_label.size = Vector2(28, 28)
+	_level_label.text = str(_level)
+	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_level_label.add_theme_font_override("font", preload("res://assets/fonts/buffsolo_ui_bold.ttf"))
+	_level_label.add_theme_font_size_override("font_size", 17)
+	_level_label.add_theme_color_override("font_color", Color("fff6d9"))
+	_level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_level_label)
 	set_health(current_health, max_health)
 
 
 func set_health(current: float, maximum: float) -> void:
 	max_health = maxf(maximum, 1.0)
 	current_health = clampf(current, 0.0, max_health)
-	if is_instance_valid(_value_label):
-		_value_label.text = "%d/%d" % [int(current_health), int(max_health)]
+	queue_redraw()
+
+
+func set_shield(current: float, maximum: float) -> void:
+	max_shield = maxf(0.0, maximum)
+	current_shield = clampf(current, 0.0, max_shield)
 	queue_redraw()
 
 
@@ -61,12 +67,18 @@ func follow_world_point(camera: Camera3D, point: Vector3) -> void:
 	visible = not camera.is_position_behind(point)
 	if visible:
 		var screen_point: Vector2 = get_parent().get_global_transform_with_canvas().affine_inverse() * camera.unproject_position(point)
-		position = (screen_point - Vector2(size.x * 0.5, size.y + 8.0)).round()
+		# Center the complete visible group: experience badge plus health strip.
+		position = (screen_point - Vector2(VISUAL_BOUNDS.get_center().x, BAR.end.y + 10.0)).round()
 
 
 func _draw() -> void:
-	draw_rect(BAR.grow(2.0), Color("152c2a"))
-	draw_rect(BAR, Color("304c48"))
+	if current_shield > 0.0:
+		var shield_bar: Rect2 = Rect2(BAR.position + Vector2(0, -6), Vector2(BAR.size.x, 3))
+		draw_rect(shield_bar.grow(1.0), Color("142737"))
+		draw_rect(Rect2(shield_bar.position, Vector2(shield_bar.size.x * current_shield / maxf(max_shield, 1.0), 3)), SHIELD_COLOR)
+	draw_rect(BAR.grow(3.0), Color("282e23"))
+	draw_rect(BAR.grow(2.0), Color("e8c66b"))
+	draw_rect(BAR, Color("233b2d"))
 	if current_health > 0.0 and _fill_texture != null:
 		draw_texture_rect(_fill_texture, Rect2(BAR.position, Vector2(BAR.size.x * current_health / max_health, BAR.size.y)), false)
 	# 刻度跟最大生命值对应，剩余不足 100 的最后一格按实际比例显示。
@@ -74,11 +86,24 @@ func _draw() -> void:
 		var x: float = roundf(BAR.position.x + BAR.size.x * float(index) * HEALTH_PER_SEGMENT / max_health)
 		var bottom: float = BAR.end.y if index % 5 == 0 else BAR.position.y + BAR.size.y * 2.0 / 3.0
 		draw_line(Vector2(x, BAR.position.y), Vector2(x, bottom), Color("24433c"), 1.0)
+	# The level badge and experience track share one circular outline.
+	draw_circle(BADGE_CENTER, BADGE_RADIUS + 1.0, Color("282e23"), true, -1.0, true)
+	draw_circle(BADGE_CENTER, BADGE_RADIUS, Color("17372c"), true, -1.0, true)
+	var experience_radius: float = BADGE_RADIUS - 1.5
+	draw_arc(BADGE_CENTER, experience_radius, -PI / 2.0, TAU - PI / 2.0, 64, Color("63705a"), 2.5, true)
+	if experience_ratio > 0.0:
+		# Godot's screen Y axis points down: increasing angles fill clockwise.
+		draw_arc(BADGE_CENTER, experience_radius, -PI / 2.0, -PI / 2.0 + TAU * experience_ratio, maxi(2, ceili(64.0 * experience_ratio)), EXPERIENCE_COLOR, 2.5, true)
 
 
 func set_level(value: int, profession_id: String = "") -> void:
 	_level = value
 	if not profession_id.is_empty():
 		_profession_id = profession_id if ProfessionCatalog.supports(profession_id) else "warrior"
-	if is_instance_valid(_title_label):
-		_title_label.text = "%s Lv. %d" % [ProfessionCatalog.definition(_profession_id).name, _level]
+	if is_instance_valid(_level_label):
+		_level_label.text = str(_level)
+
+
+func set_experience(current: int, required: int, at_level_cap: bool = false) -> void:
+	experience_ratio = 1.0 if at_level_cap else clampf(float(current) / maxf(float(required), 1.0), 0.0, 1.0)
+	queue_redraw()

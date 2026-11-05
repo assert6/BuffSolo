@@ -5,6 +5,7 @@ extends Node
 var progress: ClimbProgress = ClimbProgress.new()
 var selected_floor: int = 1
 var selected_profession: String = "warrior"
+var selected_loadout: Dictionary = BattleCatalog.warrior_loadout()
 var screen: Node
 var _switching: bool = false
 
@@ -19,6 +20,7 @@ func enter_training() -> void:
 	if screen is HomeLobby:
 		selected_floor = (screen as HomeLobby).selected_floor
 		selected_profession = (screen as HomeLobby).selected_profession
+		selected_loadout = BattleCatalog.sanitize_loadout((screen as HomeLobby).selected_loadout)
 	_switching = true
 	_show_training.call_deferred()
 
@@ -26,6 +28,8 @@ func enter_training() -> void:
 func return_home() -> void:
 	if _switching:
 		return
+	if screen is TrainingApp:
+		selected_loadout = BattleCatalog.sanitize_loadout((screen as TrainingApp).selected_loadout)
 	_switching = true
 	_show_home.call_deferred()
 
@@ -33,7 +37,9 @@ func return_home() -> void:
 func _show_home() -> void:
 	var home: HomeLobby = load("res://scenes/home/home.tscn").instantiate() as HomeLobby
 	home.selected_profession = selected_profession
+	home.selected_loadout = selected_loadout.duplicate(true)
 	home.profession_selected.connect(func(id: String) -> void: selected_profession = id)
+	home.loadout_selected.connect(func(value: Dictionary) -> void: selected_loadout = BattleCatalog.sanitize_loadout(value))
 	_replace(home)
 	screen.set_progress(progress.highest)
 	screen.training_requested.connect(enter_training)
@@ -43,6 +49,7 @@ func _show_training() -> void:
 	var battle_screen: TrainingApp = load("res://scenes/app/app.tscn").instantiate() as TrainingApp
 	battle_screen.floor_number = selected_floor
 	battle_screen.profession_id = selected_profession
+	battle_screen.selected_loadout = selected_loadout.duplicate(true)
 	battle_screen.progress = progress
 	_replace(battle_screen)
 	# The forest lobby enters its matching KayKit lane; the art comparison remains available.

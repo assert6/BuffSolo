@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8ffiilcht5ng"
 path.s3tc="res://.godot/imported/albedo.jpg-4f087c169e782b0dd528e4c60304ae18.s3tc.ctex"
+path.etc2="res://.godot/imported/albedo.jpg-4f087c169e782b0dd528e4c60304ae18.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/styles/dark_epic/material_test/monastery_stone_floor/albedo.jpg"
-dest_files=["res://.godot/imported/albedo.jpg-4f087c169e782b0dd528e4c60304ae18.s3tc.ctex"]
+dest_files=["res://.godot/imported/albedo.jpg-4f087c169e782b0dd528e4c60304ae18.s3tc.ctex", "res://.godot/imported/albedo.jpg-4f087c169e782b0dd528e4c60304ae18.etc2.ctex"]
 
 [params]
 

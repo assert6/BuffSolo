@@ -13,6 +13,7 @@ var _font: Font = preload("res://assets/fonts/buffsolo_ui.ttf")
 var _health_shader: Shader = preload("res://assets/shaders/unit_health_bar.gdshader")
 var _aim: Node3D
 var _corpses: Array[Dictionary] = []
+var visual_style: String = "dark_epic"
 
 func _ready() -> void:
 	vfx = CombatVfx.new()
@@ -22,6 +23,21 @@ func _ready() -> void:
 	add_child(_warnings)
 	_aim = Node3D.new()
 	add_child(_aim)
+
+func set_visual_style(value: String) -> void:
+	visual_style = value
+	for body: Node3D in bodies.values():
+		var model: KayKitBattleUnit = body.get_node_or_null("Model") as KayKitBattleUnit
+		if model == null:
+			continue
+		model.set_visual_style(value)
+		if model.kind == "boss":
+			body.get_node("HealthBar").position.y = _boss_bar_height()
+	for corpse: Dictionary in _corpses:
+		(corpse.model as KayKitBattleUnit).set_visual_style(value)
+
+func _boss_bar_height() -> float:
+	return 4.75 if visual_style == "fresh_adventure" else 3.7
 
 func aim(origin: Vector2, endpoint: Vector2, radius: float, active: bool) -> void:
 	for child: Node in _aim.get_children():
@@ -42,8 +58,90 @@ func aim(origin: Vector2, endpoint: Vector2, radius: float, active: bool) -> voi
 		line.surface_end()
 		_mesh(_aim, line, Vector3.ZERO, Color("88ffff"))
 
+func aim_skill(preview: Dictionary, active: bool) -> void:
+	aim(Vector2.ZERO, Vector2.ZERO, 0.0, false)
+	if not active:
+		return
+	var origin: Vector2 = preview.get("origin", Vector2.ZERO)
+	var endpoint: Vector2 = preview.get("endpoint", preview.get("target_position", origin))
+	var direction: Vector2 = preview.get("direction", Vector2.RIGHT)
+	if direction.is_zero_approx():
+		direction = Vector2.RIGHT
+	direction = direction.normalized()
+	var radius: float = maxf(0.0, float(preview.get("radius", 0.0)))
+	var color: Color = Color("93f0ef") if bool(preview.get("valid", true)) else Color("efab8f")
+	var shape: String = str(preview.get("shape", "circle"))
+	var outline: Array[Vector2] = []
+	match shape:
+		"line":
+			var side: Vector2 = direction.orthogonal() * radius
+			outline = [origin - side, endpoint - side, endpoint + side, origin + side]
+			_aim_fill(outline, Color(color, 0.12), "AimCorridor")
+			_aim_outline(outline, color, true)
+			_aim_outline([endpoint - direction * 0.45 - side * 0.65, endpoint, endpoint - direction * 0.45 + side * 0.65], color)
+		"cone":
+			outline.append(origin)
+			var angle: float = deg_to_rad(float(preview.get("angle", 70.0)))
+			var length: float = maxf(0.0, float(preview.get("length", radius)))
+			for index: int in range(37):
+				outline.append(origin + direction.rotated(-angle * 0.5 + angle * index / 36.0) * length)
+			_aim_fill(outline, Color(color, 0.13), "AimCone")
+			_aim_outline(outline, color, true)
+		"chain":
+			if bool(preview.get("valid", false)):
+				_aim_outline([origin, endpoint], color)
+				_aim_circle(endpoint, 0.48, color)
+				_aim_circle(endpoint, radius, Color(color, 0.48), true)
+			else:
+				_aim_circle(origin, float(preview.get("range", 8.0)), Color(color, 0.55), true)
+		"ground":
+			var disk: Array[Vector2] = []
+			for index: int in range(48):
+				disk.append(endpoint + Vector2.from_angle(index * TAU / 48.0) * radius)
+			_aim_fill(disk, Color(color, 0.10), "AimGround")
+			_aim_circle(endpoint, radius, color)
+			_aim_outline([origin, endpoint], Color(color, 0.6))
+		_:
+			aim(origin, endpoint, radius, true)
+
+func _aim_fill(points: Array[Vector2], color: Color, node_name: String) -> void:
+	if points.size() < 3:
+		return
+	var mesh: ImmediateMesh = ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index: int in range(1, points.size() - 1):
+		for point: Vector2 in [points[0], points[index], points[index + 1]]:
+			mesh.surface_add_vertex(Vector3(point.x, 0.31, point.y))
+	mesh.surface_end()
+	_mesh(_aim, mesh, Vector3.ZERO, color).name = node_name
+
+func _aim_outline(points: Array[Vector2], color: Color, closed: bool = false) -> void:
+	if points.size() < 2:
+		return
+	var mesh: ImmediateMesh = ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	for index: int in range(points.size() if closed else points.size() - 1):
+		for point: Vector2 in [points[index], points[(index + 1) % points.size()]]:
+			mesh.surface_add_vertex(Vector3(point.x, 0.325, point.y))
+	mesh.surface_end()
+	_mesh(_aim, mesh, Vector3.ZERO, color).name = "AimBoundary"
+
+func _aim_circle(point: Vector2, radius: float, color: Color, dashed: bool = false) -> void:
+	var mesh: ImmediateMesh = ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	for index: int in range(64):
+		if dashed and index % 4 >= 2:
+			continue
+		for offset: int in [0, 1]:
+			var vertex: Vector2 = point + Vector2.from_angle((index + offset) * TAU / 64.0) * radius
+			mesh.surface_add_vertex(Vector3(vertex.x, 0.325, vertex.y))
+	mesh.surface_end()
+	_mesh(_aim, mesh, Vector3.ZERO, color).name = "AimSearchRadius" if dashed else "AimTarget"
+
 func sync(state: Dictionary) -> void:
-	vfx.sync_hero(state.get("hero_position", Vector2.ZERO), float(state.get("rage_left", 0.0)))
+	vfx.sync_hero(state.get("hero_position", Vector2.ZERO), float(state.get("rage_left", 0.0)), state.get("active_buffs", {}), float(state.get("hero_hp", 1.0)) > 0.0)
+	vfx.sync_mobility(state)
+	vfx.sync_damage(state)
 	var live: Dictionary = {}
 	for unit: Dictionary in state.get("units", []):
 		var id: int = unit.id
@@ -57,6 +155,8 @@ func sync(state: Dictionary) -> void:
 		var previous: Vector2 = body.get_meta("last_position", point)
 		body.set_meta("last_position", point)
 		body.position = Vector3(point.x, 0.24, point.y)
+		_sync_stun_marker(body, unit, float(state.get("elapsed", 0.0)))
+		_sync_slow_marker(body, unit, float(state.get("elapsed", 0.0)))
 		var bar: MeshInstance3D = body.get_node("HealthBar")
 		var bar_material: ShaderMaterial = bar.material_override as ShaderMaterial
 		bar_material.set_shader_parameter("health_ratio", clampf(float(unit.hp) / maxf(float(unit.max_hp), 1.0), 0.0, 1.0))
@@ -98,6 +198,50 @@ func clear() -> void:
 		effect.node.queue_free()
 	_effects.clear()
 
+func _sync_stun_marker(body: Node3D, unit: Dictionary, elapsed: float) -> void:
+	var marker: Node3D = body.get_node_or_null("StunMarker") as Node3D
+	var stunned: bool = float(unit.get("stun_left", 0.0)) > 0.0
+	if stunned and marker == null:
+		marker = Node3D.new()
+		marker.name = "StunMarker"
+		marker.position.y = _boss_bar_height() - 0.3 if unit.kind == "boss" else 2.05
+		body.add_child(marker)
+		for index: int in range(3):
+			var star: SphereMesh = SphereMesh.new()
+			star.radius = 0.075
+			star.height = 0.22
+			star.radial_segments = 4
+			star.rings = 1
+			var angle: float = index * TAU / 3.0
+			_mesh(marker, star, Vector3(cos(angle) * 0.32, 0, sin(angle) * 0.32), Color("ffe5a0"))
+	if marker != null:
+		marker.visible = stunned
+		marker.rotation.y = elapsed * 3.5
+
+func _sync_slow_marker(body: Node3D, unit: Dictionary, elapsed: float) -> void:
+	var marker: Node3D = body.get_node_or_null("SlowMarker") as Node3D
+	var slowed: bool = float(unit.get("slow", 0.0)) > 0.0
+	if slowed and marker == null:
+		marker = Node3D.new()
+		marker.name = "SlowMarker"
+		body.add_child(marker)
+		var ring: TorusMesh = TorusMesh.new()
+		ring.inner_radius = 0.32
+		ring.outer_radius = 0.38
+		ring.rings = 24
+		ring.ring_segments = 4
+		_mesh(marker, ring, Vector3(0, 0.07, 0), Color(0.65, 0.85, 0.35, 0.7))
+		for side: int in [-1, 1]:
+			var drop: SphereMesh = SphereMesh.new()
+			drop.radius = 0.05
+			drop.height = 0.19
+			drop.radial_segments = 6
+			drop.rings = 2
+			_mesh(marker, drop, Vector3(side * 0.28, 0.34, 0), Color(0.72, 0.93, 0.43, 0.8))
+	if marker != null:
+		marker.visible = slowed
+		marker.position.y = sin(elapsed * 4.0) * 0.025
+
 func handle_event(event: Dictionary) -> void:
 	var id: int = int(event.get("event_id", 0))
 	if id > 0 and id <= _last_event_id:
@@ -107,7 +251,8 @@ func handle_event(event: Dictionary) -> void:
 	var target_id: int = int(event.get("target_id", -1))
 	if event.kind == "hit":
 		var point: Vector2 = event.position
-		_number(Vector3(point.x, 1.8, point.y), float(event.get("amount", 0.0)))
+		if float(event.get("amount", 0.0)) > 0.0:
+			_number(Vector3(point.x, 1.8, point.y), float(event.get("amount", 0.0)))
 		if is_instance_valid(structures.get(target_id)):
 			structures[target_id].play_hit()
 		if bodies.has(target_id):
@@ -121,6 +266,9 @@ func handle_event(event: Dictionary) -> void:
 					continue
 				mesh.material_overlay = flash
 			_reactions.append({"body": body, "material": flash, "left": 0.14})
+	elif event.kind == "heal" and float(event.get("amount", 0.0)) > 0.0:
+		var point: Vector2 = event.position
+		_number(Vector3(point.x, 1.8, point.y), float(event.amount), true)
 	elif event.kind == "attack":
 		var source_id: int = int(event.get("source_id", -1))
 		if bodies.has(source_id):
@@ -185,10 +333,10 @@ func advance_deaths(delta: float) -> void:
 			corpse.body.queue_free()
 			_corpses.remove_at(i)
 
-func _number(point: Vector3, amount: float) -> void:
+func _number(point: Vector3, amount: float, healing: bool = false) -> void:
 	if _effects.size() > 50:
 		return
-	var label: Label3D = _label(self, "-%d" % roundi(amount), point, Color("ffe6a0"))
+	var label: Label3D = _label(self, ("+%d" if healing else "-%d") % roundi(amount), point, Color("87efac") if healing else Color("ffe6a0"))
 	label.font_size = 42
 	_effects.append({"node": label, "left": 0.6, "float": true})
 
@@ -202,6 +350,7 @@ func _body(unit: Dictionary) -> Node3D:
 		var model: KayKitBattleUnit = KayKitBattleUnit.new()
 		model.name = "Model"
 		model.kind = str(unit.kind)
+		model.visual_style = visual_style
 		node.add_child(model)
 	var ring: TorusMesh = TorusMesh.new()
 	ring.inner_radius = float(unit.radius)
@@ -213,7 +362,7 @@ func _body(unit: Dictionary) -> Node3D:
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2(2.0, 0.22) if boss or building else Vector2(1.25, 0.17)
 	bar.mesh = quad
-	bar.position = Vector3.UP * (3.7 if boss else (3.4 if building else 1.7))
+	bar.position = Vector3.UP * (_boss_bar_height() if boss else (3.4 if building else 1.7))
 	var bar_material: ShaderMaterial = ShaderMaterial.new()
 	bar_material.shader = _health_shader
 	bar_material.set_shader_parameter("segment_count", 12 if boss or building else 8)

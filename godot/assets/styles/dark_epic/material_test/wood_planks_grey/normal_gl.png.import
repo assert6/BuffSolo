@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://br1ujmk3bryng"
 path.s3tc="res://.godot/imported/normal_gl.png-a2cdbcf60a751f7f7c09ca862adab0fc.s3tc.ctex"
+path.etc2="res://.godot/imported/normal_gl.png-a2cdbcf60a751f7f7c09ca862adab0fc.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/styles/dark_epic/material_test/wood_planks_grey/normal_gl.png"
-dest_files=["res://.godot/imported/normal_gl.png-a2cdbcf60a751f7f7c09ca862adab0fc.s3tc.ctex"]
+dest_files=["res://.godot/imported/normal_gl.png-a2cdbcf60a751f7f7c09ca862adab0fc.s3tc.ctex", "res://.godot/imported/normal_gl.png-a2cdbcf60a751f7f7c09ca862adab0fc.etc2.ctex"]
 
 [params]
 

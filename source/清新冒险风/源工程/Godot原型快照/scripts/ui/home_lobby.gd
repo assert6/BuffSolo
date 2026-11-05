@@ -137,7 +137,7 @@ func _build_skills() -> void:
 
 func _build_navigation() -> void:
 	_panel(stage, Rect2(48, 606, 650, 80), CREAM, 28)
-	var items: Array[String] = ["职业", "技能", "强化图鉴", "训练场"]
+	var items: Array[String] = ["职业", "技能", "强化卡", "训练场"]
 	var keys: Array[StringName] = [&"class", &"skills", &"cards", &"training"]
 	var icons: Array[StringName] = [&"class", &"book", &"cards", &"target"]
 	for i: int in range(4):

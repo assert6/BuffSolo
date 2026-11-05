@@ -12,9 +12,9 @@ signal card_selected(id: String)
 signal retry_requested
 signal next_floor_requested
 
-const TEXT: Color = Color("e4ede2")
-const MUTED: Color = Color("a4bdb3")
-const ACCENT: Color = Color("91e7c9")
+const TEXT: Color = Color("fff4d6")
+const MUTED: Color = Color("d5dfbe")
+const ACCENT: Color = Color("f7d77d")
 
 var joystick: SoloJoystick
 var hero_health_bar: HeroHealthBar
@@ -26,7 +26,10 @@ var _settings_panel: PanelContainer
 var _pause_panel: PanelContainer
 var _manual_pause: bool = false
 var _mission_label: Label
-var _progress_label: Label
+var _respawn_label: Label
+var _buff_status: VBoxContainer
+var _buff_labels: Dictionary = {}
+var _mobility_status_label: Label
 var _boss_label: Label
 var _boss_locator: Label
 var _boss_position: Vector2 = Vector2.INF
@@ -48,6 +51,14 @@ func _ready() -> void:
 	var ui_theme: Theme = Theme.new()
 	ui_theme.default_font = load("res://assets/fonts/buffsolo_ui.ttf") as Font
 	ui_theme.default_font_size = 16
+	# Native debug controls also use touch feedback without a hover appearance.
+	var defaults: Theme = ThemeDB.get_default_theme()
+	ui_theme.set_stylebox("hover", "Button", defaults.get_stylebox("normal", "Button"))
+	ui_theme.set_stylebox("hover_pressed", "Button", defaults.get_stylebox("pressed", "Button"))
+	ui_theme.set_color("font_hover_color", "Button", defaults.get_color("font_color", "Button"))
+	ui_theme.set_color("font_hover_pressed_color", "Button", defaults.get_color("font_pressed_color", "Button"))
+	ui_theme.set_icon("grabber_highlight", "HSlider", defaults.get_icon("grabber", "HSlider"))
+	ui_theme.set_stylebox("grabber_area_highlight", "HSlider", defaults.get_stylebox("grabber_area", "HSlider"))
 	theme = ui_theme
 	resized.connect(_layout_card_panel)
 
@@ -104,31 +115,40 @@ func close_settings() -> void:
 
 
 func _build_top() -> void:
-	var brand: PanelContainer = _panel()
-	_place(brand, Vector2.ZERO, Vector2(24.0, 22.0), Vector2(244.0, 77.0))
-	var brand_box: VBoxContainer = _vbox(brand, 0)
-	_label(brand_box, "不服 SOLO", 26, TEXT)
-	_label(brand_box, "觉醒之森  /  秘境爬层", 12, MUTED)
 	if BuildConfig.DEBUG_TOOLS_ENABLED:
 		var player: PanelContainer = _panel()
 		_place(player, Vector2.ZERO, Vector2(24.0, 111.0), Vector2(244.0, 42.0))
 		var player_box: VBoxContainer = _vbox(player, 4)
 		_speed_label = _label(player_box, "0.0 m/s  ·  待命", 12, MUTED)
-	var mission: PanelContainer = _panel()
-	_place(mission, Vector2(0.5, 0.0), Vector2(-180.0, 22.0), Vector2(360.0, 77.0))
-	var mission_box: VBoxContainer = _vbox(mission, 1)
-	_mission_label = _label(mission_box, "第 1 层 · 秘境爬层", 18, ACCENT)
+	var mission: Control = Control.new()
+	mission.name = "BattleMission"
+	mission.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(mission, Vector2(0.5, 0.0), Vector2(-247.0, 6.0), Vector2(494.0, 126.0))
+	_stone_art(mission, Rect2(Vector2.ZERO, mission.size))
+	_mission_label = _label(mission, "第 1 层", 25, TEXT)
+	_mission_label.add_theme_font_override("font", LobbyPageArt.BOLD)
 	_mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_timer_label = _label(mission_box, "05:00  ·  击败 Boss", 12, MUTED)
+	_mission_label.position = Vector2(54, 30)
+	_mission_label.size = Vector2(386, 35)
+	var divider: ColorRect = ColorRect.new()
+	divider.color = Color("e6c879")
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mission.add_child(divider)
+	divider.position = Vector2(70, 71)
+	divider.size = Vector2(354, 1)
+	_timer_label = _label(mission, "05:00  ·  击败 Boss", 15, MUTED)
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_timer_label.position = Vector2(54, 77)
+	_timer_label.size = Vector2(386, 28)
 	var actions: HBoxContainer = HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
-	var actions_width: float = 298.0 if BuildConfig.DEBUG_TOOLS_ENABLED else 168.0
-	_place(actions, Vector2(1.0, 0.0), Vector2(-actions_width - 24.0, 24.0), Vector2(actions_width, 40.0))
-	var reset: Button = _button("重试本层", Vector2(94.0, 40.0))
-	reset.pressed.connect(func() -> void: reset_requested.emit())
-	actions.add_child(reset)
-	var pause_button: Button = _button("暂停", Vector2(66.0, 40.0))
+	var actions_width: float = 246.0 if BuildConfig.DEBUG_TOOLS_ENABLED else 122.0
+	_place(actions, Vector2(1.0, 0.0), Vector2(-actions_width - 22.0, 22.0), Vector2(actions_width, 56.0))
+	var pause_button: Button = _button("Ⅱ  暂停", Vector2(122.0, 56.0))
+	pause_button.name = "BattlePauseButton"
+	pause_button.add_theme_font_size_override("font_size", 19)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		pause_button.add_theme_stylebox_override(state, LobbyRuneArt.style(LobbyRuneArt.bar(), Color(0.82, 0.88, 0.78) if state in ["pressed", "hover_pressed"] else Color.WHITE))
 	pause_button.pressed.connect(toggle_pause)
 	actions.add_child(pause_button)
 	if BuildConfig.DEBUG_TOOLS_ENABLED:
@@ -143,39 +163,58 @@ func _build_controls() -> void:
 	_place(joystick, Vector2(0.0, 1.0), Vector2(24.0, -282.0), Vector2(300.0, 260.0))
 	joystick.configure(config)
 	var move_label: Label = Label.new()
-	move_label.text = "移动  /  MOVE"
-	move_label.add_theme_font_size_override("font_size", 12)
-	move_label.add_theme_color_override("font_color", MUTED)
+	move_label.text = "移 动  /  MOVE"
+	move_label.add_theme_font_override("font", LobbyPageArt.BOLD)
+	move_label.add_theme_font_size_override("font_size", 14)
+	move_label.add_theme_color_override("font_color", TEXT)
+	move_label.add_theme_color_override("font_shadow_color", Color("1b3026"))
+	move_label.add_theme_constant_override("shadow_offset_y", 2)
 	move_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(move_label, Vector2(0.0, 1.0), Vector2(65.0, -260.0), Vector2(190.0, 22.0))
-	var hints: VBoxContainer = VBoxContainer.new()
-	hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hints.add_theme_constant_override("separation", 3)
-	_place(hints, Vector2(0.5, 1.0), Vector2(-220.0, -82.0), Vector2(440.0, 60.0))
-	var main_hint: Label = _label(hints, "清兵升级 · 躲避预警 · 击败 Boss", 16, TEXT)
+	_place(move_label, Vector2(0.0, 1.0), Vector2(65.0, -263.0), Vector2(190.0, 24.0))
+	var hint_plate: Control = Control.new()
+	hint_plate.name = "BattleHints"
+	hint_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(hint_plate, Vector2(0.5, 1.0), Vector2(-215.0, -78.0), Vector2(430.0, 70.0))
+	_stone_art(hint_plate, Rect2(Vector2.ZERO, Vector2(430, 70)))
+	var main_hint: Label = _label(hint_plate, "◆  击败 Boss  ◆", 20, TEXT)
+	main_hint.add_theme_font_override("font", LobbyPageArt.BOLD)
 	main_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var sub_hint: Label = _label(hints, "WASD 移动 · 空格普攻 · 1 / 2 / 3 技能", 12, MUTED)
-	sub_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	main_hint.position = Vector2(32, 19)
+	main_hint.size = Vector2(366, 32)
 	var skill_area: Control = Control.new()
 	skill_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(skill_area, Vector2.ONE, Vector2(-340.0, -280.0), Vector2(316.0, 256.0))
-	_add_skill(skill_area, Vector2(104, 104), Vector2(110, 110), "普攻", "Space", "attack", Color("9acbbc"))
-	_add_skill(skill_area, Vector2(116, 0), Vector2(84, 84), "伤害", "1", "damage", Color("d5c28e"))
-	_add_skill(skill_area, Vector2(6, 108), Vector2(84, 84), "增益", "2", "buff", Color("88c3c6"))
-	_add_skill(skill_area, Vector2(224, 108), Vector2(84, 84), "位移", "3", "mobility", Color("c5b5d4"))
-	var hint: Label = _label(skill_area, "长按普攻 · 拖动技能可瞄准", 11, MUTED)
-	hint.position = Vector2(0, 235)
-	hint.size.x = 316
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_progress_label = Label.new()
-	_progress_label.add_theme_font_size_override("font_size", 14)
-	_progress_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(_progress_label, Vector2.ZERO, Vector2(26, 166), Vector2(310, 76))
+	_place(skill_area, Vector2.ONE, Vector2(-380.0, -370.0), Vector2(360.0, 350.0))
+	_add_skill(skill_area, Vector2(186, 158), Vector2(164, 164), "普攻", "Space", "attack", Color("ffd678"))
+	var skill_size: Vector2 = Vector2(94, 94) * 1.1
+	_add_skill(skill_area, Vector2(202, 24), skill_size, "伤害", "1", "damage", Color("6dece0"))
+	_add_skill(skill_area, Vector2(80, 84), skill_size, "增益", "2", "buff", Color("ffad5c"))
+	_add_skill(skill_area, Vector2(56, 210), skill_size, "位移", "3", "mobility", Color("8dc9ff"))
+	_respawn_label = Label.new()
+	_respawn_label.name = "RespawnCountdown"
+	_respawn_label.add_theme_font_size_override("font_size", 14)
+	_respawn_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_respawn_label, Vector2.ZERO, Vector2(26, 166), Vector2(310, 30))
+	_respawn_label.hide()
+	_buff_status = VBoxContainer.new()
+	_buff_status.name = "ActiveBuffStatus"
+	_buff_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_buff_status.add_theme_constant_override("separation", 3)
+	_place(_buff_status, Vector2.ZERO, Vector2(26, 166), Vector2(276, 120))
+	_buff_status.hide()
+	_mobility_status_label = _label(_buff_status, "", 14, Color("c6b7f6"))
+	_mobility_status_label.name = "MobilityStatus"
+	_mobility_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mobility_status_label.hide()
 	_boss_label = Label.new()
+	_boss_label.name = "BossWarning"
+	_boss_label.add_theme_font_override("font", LobbyPageArt.BOLD)
 	_boss_label.add_theme_font_size_override("font_size", 14)
+	_boss_label.add_theme_color_override("font_color", TEXT)
+	_boss_label.add_theme_color_override("font_shadow_color", Color("213128"))
+	_boss_label.add_theme_constant_override("shadow_offset_y", 2)
 	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(_boss_label, Vector2(0.5, 0), Vector2(-240, 105), Vector2(480, 50))
+	_place(_boss_label, Vector2(0.5, 0), Vector2(-270, 135), Vector2(540, 36))
 	_boss_locator = Label.new()
 	_boss_locator.name = "BossLocator"
 	_boss_locator.add_theme_font_size_override("font_size", 16)
@@ -206,6 +245,9 @@ func _build_overlays() -> void:
 	var resume: Button = _button("继续挑战", Vector2(0.0, 44.0), true)
 	resume.pressed.connect(toggle_pause)
 	pause_box.add_child(resume)
+	var retry: Button = _button("重试本层", Vector2(0.0, 44.0))
+	retry.pressed.connect(func() -> void: reset_requested.emit())
+	pause_box.add_child(retry)
 	var home: Button = _button("返回主界面", Vector2(0.0, 44.0))
 	home.name = "ReturnHomeButton"
 	home.pressed.connect(func() -> void: home_requested.emit())
@@ -259,6 +301,7 @@ func _slider(parent: Control, key: StringName, title: String, low: float, high: 
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var value_label: Label = _label(row, _format_value(key, initial), 14, ACCENT)
 	var slider: HSlider = HSlider.new()
+	slider.focus_mode = Control.FOCUS_NONE
 	slider.min_value = low
 	slider.max_value = high
 	slider.step = step_value
@@ -311,9 +354,26 @@ func _place(control: Control, anchor: Vector2, point: Vector2, dimensions: Vecto
 	control.offset_bottom = point.y + dimensions.y
 
 
+func _stone_art(parent: Control, rectangle: Rect2) -> TextureRect:
+	var art: TextureRect = TextureRect.new()
+	art.texture = LobbyRuneArt.bar()
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(art)
+	art.position = rectangle.position
+	art.size = rectangle.size
+	return art
+
+
 func _panel() -> PanelContainer:
 	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _style(Color(0.045, 0.1, 0.12, 0.9), Color(0.58, 0.78, 0.69, 0.18), 14, 14))
+	var stone: StyleBoxFlat = _style(Color(0.075, 0.16, 0.145, 0.92), Color("dcb86b"), 14, 11)
+	stone.border_color.a = 0.75
+	stone.shadow_color = Color(0.01, 0.045, 0.035, 0.36)
+	stone.shadow_size = 6
+	stone.shadow_offset = Vector2(0, 3)
+	panel.add_theme_stylebox_override("panel", stone)
 	return panel
 
 
@@ -329,6 +389,8 @@ func _label(parent: Control, text: String, font_size: int, color: Color) -> Labe
 	label.text = text
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_shadow_color", Color(0.02, 0.075, 0.055, 0.7))
+	label.add_theme_constant_override("shadow_offset_y", 2)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
 	return label
@@ -339,12 +401,19 @@ func _button(text: String, minimum: Vector2, highlighted: bool = false) -> Butto
 	button.text = text
 	button.custom_minimum_size = minimum
 	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_override("font", LobbyPageArt.BOLD)
 	button.add_theme_font_size_override("font_size", 14)
-	button.add_theme_color_override("font_color", Color("102b29") if highlighted else TEXT)
-	var base: Color = Color("96d9be") if highlighted else Color("1a3238")
-	button.add_theme_stylebox_override("normal", _style(base, Color("56766a"), 9, 8))
-	button.add_theme_stylebox_override("hover", _style(base.lightened(0.1), ACCENT, 9, 8))
-	button.add_theme_stylebox_override("pressed", _style(base.darkened(0.12), ACCENT, 9, 8))
+	button.add_theme_color_override("font_color", Color("183a2a") if highlighted else TEXT)
+	var base: Color = Color("3ace73") if highlighted else Color("254138")
+	button.add_theme_stylebox_override("normal", _style(base, Color("e5c073"), 9, 8))
+	button.add_theme_stylebox_override("hover", _style(base.lightened(0.08), Color("ffe8a4"), 9, 8))
+	button.add_theme_stylebox_override("pressed", _style(base.darkened(0.16), ACCENT, 9, 8))
+	button.add_theme_stylebox_override("hover_pressed", button.get_theme_stylebox("pressed"))
+	button.add_theme_color_override("font_hover_color", button.get_theme_color("font_color"))
+	button.add_theme_color_override("font_pressed_color", button.get_theme_color("font_color"))
+	button.add_theme_color_override("font_hover_pressed_color", button.get_theme_color("font_pressed_color"))
+	button.add_theme_color_override("font_shadow_color", Color(0.02, 0.08, 0.04, 0.45))
+	button.add_theme_constant_override("shadow_offset_y", 1)
 	return button
 
 
@@ -395,18 +464,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func update_battle(state: Dictionary) -> void:
 	var floor_number: int = int(state.get("floor_number", 1))
 	var remaining: int = maxi(0, int(ceil(300.0 - float(state.get("elapsed", 0.0)))))
-	_mission_label.text = "第 %d 层  ·  敌军生命 / 攻击 ×%.2f" % [floor_number, pow(1.17, floor_number - 1)]
-	_mission_label.add_theme_font_size_override("font_size", 15)
-	_timer_label.text = "%02d:%02d  ·  守住核心，击败 Boss" % [remaining / 60, remaining % 60]
+	_mission_label.text = "第 %d 层" % floor_number
+	_timer_label.text = "%02d:%02d  ·  击败 Boss  ·  敌军 ×%.2f" % [remaining / 60, remaining % 60, pow(1.17, floor_number - 1)]
 	hero_health_bar.set_health(float(state.get("hero_hp", 1100.0)), float(state.get("max_hp", 1100.0)))
+	hero_health_bar.set_shield(float(state.get("hero_shield", 0.0)), float(state.get("shield_max", 0.0)))
+	_update_buff_status(state)
 	var level: int = int(state.get("level", 1))
 	var profession_id: String = str(state.get("profession_id", "warrior"))
-	var profession_name: String = str(ProfessionCatalog.definition(profession_id).name)
 	hero_health_bar.set_level(level, profession_id)
+	hero_health_bar.set_experience(int(state.get("xp", 0)), int(state.get("xp_needed", 20)), level >= int(state.get("level_cap", 12)))
 	var respawn: float = float(state.get("respawn_left", 0.0))
-	_progress_label.text = "%s Lv.%d  ·  经验 %d / %d\n我方核心  %d / %d" % [profession_name, level, int(state.get("xp", 0)), int(state.get("xp_needed", 20)), int(state.get("core_hp", 0)), int(state.get("core_max_hp", 0))]
-	if respawn > 0.0:
-		_progress_label.text += "\n%.1f 秒后满血复活" % respawn
+	_respawn_label.visible = respawn > 0.0
+	_respawn_label.text = "%.1f 秒后满血复活" % respawn if respawn > 0.0 else ""
 	var boss_state: String = str(state.get("boss_state", "waiting"))
 	_boss_position = Vector2.INF
 	if boss_state == "active" and str(state.get("result", "")).is_empty():
@@ -431,8 +500,12 @@ func update_battle(state: Dictionary) -> void:
 			var button: BattleSkillButton = _skill_buttons[slot]
 			button.title = str(data.get("name", slot))
 			button.icon_id = str(data.get("id", button.icon_id))
+			button.distance_aim = str(data.get("shape", "")) == "ground"
 			button.cooldown = float(data.get("cooldown", 0.0))
 			button.cooldown_duration = float(data.get("duration", 0.0))
+			button.secondary_available = bool(data.get("secondary", false))
+			button.secondary_remaining = float(data.get("remaining", 0.0))
+			button.secondary_duration = float(state.get("shadow_return", {}).get("duration", 2.0))
 			button.refresh()
 	var attack_button: BattleSkillButton = _skill_buttons.attack
 	attack_button.icon_id = str({"warrior": "sword", "assassin": "daggers", "mage": "wand", "archer": "bow"}.get(state.get("profession_id", "warrior"), "sword"))
@@ -460,6 +533,42 @@ func update_boss_locator(camera: Camera3D, hero_position: Vector2) -> void:
 	var index: int = posmod(roundi(direction.angle() / (PI / 4.0)), 8)
 	_boss_locator.text = "Boss 在%s方 · 距离 %d 米" % [directions[index], ceili(hero_position.distance_to(_boss_position))]
 	_boss_locator.show()
+
+
+func _update_buff_status(state: Dictionary) -> void:
+	var buffs: Dictionary = state.get("active_buffs", {})
+	var alive: bool = float(state.get("hero_hp", 1.0)) > 0.0
+	var colors: Dictionary = {"rage": Color("ffd485"), "shield": Color("91d8ff"), "empower": Color("ffe69a"), "regeneration": Color("95eeb6"), "rapid_strikes": Color("92ecf0"), "bloodlust": Color("ffaaa2")}
+	for id: String in _buff_labels.keys():
+		if not alive or not buffs.has(id):
+			_buff_labels[id].queue_free()
+			_buff_status.remove_child(_buff_labels[id])
+			_buff_labels.erase(id)
+	for id: String in buffs:
+		if not alive:
+			break
+		var buff: Dictionary = buffs[id]
+		if not _buff_labels.has(id):
+			var label: Label = _label(_buff_status, "", 14, colors.get(id, TEXT))
+			label.name = "Buff_" + id
+			label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			label.add_theme_color_override("font_shadow_color", Color("18302b"))
+			label.add_theme_constant_override("shadow_offset_y", 1)
+			_buff_labels[id] = label
+		var label: Label = _buff_labels[id]
+		var title: String = str(buff.get("name", id))
+		if id == "empower":
+			label.text = "%s · %d 次" % [title, int(buff.get("charges", 1))]
+			label.tooltip_text = "下次伤害技能获得强化"
+		elif id == "shield":
+			label.text = "%s %d · %.1f 秒" % [title, ceili(float(state.get("hero_shield", 0.0))), maxf(0.0, float(buff.get("remaining", 0.0)))]
+		else:
+			label.text = "%s · %.1f 秒" % [title, maxf(0.0, float(buff.get("remaining", 0.0)))]
+	var stealth_left: float = float(state.get("hero_stealth_left", 0.0))
+	_mobility_status_label.visible = alive and stealth_left > 0.0
+	_mobility_status_label.text = "隐身 · %.1f 秒" % maxf(0.0, stealth_left)
+	_buff_status.move_child(_mobility_status_label, -1)
+	_buff_status.visible = alive and (not _buff_labels.is_empty() or stealth_left > 0.0)
 
 
 func show_card_choices(options: Array) -> void:

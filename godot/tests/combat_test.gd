@@ -9,6 +9,7 @@ var checks: int = 0
 func _initialize() -> void:
 	_test_scaling()
 	_test_skills_and_cards()
+	_test_equipped_skill_descriptions()
 	_test_extension_contract()
 	_test_boss_and_results()
 	_test_boss_spawn_positions()
@@ -156,13 +157,13 @@ func _test_boss_spawn_positions() -> void:
 			unit.hp = 0.0
 	battle._step_boss_spawn(1.0)
 	check(kind(battle, "boss").position.is_equal_approx(Vector2(3, 1)), "Breaking towers during warning preserves the announced landing")
-	for position: Vector2 in [Vector2(5, 0), Vector2(15, 0), Vector2(31, 4.2)]:
+	for position: Vector2 in [Vector2(5, 0), Vector2(15, 0), battle.walk_bounds.end - Vector2(1.0, 0.6)]:
 		battle.restart()
 		battle.hero_position = position
 		battle.elapsed = 60.0
 		battle._step_boss_spawn(0.0)
 		landing = battle.warnings.back().position
-		check(landing.x >= -30.8 and landing.x <= 30.8 and absf(landing.y) <= 3.6, "Boss landing respects map bounds")
+		check(battle._clamp_point(landing, Battle.BOSS_RADIUS).is_equal_approx(landing), "Boss landing respects map bounds")
 		check(landing.distance_to(position) >= 1.8, "Boss warning does not overlap the hero")
 		for unit: Dictionary in battle.units:
 			if unit.kind in ["tower", "core"]:
@@ -214,6 +215,37 @@ func _test_minion_target_distance() -> void:
 		minion.position = Vector2(7, 0)
 		battle.hero_position = Vector2(9, 0)
 		check(battle._unit_target(tower).id == minion.id, "Tower still prioritizes in-range minions over a nearer hero")
+
+func _test_equipped_skill_descriptions() -> void:
+	var battle = Battle.new()
+	var templates: Array[Dictionary] = Catalog.cards()
+	battle.card_definitions.clear()
+	for card: Dictionary in templates:
+		if card.id in ["damage_haste", "mobility_haste", "buff_haste"]:
+			battle.card_definitions.append(card.duplicate(true))
+	battle.award_xp(20)
+	tick(battle, 1)
+	var expected: Dictionary = {"damage_haste": "旋风斩冷却缩短 30%", "mobility_haste": "飞踢冷却缩短 30%", "buff_haste": "狂暴冷却缩短 25%"}
+	check(battle.draft_options.size() == 3, "All three slot-specific cards can be offered")
+	for card: Dictionary in battle.draft_options:
+		check(str(card.description).replace(" ", "") == str(expected[card.id]).replace(" ", ""), "Live draft resolves the equipped skill name for " + str(card.id))
+	var second = Battle.new()
+	second.card_definitions = battle.card_definitions.duplicate(true)
+	second.skill_definitions.damage.name = "火球术"
+	second.skill_definitions.mobility.name = "闪现"
+	second.skill_definitions.buff.name = "护盾"
+	second.award_xp(20)
+	tick(second, 1)
+	expected = {"damage_haste": "火球术冷却缩短 30%", "mobility_haste": "闪现冷却缩短 30%", "buff_haste": "护盾冷却缩短 25%"}
+	for card: Dictionary in second.draft_options:
+		check(str(card.description).replace(" ", "") == str(expected[card.id]).replace(" ", ""), "Replacement skill definitions update draft text for " + str(card.id))
+	check(Catalog.cards() == templates and battle.card_definitions[0].description == templates[0].description, "Formatting never mutates templates or other battle catalogs")
+	check(Catalog.format_description("伤害槽技能伤害增加 30%", second.skill_definitions) == "火球术伤害增加 30%", "Slot alias resolves in skill-damage cards too")
+	check(Catalog.format_description("伤害技能范围增加 50%", second.skill_definitions) == "火球术范围增加 50%", "Area card resolves its actual damage skill")
+	check(Catalog.format_description("位移技能冷却缩短 30%", {}) == "位移技能冷却缩短 30%", "Missing skill context keeps a readable generic description")
+	check(Catalog.format_description("攻击力增加 15%", second.skill_definitions) == "攻击力增加 15%", "Generic stat cards are unchanged")
+	second.skill_definitions.damage.name = "位移技能斩"
+	check(Catalog.format_description("伤害技能范围增加 50%", second.skill_definitions) == "位移技能斩范围增加 50%", "Resolved skill names are not recursively rewritten")
 
 func _test_extension_contract() -> void:
 	var battle = Battle.new()

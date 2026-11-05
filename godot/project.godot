@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="不服Solo · 操作原型"
+config/icon="res://assets/ui/app_icon.png"
 config/description="横屏中路、训练角色与多点触控摇杆。"
 run/main_scene="res://scenes/app/game.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
@@ -28,5 +29,6 @@ window/stretch/aspect="expand"
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
 environment/defaults/default_clear_color=Color(0.055, 0.091, 0.106, 1)

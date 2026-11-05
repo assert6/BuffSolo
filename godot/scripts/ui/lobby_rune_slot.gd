@@ -5,7 +5,7 @@ extends Control
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var button: Button = get_parent() as Button
-	for event: Signal in [button.mouse_entered, button.mouse_exited, button.focus_entered, button.focus_exited, button.button_down, button.button_up]:
+	for event: Signal in [button.button_down, button.button_up]:
 		event.connect(queue_redraw)
 
 func _outline(inset: float) -> PackedVector2Array:
@@ -14,7 +14,7 @@ func _outline(inset: float) -> PackedVector2Array:
 
 func _draw() -> void:
 	var button: Button = get_parent() as Button
-	var lit: bool = button.is_hovered() or button.has_focus()
+	var lit: bool = button.is_pressed()
 	var outer: PackedVector2Array = _outline(1)
 	var inner: PackedVector2Array = _outline(8)
 	draw_colored_polygon(outer, Color("d1bd7e") if lit else Color("7a8266"))

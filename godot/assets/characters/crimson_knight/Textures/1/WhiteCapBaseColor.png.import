@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ceugbxutr328s"
 path.s3tc="res://.godot/imported/WhiteCapBaseColor.png-e07ef5ec2f90f46b3e427db113150358.s3tc.ctex"
+path.etc2="res://.godot/imported/WhiteCapBaseColor.png-e07ef5ec2f90f46b3e427db113150358.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/crimson_knight/Textures/1/WhiteCapBaseColor.png"
-dest_files=["res://.godot/imported/WhiteCapBaseColor.png-e07ef5ec2f90f46b3e427db113150358.s3tc.ctex"]
+dest_files=["res://.godot/imported/WhiteCapBaseColor.png-e07ef5ec2f90f46b3e427db113150358.s3tc.ctex", "res://.godot/imported/WhiteCapBaseColor.png-e07ef5ec2f90f46b3e427db113150358.etc2.ctex"]
 
 [params]
 
