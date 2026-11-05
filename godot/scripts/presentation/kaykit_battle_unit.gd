@@ -7,6 +7,9 @@ const ROGUE: PackedScene = preload("res://assets/characters/kaykit_skeletons/Ske
 const WARRIOR: PackedScene = preload("res://assets/characters/kaykit_skeletons/Skeleton_Warrior.glb")
 const BLADE: PackedScene = preload("res://assets/characters/kaykit_skeletons/Skeleton_Blade.gltf")
 const CROSSBOW: PackedScene = preload("res://assets/characters/kaykit_skeletons/Skeleton_Crossbow.gltf")
+# Authored strike/release frames in the 30 fps KayKit clips. Playback maps these
+# markers to the simulation's windup; animation never schedules combat damage.
+const ATTACK_IMPACT_TIMES: Dictionary = {"boss": 24.0 / 30.0, "melee": 18.0 / 30.0, "ranged": 8.0 / 30.0}
 
 var kind: String = "melee"
 var visual_style: String = "dark_epic"
@@ -55,12 +58,35 @@ func set_moving(moving: bool) -> void:
 	if not _action and not _dying:
 		_play_locomotion()
 
-func play_attack() -> void:
+func play_attack(windup: float = 0.25) -> void:
 	if _dying:
 		return
 	_action = true
-	var clip: String = "1H_Ranged_Shoot" if kind == "ranged" else ("2H_Melee_Attack_Chop" if kind == "boss" else "1H_Melee_Attack_Chop")
-	animation_player.play(clip, 0.1)
+	var speed: float = _attack_impact_time() / maxf(0.001, windup)
+	animation_player.play(_attack_clip(), minf(0.05, windup * 0.2), speed)
+	animation_player.seek(0.0, true)
+	animation_player.advance(0.0)
+
+func confirm_attack_impact() -> void:
+	if _dying or not _action or animation_player.current_animation != _attack_clip():
+		return
+	# A slow render frame can deliver an impact before the visual clock catches up.
+	# Catch up to the strike, without replaying the windup or rewinding recovery.
+	if animation_player.current_animation_position < _attack_impact_time():
+		animation_player.seek(_attack_impact_time(), true)
+
+func cancel_attack() -> void:
+	if _dying or not _action:
+		return
+	_action = false
+	_play_locomotion()
+	animation_player.advance(0.0)
+
+func _attack_clip() -> String:
+	return "1H_Ranged_Shoot" if kind == "ranged" else ("2H_Melee_Attack_Chop" if kind == "boss" else "1H_Melee_Attack_Chop")
+
+func _attack_impact_time() -> float:
+	return float(ATTACK_IMPACT_TIMES.get(kind, ATTACK_IMPACT_TIMES.melee))
 
 func play_death() -> void:
 	_dying = true

@@ -7,6 +7,8 @@ signal released(direction: Vector2)
 signal aiming(direction: Vector2, active: bool)
 
 const ATTACK_ART: Texture2D = preload("res://assets/ui/battle/basic-attack-emerald.png")
+const PRESSED_SCALE: float = 0.90
+const RELEASE_TIME: float = 0.14
 
 var title: String = ""
 var hotkey: String = ""
@@ -32,6 +34,8 @@ var _hotkey_label: Label
 var _name_plate: PanelContainer
 var _name_label: Label
 var _cooldown_material: ShaderMaterial
+var _press_scale: float = 1.0
+var _press_tween: Tween
 
 
 func _ready() -> void:
@@ -113,7 +117,40 @@ func refresh() -> void:
 			_name_plate.position = Vector2((size.x - 78.0) * 0.5, size.y - 8.0)
 			_name_plate.size = Vector2(78.0, 27.0)
 		_cooldown_material.set_shader_parameter("cooling_down", cooldown > 0.0 and not secondary_available)
+		_apply_press_transform()
 	queue_redraw()
+
+
+func _set_press_scale(value: float) -> void:
+	_press_scale = value
+	_apply_press_transform()
+	queue_redraw()
+
+
+func _apply_press_transform() -> void:
+	# Scale artwork and labels around the button center, keeping its input rect
+	# and the drag/cancel coordinates fixed throughout the animation.
+	for item: Control in [_title_label, _cooldown_label, _hotkey_label, _name_plate]:
+		if is_instance_valid(item):
+			item.pivot_offset = size * 0.5 - item.position
+			item.scale = Vector2.ONE * _press_scale
+
+
+func _stop_press_tween() -> void:
+	if _press_tween != null and _press_tween.is_valid():
+		_press_tween.kill()
+	_press_tween = null
+
+
+func _release_press_feedback(animated: bool) -> void:
+	_stop_press_tween()
+	if not animated:
+		_set_press_scale(1.0)
+		return
+	# Even a press/release within one frame gets a visible compression and rebound.
+	_set_press_scale(PRESSED_SCALE)
+	_press_tween = create_tween()
+	_press_tween.tween_method(_set_press_scale, PRESSED_SCALE, 1.0, RELEASE_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func cooldown_progress() -> float:
@@ -135,7 +172,7 @@ func cooldown_sector(center: Vector2, radius: float) -> PackedVector2Array:
 	return points
 
 
-func cancel() -> void:
+func cancel(animate_release: bool = false) -> void:
 	if _pointer != -99:
 		if hold_action:
 			held_changed.emit(false)
@@ -143,6 +180,7 @@ func cancel() -> void:
 	_pointer = -99
 	_drag = Vector2.ZERO
 	_cancelled = false
+	_release_press_feedback(animate_release)
 	refresh()
 
 
@@ -175,6 +213,8 @@ func _start(pointer: int, point: Vector2) -> void:
 	_origin = point
 	_drag = Vector2.ZERO
 	_cancelled = false
+	_stop_press_tween()
+	_set_press_scale(PRESSED_SCALE)
 	if hold_action:
 		held_changed.emit(true)
 	else:
@@ -197,7 +237,7 @@ func _finish(point: Vector2, system_cancel: bool) -> void:
 	_move(point)
 	var direction: Vector2 = _aim_vector()
 	var accepted: bool = not system_cancel and not _cancelled
-	cancel()
+	cancel(accepted)
 	if not hold_action and accepted:
 		released.emit(direction)
 	get_viewport().set_input_as_handled()
@@ -212,6 +252,7 @@ func _aim_vector() -> Vector2:
 func _draw() -> void:
 	var center: Vector2 = size * 0.5
 	var radius: float = minf(size.x, size.y) * 0.45
+	draw_set_transform(center * (1.0 - _press_scale), 0.0, Vector2.ONE * _press_scale)
 	if hold_action:
 		var pressed_tint: Color = Color.WHITE if _pointer == -99 else Color(0.78, 0.88, 0.78)
 		draw_texture_rect(ATTACK_ART, Rect2(Vector2.ZERO, size), false, pressed_tint)
@@ -235,6 +276,7 @@ func _draw() -> void:
 	if secondary_available:
 		var window_ratio: float = clampf(secondary_remaining / maxf(0.01, secondary_duration), 0.0, 1.0)
 		draw_arc(center, radius + 2.0, -PI / 2.0, -PI / 2.0 + TAU * window_ratio, 64, Color("a9dcff"), 3, true)
+	draw_set_transform(Vector2.ZERO)
 	if _pointer != -99 and not hold_action:
 		var cancel_point: Vector2 = center + Vector2(0, -135)
 		draw_circle(cancel_point, 38, Color(0.5, 0.12, 0.12, 0.85))

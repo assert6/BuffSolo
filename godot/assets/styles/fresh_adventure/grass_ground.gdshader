@@ -9,10 +9,12 @@ void vertex() {
 }
 
 void fragment() {
-	// The CC0 lawn supplies fine blades; the tint keeps it in the cover art palette.
+	// Keep fine blades subordinate to units and telegraphs at the gameplay camera.
 	vec2 p = world_point.xz;
 	vec3 lawn = texture(grass_texture, p / 2.5).rgb;
+	float value = dot(lawn, vec3(0.299, 0.587, 0.114));
+	lawn = mix(vec3(value), lawn, 0.45);
 	float patch = sin(p.x * 0.34) * sin(p.y * 0.27 + 0.8);
-	ALBEDO = mix(vec3(0.33, 0.45, 0.24), lawn * vec3(0.72, 0.82, 0.62), 0.34) * (0.98 + patch * 0.035);
+	ALBEDO = mix(vec3(0.29, 0.37, 0.27), lawn * vec3(0.68, 0.75, 0.62), 0.16) * (0.98 + patch * 0.035);
 	ROUGHNESS = 0.98;
 }

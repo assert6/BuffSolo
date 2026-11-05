@@ -2,6 +2,11 @@ class_name BattleView
 extends Node3D
 ## Snapshot-only unit bodies and telegraphs. Never applies combat effects.
 
+const NUMBER_CAPACITY: int = 128
+const NUMBER_DURATION: float = 0.6
+const HIT_FLASH_DURATION: float = 0.14
+const HIT_MATERIAL_CAPACITY: int = 64
+
 var bodies: Dictionary = {}
 var structures: Dictionary = {}
 var _warnings: Node3D
@@ -9,7 +14,12 @@ var _effects: Array[Dictionary] = []
 var vfx: CombatVfx
 var _last_event_id: int = 0
 var _reactions: Array[Dictionary] = []
-var _font: Font = preload("res://assets/fonts/buffsolo_ui.ttf")
+var _hit_flashes: Dictionary = {}
+var _active_flashes: Array[Dictionary] = []
+var _available_hit_materials: Array[StandardMaterial3D] = []
+var _number_pool: Array[Label3D] = []
+var _available_numbers: Array[Label3D] = []
+var _font: Font = preload("res://assets/fonts/buffsolo_ui_bold.ttf")
 var _health_shader: Shader = preload("res://assets/shaders/unit_health_bar.gdshader")
 var _aim: Node3D
 var _corpses: Array[Dictionary] = []
@@ -23,6 +33,7 @@ func _ready() -> void:
 	add_child(_warnings)
 	_aim = Node3D.new()
 	add_child(_aim)
+	_warm_number_pool()
 
 func set_visual_style(value: String) -> void:
 	visual_style = value
@@ -31,6 +42,8 @@ func set_visual_style(value: String) -> void:
 		if model == null:
 			continue
 		model.set_visual_style(value)
+		_forget_hit_flash(body)
+		_cache_hit_flash(body)
 		if model.kind == "boss":
 			body.get_node("HealthBar").position.y = _boss_bar_height()
 	for corpse: Dictionary in _corpses:
@@ -182,8 +195,11 @@ func clear() -> void:
 			structure.clear_hit()
 	structures.clear()
 	for body: Node3D in bodies.values():
+		_forget_hit_flash(body)
 		body.queue_free()
 	bodies.clear()
+	_hit_flashes.clear()
+	_active_flashes.clear()
 	for corpse: Dictionary in _corpses:
 		corpse.body.queue_free()
 	_corpses.clear()
@@ -195,7 +211,7 @@ func clear() -> void:
 		child.queue_free()
 	aim(Vector2.ZERO, Vector2.ZERO, 0, false)
 	for effect: Dictionary in _effects:
-		effect.node.queue_free()
+		_release_number(effect.node)
 	_effects.clear()
 
 func _sync_stun_marker(body: Node3D, unit: Dictionary, elapsed: float) -> void:
@@ -252,58 +268,57 @@ func handle_event(event: Dictionary) -> void:
 	if event.kind == "hit":
 		var point: Vector2 = event.position
 		if float(event.get("amount", 0.0)) > 0.0:
-			_number(Vector3(point.x, 1.8, point.y), float(event.get("amount", 0.0)))
+			_number(Vector3(point.x, 1.8, point.y), float(event.get("amount", 0.0)), false, target_id)
 		if is_instance_valid(structures.get(target_id)):
 			structures[target_id].play_hit()
 		if bodies.has(target_id):
-			var body: Node3D = bodies[target_id]
-			var flash: StandardMaterial3D = StandardMaterial3D.new()
-			flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			flash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			flash.albedo_color = Color(1.0, 0.88, 0.62, 0.65)
-			for mesh: Node in body.find_children("*", "MeshInstance3D", true, false):
-				if mesh.name == "HealthBar":
-					continue
-				mesh.material_overlay = flash
-			_reactions.append({"body": body, "material": flash, "left": 0.14})
+			_flash_body(bodies[target_id])
 	elif event.kind == "heal" and float(event.get("amount", 0.0)) > 0.0:
 		var point: Vector2 = event.position
-		_number(Vector3(point.x, 1.8, point.y), float(event.amount), true)
-	elif event.kind == "attack":
+		_number(Vector3(point.x, 1.8, point.y), float(event.amount), true, target_id)
+	elif event.kind in ["attack_start", "attack", "action_cancel"]:
 		var source_id: int = int(event.get("source_id", -1))
 		if bodies.has(source_id):
 			var model: Node3D = bodies[source_id].get_node_or_null("Model")
 			if model is KayKitBattleUnit:
-				(model as KayKitBattleUnit).play_attack()
-			elif model != null:
+				match str(event.kind):
+					"attack_start":
+						(model as KayKitBattleUnit).play_attack(float(event.get("duration", 0.25)))
+					"attack":
+						(model as KayKitBattleUnit).confirm_attack_impact()
+					"action_cancel":
+						(model as KayKitBattleUnit).cancel_attack()
+			elif model != null and event.kind == "attack":
 				_reactions.append({"model": model, "left": 0.25})
 
 func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 	advance_deaths(delta)
+	for i: int in range(_active_flashes.size() - 1, -1, -1):
+		var flash: Dictionary = _active_flashes[i]
+		flash.left -= delta
+		flash.material.albedo_color.a = maxf(0.0, float(flash.left) / HIT_FLASH_DURATION) * 0.65
+		if flash.left <= 0.0:
+			_clear_hit_overlay(flash)
+			_active_flashes.remove_at(i)
 	for i: int in range(_reactions.size() - 1, -1, -1):
 		var reaction: Dictionary = _reactions[i]
 		reaction.left -= delta
-		if reaction.has("material"):
-			reaction.material.albedo_color.a = maxf(0.0, float(reaction.left) / 0.14) * 0.65
-		elif is_instance_valid(reaction.get("model")):
+		if is_instance_valid(reaction.get("model")):
 			reaction.model.rotation.x = sin(clampf(float(reaction.left) / 0.25, 0, 1) * PI) * -0.28
 		if reaction.left <= 0.0:
-			if reaction.has("body") and is_instance_valid(reaction.body):
-				for mesh: Node in reaction.body.find_children("*", "MeshInstance3D", true, false):
-					if mesh.material_overlay == reaction.material:
-						mesh.material_overlay = null
 			_reactions.remove_at(i)
 	for i: int in range(_effects.size() - 1, -1, -1):
 		_effects[i].left -= delta
 		if _effects[i].get("float", false):
 			_effects[i].node.position.y += delta * 1.2
 		if _effects[i].left <= 0.0:
-			_effects[i].node.queue_free()
+			_release_number(_effects[i].node)
 			_effects.remove_at(i)
 
 func _retire_body(body: Node3D) -> void:
+	_forget_hit_flash(body)
 	var model: Node3D = body.get_node_or_null("Model")
 	if model == null:
 		# Building geometry belongs to FactionStructure; this node only has its HUD.
@@ -333,12 +348,84 @@ func advance_deaths(delta: float) -> void:
 			corpse.body.queue_free()
 			_corpses.remove_at(i)
 
-func _number(point: Vector3, amount: float, healing: bool = false) -> void:
-	if _effects.size() > 50:
+func _cache_hit_flash(body: Node3D) -> void:
+	var meshes: Array[MeshInstance3D] = []
+	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if mesh.name != "HealthBar":
+			meshes.append(mesh)
+	var material: StandardMaterial3D
+	if _available_hit_materials.is_empty():
+		material = StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	else:
+		material = _available_hit_materials.pop_back()
+	material.albedo_color = Color(1.0, 0.88, 0.62, 0.65)
+	_hit_flashes[body.get_instance_id()] = {"meshes": meshes, "material": material, "left": 0.0}
+
+func _flash_body(body: Node3D) -> void:
+	var flash: Dictionary = _hit_flashes[body.get_instance_id()]
+	if float(flash.left) <= 0.0:
+		_active_flashes.append(flash)
+		for mesh: MeshInstance3D in flash.meshes:
+			mesh.material_overlay = flash.material
+	# Repeated hits refresh one timer; an earlier hit cannot clear a later overlay.
+	flash.left = HIT_FLASH_DURATION
+	flash.material.albedo_color.a = 0.65
+
+func _clear_hit_overlay(flash: Dictionary) -> void:
+	for mesh: MeshInstance3D in flash.meshes:
+		if is_instance_valid(mesh) and mesh.material_overlay == flash.material:
+			mesh.material_overlay = null
+
+func _forget_hit_flash(body: Node3D) -> void:
+	var key: int = body.get_instance_id()
+	if not _hit_flashes.has(key):
 		return
-	var label: Label3D = _label(self, ("+%d" if healing else "-%d") % roundi(amount), point, Color("87efac") if healing else Color("ffe6a0"))
-	label.font_size = 42
-	_effects.append({"node": label, "left": 0.6, "float": true})
+	var flash: Dictionary = _hit_flashes[key]
+	_clear_hit_overlay(flash)
+	_active_flashes.erase(flash)
+	_hit_flashes.erase(key)
+	# Keep already-used material RIDs alive across deaths, previews and retries.
+	# Every live unit still owns its material, so hit fades remain independent.
+	if _available_hit_materials.size() < HIT_MATERIAL_CAPACITY:
+		_available_hit_materials.append(flash.material)
+
+func _warm_number_pool() -> void:
+	for index: int in range(NUMBER_CAPACITY):
+		var label: Label3D = _label(self, "-0", Vector3.ZERO, Color("ffe6a0"))
+		label.name = "DamageNumber%d" % index
+		label.font_size = 42
+		label.hide()
+		_number_pool.append(label)
+		_available_numbers.append(label)
+
+func _release_number(label: Label3D) -> void:
+	label.hide()
+	_available_numbers.append(label)
+
+func _number(point: Vector3, amount: float, healing: bool = false, target_id: int = -1) -> void:
+	var displayed_amount: int = roundi(amount)
+	if _available_numbers.is_empty():
+		# Only combine at capacity, and only for the same unit and damage/heal type.
+		for effect: Dictionary in _effects:
+			if effect.target_id == target_id and effect.healing == healing:
+				effect.amount += displayed_amount
+				effect.node.text = ("+%d" if healing else "-%d") % int(effect.amount)
+				effect.node.position = point
+				effect.left = NUMBER_DURATION
+				return
+		# More than 128 distinct simultaneous targets: keep the newest feedback.
+		# Never combine damage belonging to different units.
+		_release_number(_effects.pop_front().node)
+	var label: Label3D = _available_numbers.pop_back()
+	var value: String = ("+%d" if healing else "-%d") % displayed_amount
+	if label.text != value:
+		label.text = value
+	label.position = point
+	label.modulate = Color("87efac") if healing else Color("ffe6a0")
+	label.show()
+	_effects.append({"node": label, "left": NUMBER_DURATION, "float": true, "target_id": target_id, "healing": healing, "amount": displayed_amount})
 
 func _body(unit: Dictionary) -> Node3D:
 	var node: Node3D = Node3D.new()
@@ -369,6 +456,7 @@ func _body(unit: Dictionary) -> Node3D:
 	bar_material.set_shader_parameter("fill_color", Color("e05b50") if int(unit.team) == 1 else Color("5cd93f"))
 	bar.material_override = bar_material
 	node.add_child(bar)
+	_cache_hit_flash(node)
 	return node
 
 func _label(parent: Node, value: String, point: Vector3, color: Color) -> Label3D:

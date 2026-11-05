@@ -38,7 +38,7 @@ void fragment() {
 		float aa = max(fwidth(angle) * 0.4, 0.04);
 		float lines = smoothstep(0.76 - aa, 0.98 + aa, grain);
 		color = mix(shade_color.rgb, base_color.rgb, 0.73 + hash(vec2(plank, 4.0)) * 0.22);
-		color *= 1.0 - lines * 0.12;
+		color *= 1.0 - lines * 0.08;
 		float knot = length(vec2((fract(p.x / 0.45) - 0.52) * 3.3,
 			(mod(p.y + plank * 1.71, 4.8) - 2.4) * 1.5));
 		color *= 1.0 - (1.0 - smoothstep(0.08, 0.21, knot)) * 0.17;
@@ -53,8 +53,10 @@ void fragment() {
 		float broad = soft_noise(p * 0.24);
 		float coverage = smoothstep(0.25, 0.78, stone_tone * 0.72 + broad * 0.22);
 		color = mix(vec3(0.30, 0.40, 0.32), color * (0.94 + broad * 0.12), coverage);
-		vec3 lawn = texture(grass_texture, p / 2.5).rgb * vec3(0.72, 0.82, 0.62);
-		color = mix(color, lawn, mix(0.43, 0.22, coverage));
+		vec3 lawn = texture(grass_texture, p / 2.5).rgb;
+		float value = dot(lawn, vec3(0.299, 0.587, 0.114));
+		lawn = mix(vec3(0.29, 0.37, 0.27), mix(vec3(value), lawn, 0.45) * vec3(0.68, 0.75, 0.62), 0.16);
+		color = mix(lawn, color * 0.93, mix(0.15, 0.88, coverage));
 	} else {
 		// Broad tonal patches keep individual beveled stones readable at game scale.
 		color *= 0.94 + stone_tone * 0.12;

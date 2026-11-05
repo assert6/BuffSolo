@@ -15,10 +15,82 @@ func _initialize() -> void:
 	_test_boss_spawn_positions()
 	_test_minion_target_distance()
 	_test_death_pause_retry()
+	_test_delayed_minion_xp()
 	_test_tower_traffic()
 	_test_full_session()
 	print("Combat: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+func _xp_arena() -> PveBattle:
+	var battle: PveBattle = Battle.new()
+	battle.auto_attack_enabled = false
+	for unit: Dictionary in battle.units:
+		unit.cooldown = 1000.0
+	return battle
+
+func _kill_xp_minion(battle: PveBattle, summoned: bool = false) -> Dictionary:
+	var unit: Dictionary = battle._spawn("melee", 1, Vector2(0, 2), 10.0, 0.0, 0.32, 0.9)
+	unit.summoned = summoned
+	battle._damage_unit(unit, 100000.0, true)
+	return unit
+
+func _test_delayed_minion_xp() -> void:
+	var battle: PveBattle = _xp_arena()
+	var victim: Dictionary = _kill_xp_minion(battle)
+	check(battle.xp == 0 and battle.level == 1, "Lethal damage does not award minion XP before its fall")
+	battle._damage_unit(victim, 100000.0, true)
+	battle.step(0.8, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.xp == 0 and battle.draft_options.is_empty() and battle._target_state(victim.id).is_empty(), "Dead minion is removed immediately while XP waits for its animation")
+	battle.step(0.1, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.xp == 5, "Minion XP settles after 0.9 seconds of battle time")
+	battle.step(1.0, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.xp == 5, "Repeated damage and later ticks cannot duplicate a delayed reward")
+	battle = _xp_arena()
+	for index: int in range(4):
+		_kill_xp_minion(battle)
+	battle.step(0.89, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.level == 1 and battle.draft_options.is_empty(), "Multi-kill cannot interrupt falling minions with an early draft")
+	battle.step(0.01, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.level == 2 and battle.xp == 0 and battle.draft_options.size() == 3, "Multi-kill XP and upgrade choices resolve after the fall")
+	battle = _xp_arena()
+	_kill_xp_minion(battle)
+	battle.step(0.5, battle.hero_position, Vector2.RIGHT, false, false)
+	_kill_xp_minion(battle, true)
+	battle.step(0.4, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.xp == 5, "Staggered deaths keep independent reward times")
+	battle.step(0.5, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.xp == 7, "Summoned minions retain their two-XP reward")
+	battle = _xp_arena()
+	_kill_xp_minion(battle)
+	battle.award_xp(20)
+	tick(battle, 1)
+	var frozen: float = battle.elapsed
+	battle.step(5.0, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.elapsed == frozen and battle.xp == 0, "Card pause freezes delayed XP along with battle time")
+	battle.choose_card(str(battle.draft_options[0].id))
+	battle.step(0.9, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.xp == 5, "Resuming settles pending XP once")
+	battle = _xp_arena()
+	_kill_xp_minion(battle)
+	battle._damage_hero(100000.0)
+	battle.step(0.9, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.hero_hp == 0.0 and battle.xp == 5, "Hero death does not lose an earned pending reward")
+	battle = _xp_arena()
+	_kill_xp_minion(battle)
+	battle.restart()
+	battle.auto_attack_enabled = false
+	battle.step(1.0, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.xp == 0 and battle._pending_death_xp.is_empty(), "Restart discards rewards from the previous run")
+	battle = _xp_arena()
+	_kill_xp_minion(battle)
+	battle.elapsed = Battle.LIMIT - 0.1
+	battle.step(0.1, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.result == "timeout" and battle.xp == 0 and battle._pending_death_xp.is_empty(), "Timeout cannot award pending XP or open an upgrade")
+	battle = _xp_arena()
+	_kill_xp_minion(battle)
+	battle.boss_state = "defeated"
+	battle.step(0.9, battle.hero_position, Vector2.RIGHT, false, false)
+	check(battle.result == "victory" and battle.xp == 0 and battle._pending_death_xp.is_empty(), "Victory takes precedence over delayed rewards")
 
 func check(condition: bool, message: String) -> void:
 	checks += 1

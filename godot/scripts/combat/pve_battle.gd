@@ -15,6 +15,8 @@ const LEVEL_CAP: int = 12
 const SPAWN: Vector2 = Vector2(-26, 0)
 const BOSS_RADIUS: float = 1.2
 const BOSS_SPAWN_AHEAD: float = 5.0
+# KayKit Death_A lasts 0.8s; settle after the fall with a small visual margin.
+const MINION_XP_DELAY: float = 0.9
 
 var floor_number: int = 1
 var walk_bounds: Rect2 = LaneDefinition.DEFAULT_WALK_BOUNDS
@@ -72,6 +74,7 @@ var _auto_attack_left: float = 0.0
 var _pending_cast: Dictionary = {}
 var _motion_request: Dictionary = {}
 var _pending_drafts: int = 0
+var _pending_death_xp: Array[Dictionary] = []
 var _rage_left: float = 0.0
 var _rage_amount: float = 0.0
 var _rage_status: Dictionary = {}
@@ -132,6 +135,7 @@ func restart(floor_value: int = 1, profession_value: String = "", loadout_value:
 	_pending_cast.clear()
 	_motion_request.clear()
 	_pending_drafts = 0
+	_pending_death_xp.clear()
 	_rage_left = 0.0
 	_rage_amount = 0.0
 	_rage_status.clear()
@@ -162,6 +166,7 @@ func step(delta: float, player_position: Vector2, facing: Vector2, moving: bool,
 	if elapsed + delta >= LIMIT:
 		elapsed = LIMIT
 		result = "timeout"
+		_pending_death_xp.clear()
 		_cancel_mobility("result")
 		_shadow_return.clear()
 		_stealth_left = 0.0
@@ -219,6 +224,7 @@ func step(delta: float, player_position: Vector2, facing: Vector2, moving: bool,
 	_separate_units()
 	_refresh_zone_slows()
 	_resolve_result()
+	_settle_death_xp()
 	_cleanup_dead()
 	if result.is_empty() and hero_hp > 0.0:
 		_open_draft()
@@ -879,7 +885,11 @@ func _damage_unit(unit: Dictionary, raw: float, player_team: bool, source_id: in
 		if unit.kind == "boss":
 			boss_state = "defeated"
 		elif player_team and int(unit.team) == 1:
-			award_xp(30 if unit.kind == "tower" else (2 if bool(unit.get("summoned", false)) else 5))
+			if unit.kind == "tower":
+				award_xp(30)
+			else:
+				# The unit can be removed immediately; its reward survives independently.
+				_pending_death_xp.append({"ready_at": elapsed + MINION_XP_DELAY, "amount": 2 if bool(unit.get("summoned", false)) else 5})
 	return actual
 
 func _damage_hero(raw: float, source_id: int = -1) -> void:
@@ -1021,11 +1031,23 @@ func _resolve_result() -> void:
 		result = "victory"
 	if not result.is_empty():
 		draft_options.clear()
+		_pending_death_xp.clear()
 		_pending_cast.clear()
 		_cancel_mobility("result")
 		_shadow_return.clear()
 		_stealth_left = 0.0
 		_clear_skill_outputs()
+
+func _settle_death_xp() -> void:
+	if not result.is_empty():
+		return
+	var amount: int = 0
+	for index: int in range(_pending_death_xp.size() - 1, -1, -1):
+		if elapsed + 0.000001 >= float(_pending_death_xp[index].ready_at):
+			amount += int(_pending_death_xp[index].amount)
+			_pending_death_xp.remove_at(index)
+	if amount > 0:
+		award_xp(amount)
 
 func _cleanup_dead() -> void:
 	for index: int in range(units.size() - 1, -1, -1):

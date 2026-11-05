@@ -36,6 +36,9 @@ var visual_style: String = BuildConfig.DEFAULT_VISUAL_STYLE
 var _style_button: Button
 var material_test_enabled: bool = true
 var _material_button: Button
+var skill_preview: SkillPreviewSession = SkillPreviewSession.new()
+var skill_preview_panel: SkillPreviewPanel
+var _preview_button: Button
 
 
 func _ready() -> void:
@@ -64,7 +67,10 @@ func _ready() -> void:
 	hud.parameter_changed.connect(_on_parameter_changed)
 	hud.reset_requested.connect(reset_training)
 	hud.modal_changed.connect(_on_modal_changed)
-	hud.home_requested.connect(func() -> void: home_requested.emit())
+	hud.home_requested.connect(func() -> void:
+		_close_skill_preview()
+		home_requested.emit()
+	)
 	hud.attack_changed.connect(_on_attack_changed)
 	hud.skill_requested.connect(_cast_skill)
 	hud.skill_aimed.connect(_aim_skill)
@@ -72,6 +78,7 @@ func _ready() -> void:
 	hud.retry_requested.connect(reset_training)
 	hud.next_floor_requested.connect(_next_floor)
 	_build_style_switch()
+	_build_skill_preview()
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = runtime_settings.camera_fov_degrees
 	reset_training()
@@ -134,6 +141,8 @@ func set_visual_style(value: String) -> void:
 func _physics_process(delta: float) -> void:
 	if movement == null or get_tree().paused:
 		return
+	if skill_preview.active:
+		skill_preview.advance(delta)
 	var axis: Vector2 = hud.joystick.axis
 	if axis.length_squared() < 0.0001:
 		axis = Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -176,6 +185,10 @@ func _update_battle() -> void:
 	_motion_locked = bool(state.get("motion_locked", false))
 	hero.sync_mobility(state)
 	hud.update_battle(state)
+	if skill_preview.active:
+		hud._mission_label.text = "技能特效预览"
+		hud._timer_label.text = "点击技能即释放 · 当前对局已暂停"
+		hud._boss_label.hide()
 	hud.update_boss_locator(camera, movement.position)
 	if hero.dead:
 		hud.hero_health_bar.hide()
@@ -309,7 +322,10 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if movement == null:
 		return
-	if event.is_action_pressed("pause"):
+	if BuildConfig.DEBUG_TOOLS_ENABLED and event is InputEventKey and (event.physical_keycode == KEY_F6 or event.keycode == KEY_F6) and event.pressed and not event.echo:
+		_toggle_skill_preview()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("pause"):
 		hud.toggle_pause()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("reset_training") and not hud.is_modal_open():
@@ -334,6 +350,11 @@ func set_window_active(active: bool) -> void:
 
 
 func reset_training() -> void:
+	if skill_preview.active:
+		skill_preview.repeating = false
+		skill_preview_panel.set_repeat_enabled(false)
+		skill_preview.reset_trial()
+		return
 	_clear_input()
 	_result_shown = false
 	_draft_shown = false
@@ -350,6 +371,54 @@ func reset_training() -> void:
 	_update_visual_surface()
 	camera_rig.position = _camera_target()
 	_update_battle()
+
+
+func _build_skill_preview() -> void:
+	if not BuildConfig.DEBUG_TOOLS_ENABLED:
+		return
+	_preview_button = hud._button("技能预览  F6", Vector2(158, 40))
+	_preview_button.name = "SkillPreviewToggle"
+	hud.add_child(_preview_button)
+	_preview_button.position = Vector2(24, 60)
+	_preview_button.pressed.connect(_toggle_skill_preview)
+	skill_preview_panel = SkillPreviewPanel.new()
+	hud.add_child(skill_preview_panel)
+	skill_preview_panel.position = Vector2(20, 158)
+	skill_preview_panel.hide()
+	skill_preview_panel.skill_selected.connect(func(id: String) -> void:
+		skill_preview.play(id)
+	)
+	skill_preview_panel.cast_requested.connect(func() -> void: skill_preview.play())
+	skill_preview_panel.reset_requested.connect(reset_training)
+	skill_preview_panel.repeat_toggled.connect(func(enabled: bool) -> void:
+		skill_preview.repeating = enabled
+		if enabled:
+			skill_preview.play()
+	)
+	skill_preview_panel.closed.connect(_close_skill_preview)
+
+
+func _toggle_skill_preview() -> void:
+	if not BuildConfig.DEBUG_TOOLS_ENABLED:
+		return
+	if skill_preview.active:
+		if not hud.is_modal_open():
+			_close_skill_preview()
+	elif not get_tree().paused and skill_preview.begin(self):
+		skill_preview_panel.set_selected(skill_preview.selected_id)
+		skill_preview_panel.set_repeat_enabled(false)
+		skill_preview_panel.show()
+		_preview_button.text = "返回对局  F6"
+		hud.get_node("BattleHints").hide()
+
+
+func _close_skill_preview() -> void:
+	if not skill_preview.active:
+		return
+	skill_preview.finish()
+	skill_preview_panel.hide()
+	_preview_button.text = "技能预览  F6"
+	hud.get_node("BattleHints").show()
 
 
 func _camera_target() -> Vector3:
@@ -447,6 +516,8 @@ func _on_parameter_changed(key: StringName, value: float) -> void:
 
 func _on_modal_changed(_open: bool) -> void:
 	_clear_input()
+	if skill_preview.active and is_instance_valid(skill_preview_panel):
+		skill_preview_panel.visible = not _open
 	_sync_pause()
 
 

@@ -4,9 +4,13 @@ extends Node3D
 
 var definition: LaneDefinition
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _river_material: ShaderMaterial
+var _river_phase: float = 0.0
 
 
 func build(map_definition: LaneDefinition, style_id: String = "fresh_adventure", material_test: bool = true) -> void:
+	_river_material = null
+	_river_phase = 0.0
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -68,17 +72,21 @@ func _build_ground() -> void:
 		road.material_override = FreshTerrain.ROAD
 		add_child(road)
 		WalkSurface.attach_mesh(road)
-	# 路面纹章只提示行进方向，不代表技能或移动目标。
-	for x: float in [-17.0, -9.0, 7.0, 17.0, 28.0]:
-		for z: float in [-2.0, 2.0]:
-			var arrow: MeshInstance3D = _add_box(Vector3(0.65, 0.012, 0.13), Vector3(x, 0.012, z), Color("d0cbbb"))
-			arrow.rotation.y = -0.55
-			var second: MeshInstance3D = _add_box(Vector3(0.65, 0.012, 0.13), Vector3(x, 0.013, z + 0.3), Color("d0cbbb"))
-			second.rotation.y = 0.55
 
 
 func _build_bridge() -> void:
-	_add_box(Vector3(5.4, 0.035, 67.5), Vector3(definition.river_x, 0.07, 0.0), Color("428a92"))
+	var water: MeshInstance3D = MeshInstance3D.new()
+	water.name = "FreshRiver"
+	var plane: PlaneMesh = PlaneMesh.new()
+	plane.size = Vector2(5.4, 67.5)
+	water.mesh = plane
+	# Match the old water's top surface; no collider or walk-surface attachment.
+	water.position = Vector3(definition.river_x, 0.0875, 0.0)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_river_material = ShaderMaterial.new()
+	_river_material.shader = preload("res://assets/styles/fresh_adventure/river.gdshader")
+	water.material_override = _river_material
+	add_child(water)
 	for i: int in range(12):
 		var x: float = definition.river_x - 2.5 + float(i) * 0.45
 		var board: MeshInstance3D = _add_mesh(FreshTerrain.slab(Vector3(0.4, 0.19, 9.6), 0.035), Vector3(x, 0.11, 0.0), Color.WHITE)
@@ -92,6 +100,14 @@ func _build_bridge() -> void:
 			var x: float = definition.river_x + offset
 			_add_box(Vector3(0.24, 1.15, 0.24), Vector3(x, 0.52, z), Color("6a6050"))
 			_add_box(Vector3(0.34, 0.12, 0.34), Vector3(x, 1.12, z), Color("c8b891"))
+
+
+func _process(delta: float) -> void:
+	if _river_material == null or get_tree().paused:
+		return
+	# An explicit phase freezes with modals, focus loss and the scene tree.
+	_river_phase += delta
+	_river_material.set_shader_parameter("phase", _river_phase)
 
 
 func _build_forest() -> void:
