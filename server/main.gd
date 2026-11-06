@@ -44,6 +44,14 @@ func _initialize() -> void:
 		push_error("Invalid server port or reconnect timeout")
 		quit(2)
 		return
+	if _crypto == null:
+		push_error("Secure random provider is unavailable; server cannot issue reconnect credentials")
+		quit(1)
+		return
+	if _crypto.generate_random_bytes(32).size() != 32:
+		push_error("Secure random initialization failed")
+		quit(1)
+		return
 	Engine.physics_ticks_per_second = TICK_HZ
 	Engine.max_fps = 120
 	var error: Error = _listener.listen(port, bind_address)

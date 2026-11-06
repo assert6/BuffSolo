@@ -443,6 +443,7 @@ func _body(unit: Dictionary) -> Node3D:
 		var model: KayKitBattleUnit = KayKitBattleUnit.new()
 		model.name = "Model"
 		model.kind = str(unit.kind)
+		model.boss_id = str(unit.get("boss_id", "skeleton_warlord"))
 		model.visual_style = visual_style
 		node.add_child(model)
 	var ring: TorusMesh = TorusMesh.new()
@@ -480,6 +481,15 @@ func _label(parent: Node, value: String, point: Vector3, color: Color) -> Label3
 	return label
 
 func _telegraph(warning: Dictionary) -> void:
+	if warning.get("kind", "") == "fan":
+		var count: int = int(warning.get("count", 3))
+		for index: int in range(count):
+			var ray: Dictionary = warning.duplicate()
+			ray["kind"] = "cone"
+			ray["angle"] = 4.0
+			ray["direction"] = Vector2(warning.direction).rotated(deg_to_rad(-25.0 + 50.0 * float(index) / float(count - 1)))
+			_telegraph(ray)
+		return
 	var mesh: ImmediateMesh = ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var point: Vector2 = warning.position

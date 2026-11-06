@@ -195,7 +195,7 @@ func _physics_process(delta: float) -> void:
 	if battle.hero_hp <= 0.0 or not battle.result.is_empty() or _motion_locked:
 		axis = Vector2.ZERO
 	var base_speed: float = runtime_settings.move_speed
-	runtime_settings.move_speed = base_speed * float(battle.stats.get("move_speed_multiplier", 1.0))
+	runtime_settings.move_speed = base_speed * battle.hero_move_speed_multiplier()
 	if _motion_locked:
 		movement.stop()
 	else:
@@ -234,7 +234,6 @@ func _update_battle() -> void:
 	if skill_preview.active:
 		hud._mission_label.text = "技能特效预览"
 		hud._timer_label.text = "点击技能即释放 · 当前对局已暂停"
-		hud._boss_label.hide()
 	hud.update_boss_locator(camera, movement.position)
 	if hero.dead:
 		hud.hero_health_bar.hide()

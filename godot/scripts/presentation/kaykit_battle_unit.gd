@@ -7,11 +7,13 @@ const ROGUE: PackedScene = preload("res://assets/characters/kaykit_skeletons/Ske
 const WARRIOR: PackedScene = preload("res://assets/characters/kaykit_skeletons/Skeleton_Warrior.glb")
 const BLADE: PackedScene = preload("res://assets/characters/kaykit_skeletons/Skeleton_Blade.gltf")
 const CROSSBOW: PackedScene = preload("res://assets/characters/kaykit_skeletons/Skeleton_Crossbow.gltf")
+const Bosses = preload("res://scripts/combat/battle_boss_catalog.gd")
 # Authored strike/release frames in the 30 fps KayKit clips. Playback maps these
 # markers to the simulation's windup; animation never schedules combat damage.
 const ATTACK_IMPACT_TIMES: Dictionary = {"boss": 24.0 / 30.0, "melee": 18.0 / 30.0, "ranged": 8.0 / 30.0}
 
 var kind: String = "melee"
+var boss_id: String = Bosses.WARLORD
 var visual_style: String = "dark_epic"
 var character: Node3D
 var animation_player: AnimationPlayer
@@ -20,7 +22,8 @@ var _dying: bool = false
 var _action: bool = false
 
 func _ready() -> void:
-	var scene: PackedScene = WARRIOR if kind == "boss" else (ROGUE if kind == "ranged" else MINION)
+	var arbalist: bool = kind == "boss" and boss_id == Bosses.ARBALIST
+	var scene: PackedScene = ROGUE if arbalist else (WARRIOR if kind == "boss" else (ROGUE if kind == "ranged" else MINION))
 	character = scene.instantiate() as Node3D
 	add_child(character)
 	character.scale = Vector3.ONE * _model_scale()
@@ -28,7 +31,7 @@ func _ready() -> void:
 	character.rotation.y = PI
 	var skeleton: Skeleton3D = character.find_child("Skeleton3D", true, false) as Skeleton3D
 	animation_player = character.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if kind == "ranged":
+	if kind == "ranged" or arbalist:
 		# Crossbow fires along mesh +Z; the ranged clip aims handslot +X.
 		_attach(skeleton, "handslot.r", CROSSBOW, Vector3(0, PI * 0.5, 0))
 	else:
@@ -43,6 +46,8 @@ func set_visual_style(value: String) -> void:
 
 func _model_scale() -> float:
 	if kind == "boss":
+		if boss_id == Bosses.ARBALIST:
+			return 1.6 if visual_style == "fresh_adventure" else 1.23
 		return 1.755 if visual_style == "fresh_adventure" else 1.35
 	return 0.65
 
@@ -86,9 +91,11 @@ func cancel_attack() -> void:
 	animation_player.advance(0.0)
 
 func _attack_clip() -> String:
-	return "1H_Ranged_Shoot" if kind == "ranged" else ("2H_Melee_Attack_Chop" if kind == "boss" else "1H_Melee_Attack_Chop")
+	return "1H_Ranged_Shoot" if kind == "ranged" or (kind == "boss" and boss_id == Bosses.ARBALIST) else ("2H_Melee_Attack_Chop" if kind == "boss" else "1H_Melee_Attack_Chop")
 
 func _attack_impact_time() -> float:
+	if kind == "boss" and boss_id == Bosses.ARBALIST:
+		return float(ATTACK_IMPACT_TIMES.ranged)
 	return float(ATTACK_IMPACT_TIMES.get(kind, ATTACK_IMPACT_TIMES.melee))
 
 func play_death() -> void:

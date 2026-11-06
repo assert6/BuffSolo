@@ -32,7 +32,6 @@ var _respawn_label: Label
 var _buff_status: VBoxContainer
 var _buff_labels: Dictionary = {}
 var _mobility_status_label: Label
-var _boss_label: Label
 var _boss_locator: Label
 var _boss_position: Vector2 = Vector2.INF
 var _battle_panel: PanelContainer
@@ -207,16 +206,6 @@ func _build_controls() -> void:
 	_mobility_status_label.name = "MobilityStatus"
 	_mobility_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mobility_status_label.hide()
-	_boss_label = Label.new()
-	_boss_label.name = "BossWarning"
-	_boss_label.add_theme_font_override("font", LobbyPageArt.BOLD)
-	_boss_label.add_theme_font_size_override("font_size", 14)
-	_boss_label.add_theme_color_override("font_color", TEXT)
-	_boss_label.add_theme_color_override("font_shadow_color", Color("213128"))
-	_boss_label.add_theme_constant_override("shadow_offset_y", 2)
-	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(_boss_label, Vector2(0.5, 0), Vector2(-270, 135), Vector2(540, 36))
 	_boss_locator = Label.new()
 	_boss_locator.name = "BossLocator"
 	_boss_locator.add_theme_font_size_override("font_size", 16)
@@ -471,13 +460,14 @@ func update_battle(state: Dictionary) -> void:
 	var elapsed: float = float(state.get("elapsed", 0.0))
 	var remaining: int = maxi(0, ceili(PveBattle.LIMIT - elapsed))
 	var boss_state: String = str(state.get("boss_state", "waiting"))
+	var boss_name: String = str(state.get("boss_name", "敌军"))
 	_mission_label.text = "第 %d 层" % floor_number
 	if boss_state in ["waiting", "warning"] and str(state.get("result", "")).is_empty():
 		var fallback: float = PveBattle.BOSS_SPAWN_WARNING if boss_state == "warning" else maxf(0.0, PveBattle.BOSS_SPAWN_TIME - elapsed) + PveBattle.BOSS_SPAWN_WARNING
 		var spawn_remaining: int = maxi(0, ceili(float(state.get("boss_spawn_remaining", fallback))))
-		_timer_label.text = "Boss 登场 %02d:%02d  ·  敌军 ×%.2f" % [spawn_remaining / 60, spawn_remaining % 60, pow(1.17, floor_number - 1)]
+		_timer_label.text = "Boss 登场 %02d:%02d  ·  %s ×%.2f" % [spawn_remaining / 60, spawn_remaining % 60, boss_name, pow(1.17, floor_number - 1)]
 	else:
-		_timer_label.text = "挑战剩余 %02d:%02d  ·  敌军 ×%.2f" % [remaining / 60, remaining % 60, pow(1.17, floor_number - 1)]
+		_timer_label.text = "挑战剩余 %02d:%02d  ·  %s ×%.2f" % [remaining / 60, remaining % 60, boss_name, pow(1.17, floor_number - 1)]
 	hero_health_bar.set_health(float(state.get("hero_hp", 1100.0)), float(state.get("max_hp", 1100.0)))
 	hero_health_bar.set_shield(float(state.get("hero_shield", 0.0)), float(state.get("shield_max", 0.0)))
 	_update_buff_status(state)
@@ -496,14 +486,6 @@ func update_battle(state: Dictionary) -> void:
 				break
 	if not _boss_position.is_finite():
 		_boss_locator.hide()
-	if boss_state == "active":
-		_boss_label.text = "丛林巨兽  ·  阶段 %d\n%d / %d" % [int(state.get("boss_phase", 1)), int(state.get("boss_hp", 0)), int(state.get("boss_max_hp", 0))]
-	elif boss_state == "warning":
-		_boss_label.text = "Boss 即将降临！"
-	elif boss_state == "defeated":
-		_boss_label.text = "Boss 已击败"
-	else:
-		_boss_label.text = "拆完两塔可提前召唤 Boss"
 	var info: Dictionary = state.get("skill_info", {})
 	for slot: String in info:
 		if _skill_buttons.has(slot):
@@ -576,10 +558,11 @@ func _update_buff_status(state: Dictionary) -> void:
 		else:
 			label.text = "%s · %.1f 秒" % [title, maxf(0.0, float(buff.get("remaining", 0.0)))]
 	var stealth_left: float = float(state.get("hero_stealth_left", 0.0))
-	_mobility_status_label.visible = alive and stealth_left > 0.0
-	_mobility_status_label.text = "隐身 · %.1f 秒" % maxf(0.0, stealth_left)
+	var slow_left: float = float(state.get("boss_slow_left", 0.0))
+	_mobility_status_label.visible = alive and (stealth_left > 0.0 or slow_left > 0.0)
+	_mobility_status_label.text = "隐身 · %.1f 秒" % maxf(0.0, stealth_left) if stealth_left > 0.0 else "钉刺减速 30%% · %.1f 秒" % maxf(0.0, slow_left)
 	_buff_status.move_child(_mobility_status_label, -1)
-	_buff_status.visible = alive and (not _buff_labels.is_empty() or stealth_left > 0.0)
+	_buff_status.visible = alive and (not _buff_labels.is_empty() or stealth_left > 0.0 or slow_left > 0.0)
 
 
 func show_card_choices(options: Array) -> void:

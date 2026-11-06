@@ -16,8 +16,8 @@ func _ready() -> void:
 	pvp_client.name = "PvpClient"
 	add_child(pvp_client)
 	var saved: ConfigFile = ConfigFile.new()
-	if saved.load("user://pvp_settings.cfg") == OK and not OS.has_feature("web") and OS.get_environment("BUFFSOLO_SERVER").is_empty():
-		pvp_client.endpoint = str(saved.get_value("connection", "server", pvp_client.endpoint))
+	saved.load("user://pvp_settings.cfg")
+	pvp_client.endpoint = PvpClient.endpoint_from_settings(saved)
 	pvp_client.status_changed.connect(_on_pvp_status)
 	pvp_client.matched.connect(_on_pvp_matched)
 	_show_home()
@@ -65,6 +65,7 @@ func _set_server_url(url: String) -> void:
 	pvp_client.endpoint = url.strip_edges()
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value("connection", "server", pvp_client.endpoint)
+	config.set_value("connection", "version", PvpClient.SETTINGS_VERSION)
 	config.save("user://pvp_settings.cfg")
 
 

@@ -38,8 +38,8 @@ static func resolved(value: String = "") -> String:
 		var preset: String = GraphicsQuality.shadow_mode()
 		if not preset.is_empty():
 			return preset
-	var mobile_or_web: bool = OS.has_feature("web") or OS.has_feature("android") or OS.has_feature("ios")
-	return ("low" if mobile_or_web else "high") if value == "auto" else value
+	var lightweight_default: bool = OS.has_feature("web") or OS.has_feature("ios")
+	return ("low" if lightweight_default else "high") if value == "auto" else value
 
 
 static func apply(light: DirectionalLight3D, value: String = "") -> void:

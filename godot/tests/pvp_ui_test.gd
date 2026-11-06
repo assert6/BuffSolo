@@ -24,6 +24,7 @@ func _check(ok: bool, message: String) -> void:
 
 
 func _run() -> void:
+	_test_saved_connection()
 	root.size = Vector2i(1280, 720)
 	var match_panel = MatchPanel.new()
 	root.add_child(match_panel)
@@ -108,5 +109,35 @@ func _run() -> void:
 	_check(home.server_url == "ws://192.168.1.2:9080" and not is_instance_valid(home.modal), "Connection settings accept and preserve an App LAN server address")
 	home.queue_free()
 	await process_frame
+	var audio: Node = root.get_node_or_null("AudioManager")
+	if audio != null:
+		audio.queue_free()
+		await process_frame
+		await create_timer(0.1).timeout
 	print("PvP UI: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+
+func _test_saved_connection() -> void:
+	var had_environment: bool = OS.has_environment("BUFFSOLO_SERVER")
+	var original_environment: String = OS.get_environment("BUFFSOLO_SERVER")
+	OS.unset_environment("BUFFSOLO_SERVER")
+	var settings := ConfigFile.new()
+	_check(PvpClient.default_endpoint() == "wss://assert6.com/pvp", "Unconfigured clients use the deployed WSS service")
+	_check(PvpClient.endpoint_from_settings(settings) == PvpClient.DEFAULT_ENDPOINT, "A fresh install uses the online server")
+	settings.set_value("connection", "server", "ws://127.0.0.1:9080")
+	var original_settings: String = settings.encode_to_text()
+	_check(PvpClient.endpoint_from_settings(settings) == PvpClient.DEFAULT_ENDPOINT, "Old saved loopback defaults no longer send phone clients to themselves")
+	_check(settings.encode_to_text() == original_settings, "Reading legacy preferences does not overwrite the saved file")
+	if not OS.has_feature("web"):
+		settings.set_value("connection", "server", "ws://192.168.1.2:9080")
+		_check(PvpClient.endpoint_from_settings(settings) == "ws://192.168.1.2:9080", "Existing custom LAN servers survive the default change")
+		settings.set_value("connection", "server", "ws://127.0.0.1:9080")
+		settings.set_value("connection", "version", PvpClient.SETTINGS_VERSION)
+		_check(PvpClient.endpoint_from_settings(settings) == "ws://127.0.0.1:9080", "A new explicit loopback selection remains available for local testing")
+	OS.set_environment("BUFFSOLO_SERVER", "ws://127.0.0.1:19080")
+	_check(PvpClient.endpoint_from_settings(settings) == "ws://127.0.0.1:19080", "An explicit launch endpoint wins over saved settings")
+	if had_environment:
+		OS.set_environment("BUFFSOLO_SERVER", original_environment)
+	else:
+		OS.unset_environment("BUFFSOLO_SERVER")

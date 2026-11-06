@@ -8,6 +8,8 @@ signal snapshot_received(state: Dictionary, events: Array)
 
 const PROTOCOL: int = 1
 const PORT: int = 9080
+const DEFAULT_ENDPOINT: String = "wss://assert6.com/pvp"
+const SETTINGS_VERSION: int = 2
 var endpoint: String = ""
 var room_code: String = ""
 var player_id: int = 0
@@ -28,18 +30,35 @@ var _last_packet: int = 0
 var _active: bool = false
 var _closing_sockets: Array[Dictionary] = []
 
-static func default_endpoint() -> String:
-	var configured: String = OS.get_environment("BUFFSOLO_SERVER")
+static func endpoint_override() -> String:
+	var configured: String = OS.get_environment("BUFFSOLO_SERVER").strip_edges()
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--server-url="):
-			configured = argument.trim_prefix("--server-url=")
+			configured = argument.trim_prefix("--server-url=").strip_edges()
 	if not configured.is_empty():
 		return configured
 	if OS.has_feature("web"):
-		var address = JavaScriptBridge.eval("new URLSearchParams(location.search).get('server') || ((location.protocol === 'https:') ? 'wss://' + location.host + '/pvp' : 'ws://' + location.hostname + ':9080')")
+		var address = JavaScriptBridge.eval("new URLSearchParams(location.search).get('server') || ''")
 		if address is String and not address.is_empty():
-			return address
-	return "ws://127.0.0.1:9080"
+			return address.strip_edges()
+	return ""
+
+static func default_endpoint() -> String:
+	var configured: String = endpoint_override()
+	return DEFAULT_ENDPOINT if configured.is_empty() else configured
+
+static func endpoint_from_settings(settings: ConfigFile) -> String:
+	var configured: String = endpoint_override()
+	if not configured.is_empty():
+		return configured
+	if OS.has_feature("web"):
+		return DEFAULT_ENDPOINT
+	var saved: String = str(settings.get_value("connection", "server", DEFAULT_ENDPOINT)).strip_edges()
+	# Old clients could save the pre-filled loopback address. New explicit
+	# selections carry a version so local development remains possible.
+	if saved == "ws://127.0.0.1:9080" and int(settings.get_value("connection", "version", 1)) < SETTINGS_VERSION:
+		return DEFAULT_ENDPOINT
+	return saved if saved.begins_with("ws://") or saved.begins_with("wss://") else DEFAULT_ENDPOINT
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS

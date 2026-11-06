@@ -56,7 +56,6 @@ func update_battle(state: Dictionary) -> void:
 	_mission_label.text = "你  %d  :  %d  对手" % [own_kills, other_kills]
 	var seconds: int = int(state.get("elapsed", 0.0))
 	_timer_label.text = "%02d:%02d  ·  三次击杀或摧毁核心" % [seconds / 60, seconds % 60]
-	_boss_label.hide()
 	_boss_locator.hide()
 
 func show_card_choices(_options: Array) -> void:

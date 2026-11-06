@@ -40,9 +40,10 @@ COPY --chown=buffsolo:buffsolo server/ /opt/buffsolo/server/
 
 # Generate Linux imports and the global script class cache with the runtime user.
 # Dockerfile.dockerignore excludes the host's .godot directory from the context.
-USER buffsolo:buffsolo
 RUN mkdir -p /home/buffsolo/.cache/godot /home/buffsolo/.config/godot /home/buffsolo/.local/share/godot \
-    && /usr/local/bin/godot --headless --version \
+    && chown -R buffsolo:buffsolo /home/buffsolo
+USER buffsolo:buffsolo
+RUN /usr/local/bin/godot --headless --version \
     && (/usr/local/bin/godot --headless --path /opt/buffsolo/godot --editor --import > /tmp/godot-import.log 2>&1 \
         || { cat /tmp/godot-import.log; exit 1; }) \
     && cat /tmp/godot-import.log \
@@ -50,8 +51,17 @@ RUN mkdir -p /home/buffsolo/.cache/godot /home/buffsolo/.config/godot /home/buff
 RUN /usr/local/bin/godot --headless --path /opt/buffsolo/godot \
     --script /opt/buffsolo/server/main.gd --check-only
 
+FROM base AS compat
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY server/compat/getentropy_compat.c /tmp/getentropy_compat.c
+RUN mkdir -p /out \
+    && cc -O2 -Wall -Wextra -Werror -fPIC -shared -o /out/getentropy_compat.so /tmp/getentropy_compat.c -ldl
+
 FROM base AS runtime
 COPY --from=import /usr/local/bin/godot /usr/local/bin/godot
+COPY --from=compat /out/getentropy_compat.so /usr/local/lib/buffsolo/getentropy_compat.so
 # Copy the imported tree, including .godot/, rather than the unimported context.
 COPY --from=import --chown=buffsolo:buffsolo /opt/buffsolo/ /opt/buffsolo/
 

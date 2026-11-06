@@ -36,7 +36,7 @@ var _highest_floor: int = 1
 var _previous_floor: Button
 var _next_floor: Button
 var _page_hidden_controls: Array[CanvasItem] = []
-var server_url: String = "ws://127.0.0.1:9080"
+var server_url: String = PvpClient.DEFAULT_ENDPOINT
 var match_panel: PvpMatchPanel
 
 
@@ -293,11 +293,11 @@ func open_connection_settings() -> void:
 	var address := LineEdit.new()
 	address.name = "PvpServerAddressInput"
 	address.text = server_url
-	address.placeholder_text = "ws://服务器地址:9080"
+	address.placeholder_text = PvpClient.DEFAULT_ENDPOINT
 	address.select_all_on_focus = true
 	address.add_theme_font_size_override("font_size", 18)
 	_put(address, box, Rect2(38, 155, 444, 52))
-	_label(box, "App 测试可填写电脑的局域网地址", Rect2(38, 217, 444, 35), 16, MUTED, true)
+	_label(box, "已默认连接线上服务，双方使用同一地址", Rect2(38, 217, 444, 35), 16, MUTED, true)
 	var save: Button = box.find_child("CloseLobbyModalButton", true, false) as Button
 	save.text = "保存并返回"
 	save.pressed.disconnect(close_modal)

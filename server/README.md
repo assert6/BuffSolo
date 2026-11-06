@@ -4,6 +4,8 @@
 
 ## 启动
 
+已部署的 `zcm` 环境连接地址为 `wss://assert6.com/pvp`，镜像版本、腾讯云仓库、日志和更新方式见 [zcm 部署记录](deploy/zcm.md)。
+
 已有域名和 HTTPS 的 Linux 服务器，优先看 [Docker 部署步骤](DOCKER.md)：镜像负责安装 Godot、导入资源并启动服务，宿主机无需 Python 或 Godot。使用原生进程可参考 [systemd 部署模板](deploy/README.md)。以下是源码开发环境的启动方式。
 
 在仓库根目录运行：

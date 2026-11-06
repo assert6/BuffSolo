@@ -10,6 +10,8 @@ const Passives = preload("res://scripts/combat/battle_passives.gd")
 const Buffs = preload("res://scripts/combat/battle_buffs.gd")
 const DamageRuntime = preload("res://scripts/combat/battle_damage_runtime.gd")
 const SpatialIndex = preload("res://scripts/combat/battle_spatial_index.gd")
+const Bosses = preload("res://scripts/combat/battle_boss_catalog.gd")
+const BossRuntime = preload("res://scripts/combat/battle_boss_runtime.gd")
 const HERO_ID: int = 0
 const LIMIT: float = 300.0
 const LEVEL_CAP: int = 12
@@ -30,6 +32,7 @@ var profession: Dictionary = {}
 var passives = Passives.new()
 var buffs = Buffs.new()
 var damage_runtime = DamageRuntime.new()
+var boss_runtime = BossRuntime.new()
 var hero_shield: float:
 	get:
 		return buffs.shield_total()
@@ -114,6 +117,7 @@ func restart(floor_value: int = 1, profession_value: String = "", loadout_value:
 	passives.configure(profession)
 	buffs.clear()
 	damage_runtime.clear()
+	boss_runtime.clear()
 	floor_number = clampi(floor_value, 1, 10)
 	elapsed = 0.0
 	result = ""
@@ -182,6 +186,7 @@ func step(delta: float, player_position: Vector2, facing: Vector2, moving: bool,
 	if elapsed + delta >= LIMIT:
 		elapsed = LIMIT
 		result = "timeout"
+		boss_runtime.clear()
 		_pending_death_xp.clear()
 		_cancel_mobility("result")
 		_shadow_return.clear()
@@ -229,6 +234,7 @@ func step(delta: float, player_position: Vector2, facing: Vector2, moving: bool,
 		if _mobility_state.is_empty() and _hero_stun_left <= 0.0:
 			_step_hero(delta, moving, attack_held)
 	damage_runtime.step(self)
+	boss_runtime.step(self, delta)
 	_wave_left -= delta
 	if _wave_left <= 0.0:
 		_wave_left += 12.0
@@ -385,6 +391,7 @@ func consume_events() -> Array[Dictionary]:
 func snapshot() -> Dictionary:
 	var core: Dictionary = _find_kind("core")
 	var boss: Dictionary = _find_kind("boss")
+	var boss_definition: Dictionary = Bosses.for_floor(floor_number)
 	var info: Dictionary = {}
 	for slot: String in skill_definitions:
 		var definition: Dictionary = effective_skill(slot)
@@ -400,16 +407,21 @@ func snapshot() -> Dictionary:
 		"active_buffs": _active_buffs(), "hero_shield": hero_shield, "shield_max": shield_max,
 		"mobility_state": _mobility_snapshot(), "shadow_return": _shadow_return.duplicate(true), "hero_stealth_left": _stealth_left, "motion_locked": _motion_locked(), "stun_left": _hero_stun_left,
 		"projectiles": damage_runtime.projectile_snapshot(), "areas": damage_runtime.area_snapshot(),
-		"move_speed_multiplier": stats.move_speed_multiplier,
-		"move_speed": stats.move_speed, "basic_range": stats.basic_range,
+		"move_speed_multiplier": hero_move_speed_multiplier(), "boss_slow_left": boss_runtime.hero_slow_left,
+		"move_speed": stats.move_speed * (0.7 if boss_runtime.hero_slow_left > 0.0 else 1.0), "basic_range": stats.basic_range,
 		"core_hp": core.get("hp", 0.0), "core_max_hp": core.get("max_hp", 3500.0),
-		"boss_hp": boss.get("hp", 0.0), "boss_max_hp": boss.get("max_hp", 8000.0 * floor_multiplier(floor_number)),
+		"boss_hp": boss.get("hp", 0.0), "boss_max_hp": boss.get("max_hp", boss_definition.health * floor_multiplier(floor_number)),
+		"boss_id": boss_definition.id, "boss_name": boss_definition.name,
+		"boss_projectiles": boss_runtime.snapshot(boss_runtime.bolts), "boss_traps": boss_runtime.snapshot(boss_runtime.traps),
 		"boss_state": boss_state, "boss_phase": boss_phase, "boss_spawn_remaining": boss_spawn_remaining(),
 		"skill_info": info, "draft_options": draft_options.duplicate(true), "card_counts": modifiers.counts.duplicate(),
 		"units": units.duplicate(true), "warnings": warnings.duplicate(true), "events": events.duplicate(true)}
 
 func xp_needed() -> int:
 	return 20 + 10 * (level - 1)
+
+func hero_move_speed_multiplier() -> float:
+	return float(stats.move_speed_multiplier) * (0.7 if boss_runtime.hero_slow_left > 0.0 else 1.0)
 
 func boss_spawn_remaining() -> float:
 	if boss_state == "waiting":
@@ -505,6 +517,8 @@ func apply_cone_effect(context: Dictionary, effect: Dictionary) -> void:
 func _refresh_zone_slows() -> void:
 	for unit: Dictionary in units:
 		unit["slow"] = damage_runtime.slow_for(unit)
+		if float(unit.get("boss_slow_until", 0.0)) > elapsed:
+			unit["slow"] = maxf(float(unit.slow), 0.3)
 
 func _clear_skill_outputs() -> void:
 	damage_runtime.clear()
@@ -825,7 +839,11 @@ func _step_units(delta: float) -> void:
 				_boss_skill_left -= delta
 			continue
 		if unit.kind == "boss":
+			if Bosses.is_arbalist(unit) and boss_runtime.advance_recoil(self, unit, delta):
+				continue
 			_step_boss(unit, delta)
+			if Bosses.is_arbalist(unit) and warnings.any(func(warning: Dictionary) -> bool: return int(warning.get("source_id", -1)) == int(unit.id)):
+				continue
 		var target: Dictionary = _unit_target(unit)
 		if target.is_empty():
 			if unit.kind not in ["tower", "boss"]:
@@ -839,6 +857,9 @@ func _step_units(delta: float) -> void:
 			if float(unit.windup) <= 0.0:
 				var locked: Dictionary = _target_state(int(unit.target))
 				if not locked.is_empty() and unit.position.distance_to(locked.position) <= float(unit.range) + float(locked.radius) + 0.25:
+					if Bosses.is_arbalist(unit):
+						boss_runtime.fire(self, unit, Vector2(unit.position).direction_to(locked.position), float(unit.attack))
+						continue
 					_event("attack", unit.position, int(unit.team), 0.0, locked.position, {"source_id": unit.id, "target_id": unit.target, "visual": "projectile" if unit.kind in ["ranged", "tower"] else ("boss" if unit.kind == "boss" else "melee"), "direction": unit.facing, "duration": 0.25, "radius": float(unit.range)})
 					var damage: float = float(unit.attack) * (1.0 + (float(unit.buff_amount) if float(unit.buff_left) > 0.0 else 0.0))
 					if int(unit.target) == HERO_ID:
@@ -849,14 +870,18 @@ func _step_units(delta: float) -> void:
 		if distance <= reach:
 			if float(unit.cooldown) <= 0.0:
 				unit.target = int(target.id)
-				unit.windup = 0.4 if unit.kind == "boss" else 0.25
+				unit.windup = 0.25
 				if unit.kind == "ranged":
 					# Flight and damage share this timer: 30% slower means duration / 0.7.
 					unit.windup /= Catalog.RANGED_MINION_PROJECTILE_SPEED_SCALE
-				unit.cooldown = (1.275 if boss_phase == 2 else 1.5) if unit.kind == "boss" else 1.3
+				unit.cooldown = 1.3
+				if unit.kind == "boss":
+					var definition: Dictionary = Bosses.definition(str(unit.get("boss_id", Bosses.WARLORD)))
+					unit.windup = definition.windup
+					unit.cooldown = definition.phase_two_interval if boss_phase == 2 else definition.interval
 				if unit.kind == "boss" and float(unit.buff_left) > 0.0:
 					unit.cooldown = float(unit.cooldown) / 1.25
-				_event("attack_start", unit.position, int(unit.team), 0.0, target.position, {"source_id": unit.id, "target_id": target.id, "visual": "projectile" if unit.kind in ["ranged", "tower"] else ("boss" if unit.kind == "boss" else "melee"), "direction": unit.facing, "duration": float(unit.windup), "radius": float(unit.range)})
+				_event("attack_start", unit.position, int(unit.team), 0.0, target.position, {"source_id": unit.id, "target_id": target.id, "boss_id": unit.get("boss_id", ""), "visual": "boss_aim" if Bosses.is_arbalist(unit) else ("projectile" if unit.kind in ["ranged", "tower"] else ("boss" if unit.kind == "boss" else "melee")), "direction": unit.facing, "duration": float(unit.windup), "radius": float(unit.range)})
 		elif unit.kind != "tower":
 			_move_unit(unit, target.position, delta)
 	_end_unit_queries()
@@ -968,6 +993,8 @@ func _damage_unit(unit: Dictionary, raw: float, player_team: bool, source_id: in
 		_event("death", unit.position, int(unit.team), 0.0, Vector2.INF, {"target_id": unit.id, "radius": unit.radius})
 		if unit.kind == "boss":
 			boss_state = "defeated"
+			boss_runtime.clear()
+			warnings.assign(warnings.filter(func(warning: Dictionary) -> bool: return int(warning.get("source_id", -1)) != int(unit.id)))
 		elif player_team and int(unit.team) == 1:
 			if unit.kind == "tower":
 				award_xp(30)
@@ -1017,8 +1044,11 @@ func _step_boss_spawn(delta: float) -> void:
 		if _boss_warning_left <= 0.0:
 			boss_state = "active"
 			var multiplier: float = floor_multiplier(floor_number)
-			_spawn("boss", 1, _boss_spawn_position, 8000.0 * multiplier, 120.0 * multiplier, BOSS_RADIUS, 2.2)
-			_event("boss_spawn", _boss_spawn_position, 1)
+			var definition: Dictionary = Bosses.for_floor(floor_number)
+			var boss: Dictionary = _spawn("boss", 1, _boss_spawn_position, float(definition.health) * multiplier, float(definition.attack) * multiplier, BOSS_RADIUS, float(definition.range))
+			boss["boss_id"] = definition.id
+			boss["boss_name"] = definition.name
+			_event("boss_spawn", _boss_spawn_position, 1, 0.0, Vector2.INF, {"boss_id": definition.id, "boss_name": definition.name})
 
 func _boss_spawn_point() -> Vector2:
 	var front: Vector2 = hero_position
@@ -1055,6 +1085,9 @@ func _step_boss(boss: Dictionary, delta: float) -> void:
 	_boss_skill_left -= delta
 	if _boss_skill_left > 0.0 or not warnings.is_empty():
 		return
+	if Bosses.is_arbalist(boss):
+		boss_runtime.begin_skill(self, boss)
+		return
 	var target: Dictionary = _unit_target(boss)
 	if target.is_empty():
 		return
@@ -1078,6 +1111,14 @@ func _step_warnings(delta: float) -> void:
 			continue
 		finished.append(warning)
 		if warning.effect == "spawn":
+			continue
+		if warning.effect in ["boss_fan", "boss_trap"]:
+			var caster: Dictionary = _find(int(warning.source_id))
+			if not caster.is_empty() and float(caster.hp) > 0.0:
+				if warning.effect == "boss_fan":
+					boss_runtime.fire(self, caster, warning.direction, float(warning.damage), int(warning.count))
+				else:
+					boss_runtime.arm_trap(self, warning)
 			continue
 		if warning.effect == "roar":
 			var boss: Dictionary = _find(int(warning.boss_id))
@@ -1114,6 +1155,7 @@ func _resolve_result() -> void:
 	elif boss_state == "defeated":
 		result = "victory"
 	if not result.is_empty():
+		boss_runtime.clear()
 		draft_options.clear()
 		_pending_death_xp.clear()
 		_pending_cast.clear()

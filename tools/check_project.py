@@ -44,6 +44,7 @@ if __name__ == "__main__":
         run("--script", "res://tests/crowd_collision_test.gd", "--log-file", "/tmp/buffsolo-crowd-collision-tests.log")
         run("--script", "res://tests/tower_combat_test.gd", "--log-file", "/tmp/buffsolo-tower-combat-tests.log")
         run("--script", "res://tests/combat_test.gd", "--log-file", "/tmp/buffsolo-combat-tests.log")
+        run("--script", "res://tests/boss_variants_test.gd", "--log-file", "/tmp/buffsolo-boss-variants-tests.log")
         run("--script", "res://tests/pvp_combat_test.gd", "--log-file", "/tmp/buffsolo-pvp-combat-tests.log")
         run("--script", "res://tests/pvp_ui_test.gd", "--log-file", "/tmp/buffsolo-pvp-ui-tests.log")
         run("--script", "res://tests/profession_combat_test.gd", "--log-file", "/tmp/buffsolo-profession-combat-tests.log")

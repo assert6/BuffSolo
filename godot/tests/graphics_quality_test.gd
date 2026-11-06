@@ -20,7 +20,7 @@ func _run() -> void:
 	check(Quality.resolved("native") == "native", "an explicit native choice overrides the platform default")
 	check(Quality.shadow_mode("auto") == "off", "WeChat automatic quality disables automatic shadows")
 	ProjectSettings.set_setting(Quality.WECHAT_SETTING, false)
-	var default_mode: String = "balanced" if OS.has_feature("android") or OS.has_feature("ios") else "native"
+	var default_mode: String = "balanced" if OS.has_feature("web") or (OS.has_feature("ios") and not OS.has_feature("android")) else "native"
 	check(Quality.resolved("auto") == default_mode, "other platforms retain their own automatic quality")
 	check(Quality.shadow_mode("balanced") == "low" and Quality.shadow_mode("native").is_empty(), "balanced requests low shadows and native leaves the old policy intact")
 	Quality.set_choice("balanced", false)

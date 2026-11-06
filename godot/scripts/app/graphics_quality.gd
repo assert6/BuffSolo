@@ -47,7 +47,12 @@ static func resolved(value: String = "") -> String:
 		return value
 	if bool(ProjectSettings.get_setting(WECHAT_SETTING, false)):
 		return "smooth"
-	if OS.has_feature("android") or OS.has_feature("ios"):
+	# Browsers use balanced even when they run on an Android device.
+	if OS.has_feature("web"):
+		return "balanced"
+	if OS.has_feature("android"):
+		return "native"
+	if OS.has_feature("ios"):
 		return "balanced"
 	return "native"
 

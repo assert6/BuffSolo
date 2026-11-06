@@ -25,6 +25,7 @@ var _return_parts: Array[Dictionary] = []
 var _return_phase: float = 0.0
 var _return_left: float = 0.0
 var _damage_projectiles: Dictionary = {}
+var boss_hazards
 var _damage_areas: Dictionary = {}
 var _effect_pools: Dictionary = {}
 var _spark_mesh: ImmediateMesh
@@ -80,7 +81,8 @@ func prepare_step(budget_usec: int = 1500, max_groups: int = 8) -> bool:
 	return is_prepared()
 
 func active_count() -> int:
-	return _effects.size() + _damage_projectiles.size() + _damage_areas.size() + _buff_auras.size() + (1 if is_instance_valid(_aura) and _aura.visible else 0) + (1 if is_instance_valid(_return_marker) and _return_marker.visible else 0)
+	var hazards: int = boss_hazards.bolts.size() + boss_hazards.traps.size() if is_instance_valid(boss_hazards) else 0
+	return _effects.size() + _damage_projectiles.size() + _damage_areas.size() + _buff_auras.size() + hazards + (1 if is_instance_valid(_aura) and _aura.visible else 0) + (1 if is_instance_valid(_return_marker) and _return_marker.visible else 0)
 
 func play(event: Dictionary) -> void:
 	var kind: String = str(event.get("kind", ""))
@@ -141,6 +143,8 @@ func play(event: Dictionary) -> void:
 		return
 	if kind in ["cast", "boss_spawn"]:
 		match visual:
+			"boss_bolt_hit": _hit(point, direction, 50.0, false)
+			"boss_trap_hit": _boss_impact(point, float(event.get("radius", 1.1)))
 			"fireball", "chain_lightning", "plague": _spell_release(point, direction, visual)
 			"earth_slash": _earth_slash(point, direction, float(event.get("radius", 4.0)), float(event.get("angle", 70.0)))
 			"whirlwind": _whirlwind(point, maxf(1.0, float(event.get("radius", 2.5))))
@@ -230,6 +234,8 @@ func _clear_return_marker() -> void:
 	_return_phase = 0.0
 
 func clear() -> void:
+	if is_instance_valid(boss_hazards):
+		boss_hazards.clear()
 	_clear_damage_entities()
 	_clear_buff_auras()
 	_clear_return_marker()
@@ -311,6 +317,11 @@ func advance(delta: float) -> void:
 # Entity existence and positions follow the authoritative snapshot; only decorative
 # phase is advanced here, so pause, collision, death and retry cannot diverge.
 func sync_damage(state: Dictionary) -> void:
+	if not state.get("boss_projectiles", []).is_empty() or not state.get("boss_traps", []).is_empty() or is_instance_valid(boss_hazards):
+		if not is_instance_valid(boss_hazards):
+			boss_hazards = preload("res://scripts/presentation/boss_hazard_view.gd").new()
+			add_child(boss_hazards)
+		boss_hazards.sync(state)
 	if float(state.get("hero_hp", 1.0)) <= 0.0:
 		_clear_damage_entities()
 		return
