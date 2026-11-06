@@ -2,6 +2,8 @@ class_name BattleCatalog
 extends RefCounted
 ## Immutable templates: callers always receive copies. Definitions never hold combat state.
 
+const RANGED_MINION_PROJECTILE_SPEED_SCALE: float = 0.7
+
 const SKILLS: Dictionary = {
 	"whirlwind": {"id": "whirlwind", "visual": "whirlwind", "name": "旋风斩", "slot": "damage", "cooldown": 6.0, "windup": 0.15, "cast_while_moving": true, "radius": 2.5, "range": 0.0, "tags": ["area", "physical"], "effects": [{"type": "area_damage", "coefficient": 1.5}]},
 	"fireball": {"id": "fireball", "visual": "fireball", "name": "火球术", "slot": "damage", "shape": "line", "cooldown": 5.0, "windup": 0.15, "cast_while_moving": true, "radius": 0.35, "range": 9.0, "tags": ["area", "projectile", "fire"], "effects": [{"type": "piercing_projectile", "coefficient": 1.8, "falloff": 0.8, "speed": 12.0}]},
@@ -36,8 +38,6 @@ const CARDS: Array[Dictionary] = [
 	{"id":"health","name":"强健","stat":"health","operation":"add","amount":0.2,"limit":4,"description":"最大生命增加 20%，补充新增生命"},
 	{"id":"armor","name":"坚甲","stat":"armor","operation":"add","amount":30.0,"limit":3,"description":"护甲增加 30"},
 	{"id":"move_speed","name":"灵巧","stat":"move_speed","operation":"add","amount":0.2,"limit":2,"description":"移动速度增加 20%"},
-	{"id":"shield","name":"护盾强化","stat":"shield","operation":"add","amount":0.4,"limit":2,"description":"护盾吸收量增加 40%","requires":"shield"},
-	{"id":"burn","name":"持续灼烧","stat":"burn_duration","operation":"add","amount":1.0,"limit":2,"description":"点燃持续时间增加 1 秒","requires":"burn"},
 ]
 
 static func skill(id: String) -> Dictionary:

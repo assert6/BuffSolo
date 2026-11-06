@@ -15,6 +15,8 @@ signal next_floor_requested
 const TEXT: Color = Color("fff4d6")
 const MUTED: Color = Color("d5dfbe")
 const ACCENT: Color = Color("f7d77d")
+const TOUCH_CONTROLS_INSET: float = 64.0
+const CARD_PANEL_RAISE: float = 32.0
 
 var joystick: SoloJoystick
 var hero_health_bar: HeroHealthBar
@@ -136,7 +138,7 @@ func _build_top() -> void:
 	mission.add_child(divider)
 	divider.position = Vector2(70, 71)
 	divider.size = Vector2(354, 1)
-	_timer_label = _label(mission, "05:00  ·  击败 Boss", 15, MUTED)
+	_timer_label = _label(mission, "Boss 登场 01:01", 15, MUTED)
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_timer_label.position = Vector2(54, 77)
 	_timer_label.size = Vector2(386, 28)
@@ -160,7 +162,7 @@ func _build_top() -> void:
 
 func _build_controls() -> void:
 	joystick = SoloJoystick.new()
-	_place(joystick, Vector2(0.0, 1.0), Vector2(24.0, -282.0), Vector2(300.0, 260.0))
+	_place(joystick, Vector2(0.0, 1.0), Vector2(24.0 + TOUCH_CONTROLS_INSET, -282.0), Vector2(300.0, 260.0))
 	joystick.configure(config)
 	var move_label: Label = Label.new()
 	move_label.text = "移 动  /  MOVE"
@@ -170,7 +172,7 @@ func _build_controls() -> void:
 	move_label.add_theme_color_override("font_shadow_color", Color("1b3026"))
 	move_label.add_theme_constant_override("shadow_offset_y", 2)
 	move_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(move_label, Vector2(0.0, 1.0), Vector2(65.0, -263.0), Vector2(190.0, 24.0))
+	_place(move_label, Vector2(0.0, 1.0), Vector2(65.0 + TOUCH_CONTROLS_INSET, -263.0), Vector2(190.0, 24.0))
 	var hint_plate: Control = Control.new()
 	hint_plate.name = "BattleHints"
 	hint_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -183,7 +185,7 @@ func _build_controls() -> void:
 	main_hint.size = Vector2(366, 32)
 	var skill_area: Control = Control.new()
 	skill_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(skill_area, Vector2.ONE, Vector2(-380.0, -370.0), Vector2(360.0, 350.0))
+	_place(skill_area, Vector2.ONE, Vector2(-380.0 - TOUCH_CONTROLS_INSET, -370.0), Vector2(360.0, 350.0))
 	_add_skill(skill_area, Vector2(186, 158), Vector2(164, 164), "普攻", "Space", "attack", Color("ffd678"))
 	var skill_size: Vector2 = Vector2(94, 94) * 1.1
 	_add_skill(skill_area, Vector2(202, 24), skill_size, "伤害", "1", "damage", Color("6dece0"))
@@ -466,9 +468,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func update_battle(state: Dictionary) -> void:
 	var floor_number: int = int(state.get("floor_number", 1))
-	var remaining: int = maxi(0, int(ceil(300.0 - float(state.get("elapsed", 0.0)))))
+	var elapsed: float = float(state.get("elapsed", 0.0))
+	var remaining: int = maxi(0, ceili(PveBattle.LIMIT - elapsed))
+	var boss_state: String = str(state.get("boss_state", "waiting"))
 	_mission_label.text = "第 %d 层" % floor_number
-	_timer_label.text = "%02d:%02d  ·  击败 Boss  ·  敌军 ×%.2f" % [remaining / 60, remaining % 60, pow(1.17, floor_number - 1)]
+	if boss_state in ["waiting", "warning"] and str(state.get("result", "")).is_empty():
+		var fallback: float = PveBattle.BOSS_SPAWN_WARNING if boss_state == "warning" else maxf(0.0, PveBattle.BOSS_SPAWN_TIME - elapsed) + PveBattle.BOSS_SPAWN_WARNING
+		var spawn_remaining: int = maxi(0, ceili(float(state.get("boss_spawn_remaining", fallback))))
+		_timer_label.text = "Boss 登场 %02d:%02d  ·  敌军 ×%.2f" % [spawn_remaining / 60, spawn_remaining % 60, pow(1.17, floor_number - 1)]
+	else:
+		_timer_label.text = "挑战剩余 %02d:%02d  ·  敌军 ×%.2f" % [remaining / 60, remaining % 60, pow(1.17, floor_number - 1)]
 	hero_health_bar.set_health(float(state.get("hero_hp", 1100.0)), float(state.get("max_hp", 1100.0)))
 	hero_health_bar.set_shield(float(state.get("hero_shield", 0.0)), float(state.get("shield_max", 0.0)))
 	_update_buff_status(state)
@@ -479,7 +488,6 @@ func update_battle(state: Dictionary) -> void:
 	var respawn: float = float(state.get("respawn_left", 0.0))
 	_respawn_label.visible = respawn > 0.0
 	_respawn_label.text = "%.1f 秒后满血复活" % respawn if respawn > 0.0 else ""
-	var boss_state: String = str(state.get("boss_state", "waiting"))
 	_boss_position = Vector2.INF
 	if boss_state == "active" and str(state.get("result", "")).is_empty():
 		for unit: Dictionary in state.get("units", []):
@@ -495,7 +503,7 @@ func update_battle(state: Dictionary) -> void:
 	elif boss_state == "defeated":
 		_boss_label.text = "Boss 已击败"
 	else:
-		_boss_label.text = "Boss 最迟 %d 秒后登场 · 拆完两塔可提前" % maxi(0, int(ceil(60.0 - float(state.get("elapsed", 0.0)))))
+		_boss_label.text = "拆完两塔可提前召唤 Boss"
 	var info: Dictionary = state.get("skill_info", {})
 	for slot: String in info:
 		if _skill_buttons.has(slot):
@@ -603,6 +611,10 @@ func _layout_card_panel() -> void:
 	var factor: float = minf(1.0, minf((size.x - 48) / dimensions.x, (size.y - 32) / dimensions.y))
 	_battle_panel.pivot_offset = dimensions * 0.5
 	_battle_panel.scale = Vector2.ONE * maxf(0.1, factor)
+	# Raise the whole draft, while retaining top clearance on short viewports.
+	var top_clearance: float = (size.y - dimensions.y * _battle_panel.scale.y) * 0.5
+	var raise_by: float = minf(CARD_PANEL_RAISE * _battle_panel.scale.y, maxf(0.0, top_clearance - 16.0))
+	_battle_panel.position.y = (size.y - dimensions.y) * 0.5 - raise_by
 
 
 func show_result(won: bool, floor_number: int, reason: String) -> void:

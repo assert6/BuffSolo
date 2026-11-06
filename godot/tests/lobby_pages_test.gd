@@ -92,8 +92,10 @@ func _run() -> void:
 	var selected_loadout: Dictionary = home.selected_loadout.duplicate(true)
 	home.set_motion_enabled(false)
 	home.enter_training()
-	await process_frame
-	await process_frame
+	for _frame: int in range(360):
+		await process_frame
+		if shell.screen is TrainingApp and (shell.screen as TrainingApp).is_prepared() and not shell._switching:
+			break
 	var app: TrainingApp = shell.screen as TrainingApp
 	_check(app != null, "The normal start action still enters a playable battle after browsing")
 	if app != null:
@@ -120,6 +122,7 @@ func _test_cards(home: HomeLobby, pages: LobbyPages) -> void:
 	var expected: Dictionary = {}
 	for definition: Dictionary in BattleCatalog.cards():
 		expected[str(definition.id)] = str(definition.description)
+	_check(expected.size() == 14 and not expected.has("shield") and not expected.has("burn") and cards.page_count() == 5, "The catalog contains fourteen cards over five pages without the removed shield or burn cards")
 	var seen: Array[String] = []
 	var descriptions_match: bool = true
 	var read_only: bool = true

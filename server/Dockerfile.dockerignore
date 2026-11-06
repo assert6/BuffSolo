@@ -1,0 +1,14 @@
+# Build context is the repository root. Ship only the shared project and server.
+**
+!godot/
+!godot/**
+!server/
+!server/**
+
+# Regenerate Linux imports inside the build; never copy a desktop cache.
+godot/.godot/
+godot/export_credentials.cfg
+**/.git/
+**/__pycache__/
+**/.DS_Store
+**/*.log

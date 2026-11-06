@@ -29,7 +29,8 @@ func _ready() -> void:
 	var skeleton: Skeleton3D = character.find_child("Skeleton3D", true, false) as Skeleton3D
 	animation_player = character.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if kind == "ranged":
-		_attach(skeleton, "handslot.r", CROSSBOW)
+		# Crossbow fires along mesh +Z; the ranged clip aims handslot +X.
+		_attach(skeleton, "handslot.r", CROSSBOW, Vector3(0, PI * 0.5, 0))
 	else:
 		_attach(skeleton, "handslot.r", BLADE)
 	animation_player.animation_finished.connect(_on_animation_finished)
@@ -45,11 +46,13 @@ func _model_scale() -> float:
 		return 1.755 if visual_style == "fresh_adventure" else 1.35
 	return 0.65
 
-func _attach(skeleton: Skeleton3D, bone: String, scene: PackedScene) -> void:
+func _attach(skeleton: Skeleton3D, bone: String, scene: PackedScene, weapon_rotation: Vector3 = Vector3.ZERO) -> void:
 	var attachment: BoneAttachment3D = BoneAttachment3D.new()
 	attachment.bone_name = bone
 	skeleton.add_child(attachment)
-	attachment.add_child(scene.instantiate())
+	var weapon: Node3D = scene.instantiate() as Node3D
+	attachment.add_child(weapon)
+	weapon.rotation = weapon_rotation
 
 func set_moving(moving: bool) -> void:
 	if _moving == moving:

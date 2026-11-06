@@ -1,0 +1,45 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/app/pvp_app.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/presentation/lane_map.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/presentation/hero_view.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/ui/pvp_hud.gd" id="4"]
+[ext_resource type="Resource" path="res://data/prototype_settings.tres" id="5"]
+[ext_resource type="Resource" path="res://data/lane_definition.tres" id="6"]
+
+[node name="PvpApp" type="Node"]
+script = ExtResource("1")
+prototype_settings = ExtResource("5")
+lane_definition = ExtResource("6")
+
+[node name="World" type="Node3D" parent="."]
+
+[node name="LaneMap" type="Node3D" parent="World"]
+script = ExtResource("2")
+
+[node name="Hero" type="Node3D" parent="World"]
+script = ExtResource("3")
+
+[node name="GroundRay" type="RayCast3D" parent="World"]
+collision_mask = 32
+target_position = Vector3(0, -6, 0)
+
+[node name="CameraRig" type="Node3D" parent="World"]
+
+[node name="Camera3D" type="Camera3D" parent="World/CameraRig"]
+current = true
+fov = 30.0
+near = 0.1
+far = 100.0
+
+[node name="HudLayer" type="CanvasLayer" parent="."]
+
+[node name="PvpHud" type="Control" parent="HudLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4")

@@ -20,6 +20,8 @@ const GRID_MIN_UNITS: int = 24
 const LOCAL_TARGET_RADIUS: float = 1.0
 # KayKit Death_A lasts 0.8s; settle after the fall with a small visual margin.
 const MINION_XP_DELAY: float = 0.9
+const BOSS_SPAWN_TIME: float = 60.0
+const BOSS_SPAWN_WARNING: float = 1.0
 
 var floor_number: int = 1
 var walk_bounds: Rect2 = LaneDefinition.DEFAULT_WALK_BOUNDS
@@ -402,12 +404,19 @@ func snapshot() -> Dictionary:
 		"move_speed": stats.move_speed, "basic_range": stats.basic_range,
 		"core_hp": core.get("hp", 0.0), "core_max_hp": core.get("max_hp", 3500.0),
 		"boss_hp": boss.get("hp", 0.0), "boss_max_hp": boss.get("max_hp", 8000.0 * floor_multiplier(floor_number)),
-		"boss_state": boss_state, "boss_phase": boss_phase,
+		"boss_state": boss_state, "boss_phase": boss_phase, "boss_spawn_remaining": boss_spawn_remaining(),
 		"skill_info": info, "draft_options": draft_options.duplicate(true), "card_counts": modifiers.counts.duplicate(),
 		"units": units.duplicate(true), "warnings": warnings.duplicate(true), "events": events.duplicate(true)}
 
 func xp_needed() -> int:
 	return 20 + 10 * (level - 1)
+
+func boss_spawn_remaining() -> float:
+	if boss_state == "waiting":
+		return maxf(0.0, BOSS_SPAWN_TIME - elapsed) + BOSS_SPAWN_WARNING
+	if boss_state == "warning":
+		return maxf(0.0, _boss_warning_left)
+	return 0.0
 
 func award_xp(amount: int) -> void:
 	if not result.is_empty():
@@ -784,13 +793,14 @@ func _end_unit_queries() -> void:
 	_grid_active = false
 
 func _spawn_wave(first: bool) -> void:
+	# Both armies grow with the floor so the friendly wave remains useful.
+	var multiplier: float = floor_multiplier(floor_number)
 	for team: int in [0, 1]:
 		for index: int in range(4):
 			if _mobile_count(team) >= 30:
 				break
 			var ranged: bool = index >= 2
 			var x: float = (-12.0 if first else -26.0) if team == 0 else (12.0 if first else 26.0)
-			var multiplier: float = floor_multiplier(floor_number) if team == 1 else 1.0
 			_spawn("ranged" if ranged else "melee", team, Vector2(x + (1.0 if team == 1 else -1.0) * (index / 2), -1.25 + float(index % 2) * 2.5), (110.0 if ranged else 180.0) * multiplier, (22.0 if ranged else 28.0) * multiplier, 0.32, 5.0 if ranged else 0.9)
 
 func _mobile_count(team: int) -> int:
@@ -840,6 +850,9 @@ func _step_units(delta: float) -> void:
 			if float(unit.cooldown) <= 0.0:
 				unit.target = int(target.id)
 				unit.windup = 0.4 if unit.kind == "boss" else 0.25
+				if unit.kind == "ranged":
+					# Flight and damage share this timer: 30% slower means duration / 0.7.
+					unit.windup /= Catalog.RANGED_MINION_PROJECTILE_SPEED_SCALE
 				unit.cooldown = (1.275 if boss_phase == 2 else 1.5) if unit.kind == "boss" else 1.3
 				if unit.kind == "boss" and float(unit.buff_left) > 0.0:
 					unit.cooldown = float(unit.cooldown) / 1.25
@@ -993,11 +1006,11 @@ func _damage_hero(raw: float, source_id: int = -1) -> void:
 		_event("death", hero_position, 0, 0.0, Vector2.INF, {"target_id": HERO_ID})
 
 func _step_boss_spawn(delta: float) -> void:
-	if boss_state == "waiting" and (elapsed >= 60.0 or _towers_destroyed()):
+	if boss_state == "waiting" and (elapsed >= BOSS_SPAWN_TIME or _towers_destroyed()):
 		boss_state = "warning"
-		_boss_warning_left = 1.0
+		_boss_warning_left = BOSS_SPAWN_WARNING
 		_boss_spawn_position = _boss_spawn_point()
-		warnings.append({"id": _next_id, "kind": "circle", "position": _boss_spawn_position, "direction": Vector2.LEFT, "radius": 1.6, "angle": 360.0, "remaining": 1.0, "duration": 1.0, "effect": "spawn"})
+		warnings.append({"id": _next_id, "kind": "circle", "position": _boss_spawn_position, "direction": Vector2.LEFT, "radius": 1.6, "angle": 360.0, "remaining": BOSS_SPAWN_WARNING, "duration": BOSS_SPAWN_WARNING, "effect": "spawn"})
 		_next_id += 1
 	elif boss_state == "warning":
 		_boss_warning_left -= delta

@@ -1,0 +1,13 @@
+# Optional: use when your existing HTTPS proxy also runs in Docker.
+# PROXY_NETWORK must name a network the proxy already joins.
+services:
+  buffsolo:
+    networks:
+      proxy:
+        aliases:
+          - buffsolo-pvp
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?Set PROXY_NETWORK to the existing HTTPS proxy Docker network}

@@ -26,6 +26,26 @@ func run() -> void:
 	)
 	hud.card_selected.connect(func(id: String) -> void: selected = id)
 	hud.attack_changed.connect(func(held: bool) -> void: attack_held = held)
+	var timer_battle: PveBattle = PveBattle.new()
+	hud.update_battle(timer_battle.snapshot())
+	check("Boss 登场 01:01" in hud._timer_label.text, "Before the Boss, the timer shows actual appearance time including its landing warning")
+	timer_battle.elapsed = 30.0
+	hud.update_battle(timer_battle.snapshot())
+	check("Boss 登场 00:31" in hud._timer_label.text, "Boss countdown follows elapsed battle time")
+	timer_battle.boss_state = "warning"
+	timer_battle._boss_warning_left = 0.5
+	hud.update_battle(timer_battle.snapshot())
+	check("Boss 登场 00:01" in hud._timer_label.text, "Early landing warning uses its own remaining second")
+	timer_battle.boss_state = "active"
+	hud.update_battle(timer_battle.snapshot())
+	check("挑战剩余 04:30" in hud._timer_label.text, "Boss appearance switches to the original five-minute deadline without resetting it")
+	timer_battle.restart()
+	hud.update_battle(timer_battle.snapshot())
+	check("Boss 登场 01:01" in hud._timer_label.text, "Retry restores the appearance countdown")
+	timer_battle.elapsed = PveBattle.LIMIT
+	timer_battle.result = "timeout"
+	hud.update_battle(timer_battle.snapshot())
+	check("挑战剩余 00:00" in hud._timer_label.text, "A finished challenge never retains a pending Boss countdown")
 	hud.update_battle({"floor_number": 3, "hero_hp": 600.0, "max_hp": 1200.0, "core_hp": 1000, "core_max_hp": 2000, "level": 2, "skill_info": {"damage": {"name": "旋风斩", "cooldown": 0.0}}})
 	check(hud.hero_health_bar.current_health == 600.0, "Snapshot HP not shown")
 	check(hud.find_child("HealthPreviewSlider", true, false) == null, "Live battle must not expose HP cheat")

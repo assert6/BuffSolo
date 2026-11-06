@@ -9,15 +9,15 @@ func _draw() -> void:
 	var outer: PackedVector2Array = _hex(0.0, w, h, cut)
 	var inner: PackedVector2Array = _hex(2.5, w, h, cut)
 	draw_colored_polygon(outer, Color("70471c"))
-	draw_colored_polygon(inner, Color("fbe083"))
+	draw_colored_polygon(inner, Color("ffe8a4"))
 	var center: Vector2 = Vector2(w * 0.5, h * 0.45)
 	for i: int in range(6):
 		var a: Vector2 = inner[i]
 		var b: Vector2 = inner[(i + 1) % 6]
-		var edge_color: Color = Color("e7aa3f") if a.x < w * 0.32 or a.x > w * 0.68 else Color("f5ce68")
-		draw_polygon(PackedVector2Array([center, a, b]), PackedColorArray([Color("fff3b9"), edge_color, edge_color]))
-	draw_line(Vector2(cut + 5, 3), Vector2(w - cut - 5, 3), Color("fff1ae", 0.9), 1.5)
-	draw_line(Vector2(cut + 5, h - 3), Vector2(w - cut - 5, h - 3), Color("8d5722", 0.75), 1.0)
+		var edge_color: Color = Color("f4cd6f") if a.x < w * 0.32 or a.x > w * 0.68 else Color("ffe7a0")
+		draw_polygon(PackedVector2Array([center, a, b]), PackedColorArray([Color("fff9db"), edge_color, edge_color]))
+	draw_line(Vector2(cut + 5, 3), Vector2(w - cut - 5, 3), Color("fff8d2", 0.9), 1.5)
+	draw_line(Vector2(cut + 5, h - 3), Vector2(w - cut - 5, h - 3), Color("b17e35", 0.55), 1.0)
 
 func _hex(inset: float, w: float, h: float, cut: float) -> PackedVector2Array:
 	return PackedVector2Array([

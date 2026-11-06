@@ -105,8 +105,59 @@ func _run() -> void:
 	app.battle_view.vfx.clear()
 	app.battle_view.vfx.advance(1.0)
 	_check(app.battle_view.vfx.active_count() == 0, "cleared effects never reappear when advanced")
+	await _test_ranged_minions(app.battle_view.vfx)
 	app.queue_free()
 	await process_frame
 	_check(not paused, "leaving the scene clears the pause state")
 	print("Combat presentation: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+
+func _test_ranged_minions(vfx: CombatVfx) -> void:
+	for team: int in [0, 1]:
+		var battle: PveBattle = PveBattle.new()
+		battle.auto_attack_enabled = false
+		battle.units.clear()
+		battle.hero_position = Vector2(-30, 0)
+		var shooter: Dictionary = battle._spawn("ranged", team, Vector2.ZERO, 110.0, 22.0, 0.32, 5.0)
+		var target: Dictionary = battle._spawn("melee", 1 - team, Vector2(4, 0), 10000.0, 0.0, 0.32, 0.9)
+		target.cooldown = 1000.0
+		battle._step_units(0.01)
+		var opening: Dictionary = {}
+		for event: Dictionary in battle.consume_events():
+			if event.kind == "attack_start" and int(event.source_id) == int(shooter.id):
+				opening = event
+		_check(not opening.is_empty() and is_equal_approx(float(opening.get("duration", 0.0)), 0.25 / 0.7), "Ranged minion travel time is divided by 0.7 for either team")
+		vfx.clear()
+		vfx.play(opening)
+		vfx.advance(0.125)
+		_check(vfx._effects.size() == 1 and is_equal_approx(float(vfx._effects[0].node.position.x), 1.4), "At the same time, minion projectile travels seventy percent of its old distance")
+		var position: Vector3 = vfx._effects[0].node.position
+		paused = true
+		vfx.advance(1.0)
+		_check(vfx._effects[0].node.position == position, "Paused slow projectiles remain frozen")
+		paused = false
+		battle._step_units(0.25)
+		_check(is_equal_approx(float(target.hp), 10000.0), "Slower projectile does not deal damage at its old arrival time")
+		battle._step_units(float(shooter.windup) + 0.00001)
+		vfx.advance(0.25 / 0.7 - 0.125 + 0.00001)
+		_check(is_equal_approx(float(target.hp), 9978.0) and vfx.active_count() == 0, "Slower projectile arrival and damage stay synchronized")
+		_check(is_equal_approx(float(shooter.cooldown), 1.3 - 0.25 / 0.7 - 0.00001), "Projectile speed does not change minion attack interval")
+	var model: KayKitBattleUnit = KayKitBattleUnit.new()
+	model.kind = "ranged"
+	root.add_child(model)
+	model.animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	# Sample the authored release pose without an unfinished idle crossfade.
+	model.animation_player.play("1H_Ranged_Shoot", 0.0)
+	model.animation_player.seek(8.0 / 30.0, true)
+	model.animation_player.advance(0.0)
+	var skeleton: Skeleton3D = model.character.find_child("Skeleton3D", true, false)
+	var weapon: Node3D = skeleton.find_child("Skeleton_Crossbow", true, false)
+	for yaw: float in [0.0, PI, PI * 0.5, -PI * 0.5]:
+		model.rotation.y = yaw
+		await process_frame
+		var forward: Vector3 = (model.character.global_basis * Vector3.BACK).normalized()
+		_check(weapon.global_basis.z.normalized().dot(forward) > 0.99, "Crossbow muzzle follows the authored shooting direction at every facing")
+		_check(weapon.global_basis.y.normalized().dot(Vector3.UP) > 0.99, "Crossbow remains upright at the shooting pose")
+	model.queue_free()
+	await process_frame

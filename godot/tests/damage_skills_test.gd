@@ -66,10 +66,9 @@ func _test_definitions_and_aim() -> void:
 		check(near(definition.radius, expected[id][1] * 2.0) and near(definition.range, expected[id][2]), id + " range cards change its effect dimension without changing cast range")
 	check(Catalog.skill("chain_lightning").name == "闪电链" and not Catalog.skill("fireball").tags.has("burn"), "Lightning keeps its requested name and fireball carries no burn mechanic")
 	var battle: Arena = arena("fireball")
-	battle.card_definitions.assign([{"id":"burn", "name":"持续灼烧", "stat":"burn_duration", "operation":"add", "amount":1.0, "limit":2, "description":"灼烧", "requires":"burn"}])
 	battle.award_xp(20)
 	tick(battle, 0.01)
-	check(battle.draft_options.is_empty(), "Fireball cannot unlock an inapplicable burning card")
+	check(not Catalog.cards().any(func(definition: Dictionary) -> bool: return definition.id == "burn") and not battle.choose_card("burn"), "Burning card is removed from the catalog and cannot be selected")
 	for id: String in ["fireball", "earth_slash"]:
 		battle = arena(id)
 		battle.hero_facing = Vector2.LEFT

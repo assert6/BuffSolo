@@ -8,10 +8,12 @@ var checks: int = 0
 
 func _initialize() -> void:
 	_test_scaling()
+	_test_minion_floor_growth()
 	_test_skills_and_cards()
 	_test_equipped_skill_descriptions()
 	_test_extension_contract()
 	_test_boss_and_results()
+	_test_boss_countdown()
 	_test_boss_spawn_positions()
 	_test_minion_target_distance()
 	_test_death_pause_retry()
@@ -120,12 +122,36 @@ func _test_scaling() -> void:
 	check(near(Battle.floor_multiplier(10), pow(1.17, 9)), "Floor growth must be exponential")
 	check(near(float(kind(tenth, "melee", 1).max_hp) / float(kind(first, "melee", 1).max_hp), pow(1.17, 9)), "Enemy minion health scales exactly once")
 	check(near(float(kind(tenth, "ranged", 1).attack) / float(kind(first, "ranged", 1).attack), pow(1.17, 9)), "Enemy minion attack scales exactly once")
-	check(near(float(kind(tenth, "melee", 0).max_hp), float(kind(first, "melee", 0).max_hp)), "Friendly minions do not scale")
+	check(near(float(kind(tenth, "melee", 0).max_hp) / float(kind(first, "melee", 0).max_hp), pow(1.17, 9)), "Friendly minion health scales exactly once")
 	check(near(tenth.hero_hp, first.hero_hp), "Hero does not scale with floor")
 	check(near(float(kind(tenth, "tower").max_hp) / float(kind(first, "tower").max_hp), pow(1.12, 9)), "Tower growth remains independently configured")
 	var template: Dictionary = Catalog.skill("whirlwind")
 	template.cooldown = 99.0
 	check(near(Catalog.skill("whirlwind").cooldown, 6.0), "Runtime copies cannot mutate skill templates")
+
+func _test_minion_floor_growth() -> void:
+	var battle: PveBattle = Battle.new()
+	# Reuse one battle across floors, including downward restart, to catch compounding.
+	for floor_value: int in [1, 2, 5, 10, 10, 1]:
+		battle.restart(floor_value)
+		var multiplier: float = pow(1.17, floor_value - 1)
+		for first_wave: bool in [true, false]:
+			if not first_wave:
+				battle.units.assign(battle.units.filter(func(unit: Dictionary) -> bool: return unit.kind in ["tower", "core"]))
+				battle._spawn_wave(false)
+			for team: int in [0, 1]:
+				var minions: Array[Dictionary] = []
+				for unit: Dictionary in battle.units:
+					if int(unit.team) == team and unit.kind in ["melee", "ranged"]:
+						minions.append(unit)
+				check(minions.size() == 4, "Floor %d team %d wave retains four minions" % [floor_value, team])
+				for unit: Dictionary in minions:
+					var ranged: bool = unit.kind == "ranged"
+					var expected_hp: float = (110.0 if ranged else 180.0) * multiplier
+					var expected_attack: float = (22.0 if ranged else 28.0) * multiplier
+					check(near(unit.hp, expected_hp) and near(unit.max_hp, expected_hp) and near(unit.attack, expected_attack), "Floor %d team %d %s %s wave has matching health and attack growth" % [floor_value, team, unit.kind, "first" if first_wave else "later"])
+			check(near(float(kind(battle, "core").max_hp), 3500.0), "Minion growth does not alter core health")
+			check(near(battle.max_hp, 1100.0) and near(battle.stats.attack, 90.0), "Floor growth remains separate from hero progression")
 
 func _test_skills_and_cards() -> void:
 	var battle = Battle.new()
@@ -162,7 +188,7 @@ func _test_skills_and_cards() -> void:
 	check(battle.draft_options.size() == 3, "Upgrade gives three choices")
 	var candidates: Array = battle.draft_options.map(func(card: Dictionary) -> String: return card.id)
 	check(candidates[0] != candidates[1] and candidates[1] != candidates[2] and candidates[0] != candidates[2], "Draft cards are distinct")
-	check(not candidates.has("shield") and not candidates.has("burn"), "Inapplicable cards are excluded by skill tags")
+	check(not candidates.has("shield") and not candidates.has("burn"), "Removed shield and burn cards never enter the draft")
 	var frozen_time: float = battle.elapsed
 	var frozen_cooldown: float = battle.cooldowns.damage
 	tick(battle, 120)
@@ -171,6 +197,26 @@ func _test_skills_and_cards() -> void:
 	check(not battle.choose_card(candidates[0]), "Duplicate choice cannot affect the queued next draft")
 	tick(battle, 1)
 	check(battle.draft_options.size() == 3, "Multiple upgrades queue separate drafts")
+
+func _test_boss_countdown() -> void:
+	var battle: PveBattle = Battle.new()
+	check(near(battle.snapshot().boss_spawn_remaining, 61.0), "Boss countdown includes the sixty-second wait and one-second landing warning")
+	battle.elapsed = 59.75
+	check(near(battle.snapshot().boss_spawn_remaining, 1.25), "Boss countdown follows battle time before the warning")
+	battle.elapsed = 60.0
+	battle._step_boss_spawn(0.01)
+	check(battle.boss_state == "warning" and near(battle.snapshot().boss_spawn_remaining, 1.0), "Scheduled Boss warning retains its actual remaining time")
+	battle._step_boss_spawn(0.4)
+	check(near(battle.snapshot().boss_spawn_remaining, 0.6), "Landing warning exposes fractional countdown time")
+	battle._step_boss_spawn(0.61)
+	check(battle.boss_state == "active" and near(battle.snapshot().boss_spawn_remaining, 0.0), "Spawned Boss clears the appearance countdown")
+	battle.restart()
+	for unit: Dictionary in battle.units:
+		if unit.kind == "tower":
+			unit.hp = 0.0
+	battle.elapsed = 12.0
+	battle._step_boss_spawn(0.01)
+	check(near(battle.snapshot().boss_spawn_remaining, 1.0), "Breaking both towers replaces the normal countdown with the early landing warning")
 
 func _test_boss_and_results() -> void:
 	var battle = Battle.new(5)
@@ -264,7 +310,7 @@ func _test_minion_target_distance() -> void:
 		check(battle._unit_target(minion).id == tower.id, unit_kind + " targets nearby tower instead of distant enemy minion")
 		var hp: float = tower.hp
 		battle._step_units(0.01)
-		battle._step_units(0.26)
+		battle._step_units(float(minion.windup) + 0.01)
 		check(float(tower.hp) < hp, unit_kind + " actually damages the closer tower")
 		enemy.position = Vector2(8, 1)
 		check(battle._unit_target(minion).id == enemy.id, unit_kind + " switches to a nearer enemy minion")

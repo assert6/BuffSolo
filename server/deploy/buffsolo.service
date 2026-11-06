@@ -1,0 +1,25 @@
+[Unit]
+Description=BuffSolo authoritative 1v1 game server
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=buffsolo
+Group=buffsolo
+WorkingDirectory=/opt/buffsolo
+StateDirectory=buffsolo
+ExecStart=/usr/local/bin/godot --headless --path /opt/buffsolo/godot --script /opt/buffsolo/server/main.gd -- --bind=127.0.0.1 --port=9080
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGINT
+TimeoutStopSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=buffsolo
+
+[Install]
+WantedBy=multi-user.target

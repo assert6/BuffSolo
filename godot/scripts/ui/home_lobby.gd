@@ -5,6 +5,9 @@ extends Control
 signal training_requested
 signal profession_selected(id: String)
 signal loadout_selected(loadout: Dictionary)
+signal pvp_join_requested(code: String)
+signal pvp_cancel_requested
+signal server_url_changed(url: String)
 
 const INK: Color = Color("fff0c1")
 const MUTED: Color = Color("c6c8ac")
@@ -33,6 +36,8 @@ var _highest_floor: int = 1
 var _previous_floor: Button
 var _next_floor: Button
 var _page_hidden_controls: Array[CanvasItem] = []
+var server_url: String = "ws://127.0.0.1:9080"
+var match_panel: PvpMatchPanel
 
 
 func _ready() -> void:
@@ -179,29 +184,38 @@ func _build_header() -> void:
 
 
 func _build_challenge() -> void:
-	var card: Panel = _stone_panel(stage, Rect2(36, 170, 342, 404))
+	match_panel = preload("res://scripts/ui/pvp_match_panel.gd").new()
+	_put(match_panel, stage, Rect2(36, 170, 342, 404))
+	match_panel.join_requested.connect(func(code: String) -> void:
+		set_match_status("connecting")
+		pvp_join_requested.emit(code)
+	)
+	match_panel.cancel_requested.connect(func() -> void:
+		set_match_status("idle")
+		pvp_cancel_requested.emit()
+	)
+	# Retain the existing single-player entry and floor selection below the skill tablet.
+	var card: Panel = _panel(stage, Rect2(824, 592, 420, 108), CREAM, 20)
 	card.name = "ChallengePanel"
-	_ornament(card, Rect2(0, -20, 342, 122))
-	_label(card, "秘境挑战", Rect2(28, 41, 286, 52), 34, INK, true)
-	_label(card, "向更高处，发起下一次挑战", Rect2(28, 111, 286, 32), 17, MUTED, true)
-	_panel(card, Rect2(26, 164, 290, 91), CREAM, 20)
-	_previous_floor = _button(card, "", Rect2(35, 183, 44, 52), false)
+	_label(card, "单人秘境", Rect2(20, 12, 138, 27), 17, MUTED, true)
+	_previous_floor = _button(card, "", Rect2(17, 43, 38, 43), false)
 	_flat_button(_previous_floor)
-	_art_icon(_previous_floor, 5, Rect2(6, 10, 32, 32))
+	_art_icon(_previous_floor, 5, Rect2(5, 7, 28, 28))
 	_previous_floor.pressed.connect(func() -> void: _select_floor(selected_floor - 1))
-	_label(card, "第", Rect2(82, 181, 38, 53), 24, INK, true)
-	_floor_label = _label(card, "01", Rect2(120, 169, 100, 80), 56, INK, true)
-	_label(card, "层", Rect2(220, 181, 38, 53), 24, INK, true)
-	_next_floor = _button(card, "", Rect2(264, 183, 44, 52), false)
+	_floor_label = _label(card, "01", Rect2(51, 37, 72, 53), 32, INK, true)
+	_next_floor = _button(card, "", Rect2(121, 43, 38, 43), false)
 	_flat_button(_next_floor)
-	_art_icon(_next_floor, 4, Rect2(6, 10, 32, 32))
+	_art_icon(_next_floor, 4, Rect2(5, 7, 28, 28))
 	_next_floor.pressed.connect(func() -> void: _select_floor(selected_floor + 1))
 	_select_floor(selected_floor)
-	_ornament(card, Rect2(0, 271, 342, 17), false)
-	_label(card, "击败 Boss，解锁更高层", Rect2(30, 304, 282, 34), 19, INK, true)
 	var tag: Panel = _panel(stage, Rect2(542, 550, 196, 48), CREAM, 20)
 	_profession_label = _label(tag, str(ProfessionCatalog.definition(selected_profession).name), Rect2(28, 2, 140, 42), 25, INK, true)
 	_profession_label.name = "HomeProfessionLabel"
+	var connection: Button = _button(stage, "连接设置", Rect2(558, 614, 164, 36), false)
+	connection.name = "PvpConnectionSettingsButton"
+	connection.add_theme_font_size_override("font_size", 15)
+	_flat_button(connection)
+	connection.pressed.connect(open_connection_settings)
 
 
 func _build_skills() -> void:
@@ -252,14 +266,51 @@ func _build_navigation() -> void:
 		_art_icon(button, i, Rect2(33, -2, 54, 54))
 		_label(button, items[i], Rect2(0, 46, 120, 30), 22, INK, true)
 		button.pressed.connect(open_info.bind(keys[i]))
-	var start: Button = _button(stage, "开始爬塔", Rect2(824, 582, 420, 120), true)
+	var start: Button = _button(stage, "开始爬塔", Rect2(988, 603, 244, 82), true)
 	start.name = "StartTrainingButton"
-	start.add_theme_font_size_override("font_size", 40)
-	# Center the text and chevron as one group, rather than pinning the chevron to the rim.
-	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		start.get_theme_stylebox(state).set_content_margin(SIDE_RIGHT, 48)
-	_art_icon(start, 4, Rect2(278, 42, 36, 36))
+	start.add_theme_font_size_override("font_size", 28)
 	start.pressed.connect(enter_training)
+
+
+func set_match_status(status: String, message: String = "") -> void:
+	if not is_instance_valid(match_panel):
+		return
+	match_panel.set_status(status, message)
+	var locked: bool = match_panel.is_busy()
+	for button_name: String in ["Nav_class", "Nav_skills", "Nav_cards", "SkillSlot0", "SkillSlot1", "SkillSlot2", "StartTrainingButton", "PvpConnectionSettingsButton"]:
+		var button: Button = find_child(button_name, true, false) as Button
+		if button != null:
+			button.disabled = locked
+
+
+func open_connection_settings() -> void:
+	if _entering or (is_instance_valid(match_panel) and match_panel.is_busy()):
+		return
+	var box: Panel = _open_modal("连接设置", "同一场对战的双方连接同一个服务器。")
+	var description: Label = box.get_child(1) as Label
+	if description != null:
+		description.size.y = 48
+	var address := LineEdit.new()
+	address.name = "PvpServerAddressInput"
+	address.text = server_url
+	address.placeholder_text = "ws://服务器地址:9080"
+	address.select_all_on_focus = true
+	address.add_theme_font_size_override("font_size", 18)
+	_put(address, box, Rect2(38, 155, 444, 52))
+	_label(box, "App 测试可填写电脑的局域网地址", Rect2(38, 217, 444, 35), 16, MUTED, true)
+	var save: Button = box.find_child("CloseLobbyModalButton", true, false) as Button
+	save.text = "保存并返回"
+	save.pressed.disconnect(close_modal)
+	save.pressed.connect(func() -> void:
+		var value: String = address.text.strip_edges()
+		if value.begins_with("ws://") or value.begins_with("wss://"):
+			server_url = value
+			server_url_changed.emit(value)
+			close_modal()
+		else:
+			address.placeholder_text = "请以 ws:// 或 wss:// 开头"
+			address.text = ""
+	)
 
 
 func _art_icon(parent: Node, index: int, rectangle: Rect2, skill: bool = false) -> void:

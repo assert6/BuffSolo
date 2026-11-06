@@ -82,7 +82,7 @@ func _run() -> void:
 	var hud = app.hud
 	if OS.get_cmdline_user_args().has("--wechat-optimized"):
 		_verify_wechat_graphics(app, false)
-	_check(shell.get_child_count() == 1 and _effects_prepared(app), "battle entrance removes loading UI and completes effect preparation")
+	_check(shell.get_child_count() == 2 and shell.get_node_or_null("PvpClient") != null and _effects_prepared(app), "battle entrance keeps network client, removes loading UI and completes effect preparation")
 	_check(app.visual_style == "fresh_adventure" and app.hero.style_id == "fresh_adventure", "battle starts with fresh map and hero")
 	_check(app.map_view.find_child("FreshGrassGround", true, false) != null, "fresh terrain loaded")
 	_check(app.map_view.find_child("KayKitFoliage", true, false) != null, "fresh foliage loaded")
@@ -207,7 +207,7 @@ func _verify_professions(shell: Node) -> bool:
 		if not await _wait_for_screen(shell, true, id + ": exported lobby enters battle"):
 			return false
 		var app = shell.screen
-		_check(shell.get_child_count() == 1 and _effects_prepared(app), id + ": exported battle is fully prepared")
+		_check(shell.get_child_count() == 2 and shell.get_node_or_null("PvpClient") != null and _effects_prepared(app), id + ": exported battle is fully prepared")
 		app.set_physics_process(false)
 		app.set_process(false)
 		var actor = app.hero._kaykit
