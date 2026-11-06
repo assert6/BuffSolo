@@ -19,6 +19,9 @@ func build(map_definition: LaneDefinition, style_id: String = "fresh_adventure",
 		var dark: Node3D = load("res://scripts/presentation/dark_lane.gd").new()
 		add_child(dark)
 		dark.build(definition, material_test)
+		for sun: DirectionalLight3D in dark.find_children("*", "DirectionalLight3D", true, false):
+			if sun.shadow_enabled:
+				ShadowQuality.apply(sun)
 		return
 	_rng.seed = 271828
 	_build_light()
@@ -50,14 +53,14 @@ func _build_light() -> void:
 	world_environment.environment = environment
 	add_child(world_environment)
 	var light: DirectionalLight3D = DirectionalLight3D.new()
+	light.name = "FreshSun"
 	# With the default 45-degree azimuth / 40-degree elevation camera, +25 yaw places the sun at screen upper-right
 	# and throws the ground shadow mostly left, matching the battle concept art.
 	light.rotation_degrees = Vector3(-55.0, 25.0, 0.0)
 	light.light_color = Color("fff2ce")
 	light.light_energy = 0.92
-	light.shadow_enabled = true
 	light.shadow_opacity = 0.90
-	light.directional_shadow_max_distance = 65.0
+	ShadowQuality.apply(light)
 	add_child(light)
 	# A soft sky fill opens camera-facing facets without adding another shadow map.
 	var fill: DirectionalLight3D = DirectionalLight3D.new()

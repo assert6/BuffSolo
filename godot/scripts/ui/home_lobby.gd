@@ -356,6 +356,9 @@ func open_settings() -> void:
 	if _entering:
 		return
 	var box: Panel = _open_modal("设置", "在森林里，按自己的节奏出发。")
+	box.position.y = 80
+	box.size.y = 560
+	box.find_child("CloseLobbyModalButton", true, false).position.y = 477
 	var motion: CheckButton = CheckButton.new()
 	motion.focus_mode = Control.FOCUS_NONE
 	motion.name = "LobbyMotionToggle"
@@ -369,6 +372,8 @@ func open_settings() -> void:
 	motion.toggled.connect(set_motion_enabled)
 	var audio_settings: VBoxContainer = preload("res://scripts/ui/audio_settings.gd").new()
 	_put(audio_settings, box, Rect2(38, 188, 444, 100))
+	var graphics: VBoxContainer = preload("res://scripts/ui/graphics_settings.gd").new()
+	_put(graphics, box, Rect2(36, 310, 448, 124))
 
 
 func _open_modal(title: String, body: String) -> Panel:
@@ -387,7 +392,6 @@ func _open_modal(title: String, body: String) -> Panel:
 	var close: Button = _button(box, "返回营地", Rect2(36, 309, 448, 54), true)
 	close.name = "CloseLobbyModalButton"
 	close.pressed.connect(close_modal)
-	close.grab_focus()
 	_refresh_motion()
 	return box
 

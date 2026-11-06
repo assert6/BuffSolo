@@ -47,18 +47,34 @@ func _show_home() -> void:
 
 
 func _show_training() -> void:
+	var loading := BattleLoading.new()
+	add_child(loading)
+	# Present the cover before doing scene/resource work, including on Web.
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var battle_screen: TrainingApp = load("res://scenes/app/app.tscn").instantiate() as TrainingApp
 	battle_screen.floor_number = selected_floor
 	battle_screen.profession_id = selected_profession
 	battle_screen.selected_loadout = selected_loadout.duplicate(true)
 	battle_screen.progress = progress
-	_replace(battle_screen)
-	# The forest lobby enters its matching KayKit lane; the art comparison remains available.
-	(screen as TrainingApp).set_visual_style("fresh_adventure")
+	battle_screen.visual_style = "fresh_adventure"
+	battle_screen.staged_loading = true
+	# Set the child before _ready too, so non-warrior choices aren't first
+	# constructed as a warrior and immediately replaced.
+	var hero: HeroView = battle_screen.get_node("World/Hero") as HeroView
+	hero.style_id = battle_screen.visual_style
+	hero.profession_id = selected_profession
+	battle_screen.loading_progress.connect(loading.update_progress)
+	_replace(battle_screen, false)
+	if not battle_screen.is_prepared():
+		await battle_screen.preparation_finished
+	remove_child(loading)
+	loading.queue_free()
+	_switching = false
 	screen.home_requested.connect(return_home)
 
 
-func _replace(next: Node) -> void:
+func _replace(next: Node, finish_switch: bool = true) -> void:
 	if is_instance_valid(screen):
 		remove_child(screen)
 		screen.queue_free()
@@ -68,4 +84,4 @@ func _replace(next: Node) -> void:
 			Input.action_release(action)
 	screen = next
 	add_child(screen)
-	_switching = false
+	_switching = not finish_switch

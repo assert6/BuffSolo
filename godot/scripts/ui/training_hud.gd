@@ -236,7 +236,7 @@ func _build_overlays() -> void:
 	if BuildConfig.DEBUG_TOOLS_ENABLED:
 		_build_settings_panel()
 	_pause_panel = _panel()
-	_place(_pause_panel, Vector2(0.5, 0.5), Vector2(-190.0, -195.0), Vector2(380.0, 390.0))
+	_place(_pause_panel, Vector2(0.5, 0.5), Vector2(-190.0, -280.0), Vector2(380.0, 560.0))
 	var pause_box: VBoxContainer = _vbox(_pause_panel, 12)
 	var title: Label = _label(pause_box, "挑战已暂停", 24, TEXT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -244,6 +244,7 @@ func _build_overlays() -> void:
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var audio_settings: VBoxContainer = preload("res://scripts/ui/audio_settings.gd").new()
 	pause_box.add_child(audio_settings)
+	pause_box.add_child(preload("res://scripts/ui/graphics_settings.gd").new())
 	var resume: Button = _button("继续挑战", Vector2(0.0, 44.0), true)
 	resume.pressed.connect(toggle_pause)
 	pause_box.add_child(resume)

@@ -24,11 +24,13 @@ var _health_shader: Shader = preload("res://assets/shaders/unit_health_bar.gdsha
 var _aim: Node3D
 var _corpses: Array[Dictionary] = []
 var visual_style: String = "dark_epic"
+var defer_vfx_warmup: bool = false
 
 func _ready() -> void:
 	vfx = CombatVfx.new()
 	vfx.name = "CombatVfx"
 	vfx.visual_style = visual_style
+	vfx.defer_initial_warmup = defer_vfx_warmup
 	add_child(vfx)
 	_warnings = Node3D.new()
 	add_child(_warnings)

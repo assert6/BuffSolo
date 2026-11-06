@@ -10,6 +10,10 @@ const KEEP: Array[String] = [
 
 
 func _post_import(scene: Node) -> Object:
+	return trim(scene)
+
+
+static func trim(scene: Node) -> Node:
 	for child: Node in scene.find_children("*", "AnimationPlayer", true, false):
 		var player := child as AnimationPlayer
 		for library_name: StringName in player.get_animation_library_list():

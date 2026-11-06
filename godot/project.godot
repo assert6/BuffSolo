@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [autoload]
 
 AudioManager="*res://scripts/audio/game_audio.gd"
+GraphicsManager="*res://scripts/app/graphics_runtime.gd"
 
 [display]
 

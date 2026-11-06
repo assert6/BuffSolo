@@ -23,6 +23,11 @@ const ENEMIES: Dictionary = {
 	"ranged": {"model": "Skeleton_Rogue.glb", "weapon": "Skeleton_Crossbow.gltf", "attack": "1H_Ranged_Shoot"},
 	"boss": {"model": "Skeleton_Warrior.glb", "weapon": "Skeleton_Blade.gltf", "attack": "2H_Melee_Attack_Chop"},
 }
+const TRANSITION_TIMEOUT_MS: int = 10000
+const ENEMY_ANIMATIONS: Array[String] = [
+	"Idle_B", "Running_B", "Death_A",
+	"1H_Ranged_Shoot", "2H_Melee_Attack_Chop", "1H_Melee_Attack_Chop",
+]
 
 var failures: int = 0
 
@@ -40,6 +45,20 @@ func _run() -> void:
 	_check(config.VISUAL_STYLES == ["fresh_adventure"] and config.DEFAULT_VISUAL_STYLE == "fresh_adventure", "WeChat only enables fresh adventure")
 	for path: String in ["assets/styles/dark_epic", "assets/characters/crimson_knight", "tests", "wechat_build"]:
 		_check(not DirAccess.dir_exists_absolute("res://" + path), "unused directory excluded: " + path)
+	if OS.get_cmdline_user_args().has("--wechat-optimized"):
+		_check(not DirAccess.dir_exists_absolute("res://tools/import"), "WeChat import tools excluded")
+		_check(bool(ProjectSettings.get_setting("application/config/wechat_minigame", false)), "WeChat pack carries its runtime platform marker")
+		var quality = load("res://scripts/app/graphics_quality.gd")
+		var shadows = load("res://scripts/app/shadow_quality.gd")
+		_check(quality.resolved("auto") == "smooth", "WeChat automatic quality selects smooth even in native pack verification")
+		# Never let local tester preferences mask an exported default, or write
+		# those fixture choices back to the user's shared graphics.cfg.
+		quality.set_choice("auto", false)
+		shadows.set_choice("auto", false)
+		var graphics := root.get_node_or_null("GraphicsManager")
+		_check(graphics != null, "WeChat pack installs its graphics runtime")
+		if graphics != null:
+			graphics.refresh()
 	for path: String in ["crimson_character.gd", "dark_lane.gd", "material_pack.gd"]:
 		_check(not ResourceLoader.exists("res://scripts/presentation/" + path), "dark implementation excluded: " + path)
 	_check(not FileAccess.file_exists("res://tests/test_runner.gd"), "test runner excluded")
@@ -49,15 +68,21 @@ func _run() -> void:
 	var shell = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	shell.progress = MemoryProgress.new()
 	root.add_child(shell)
-	await process_frame
-	_check(shell.screen.name == "HomeLobby", "exported game starts at lobby")
+	if not await _wait_for_screen(shell, false, "exported game starts at lobby"):
+		await _finish(shell, expected)
+		return
 	_check(shell.screen.find_child("StartTrainingButton", true, false) != null, "lobby has working floor-climbing entry")
+	if OS.get_cmdline_user_args().has("--wechat-optimized"):
+		_verify_wechat_graphics(shell.screen, true)
 	shell.screen.enter_training()
-	await create_timer(0.8).timeout
-	await process_frame
-	await process_frame
+	if not await _wait_for_screen(shell, true, "exported lobby prepares battle"):
+		await _finish(shell, expected)
+		return
 	var app = shell.screen
 	var hud = app.hud
+	if OS.get_cmdline_user_args().has("--wechat-optimized"):
+		_verify_wechat_graphics(app, false)
+	_check(shell.get_child_count() == 1 and _effects_prepared(app), "battle entrance removes loading UI and completes effect preparation")
 	_check(app.visual_style == "fresh_adventure" and app.hero.style_id == "fresh_adventure", "battle starts with fresh map and hero")
 	_check(app.map_view.find_child("FreshGrassGround", true, false) != null, "fresh terrain loaded")
 	_check(app.map_view.find_child("KayKitFoliage", true, false) != null, "fresh foliage loaded")
@@ -96,13 +121,48 @@ func _run() -> void:
 	_check(app.movement.velocity.length() > 0.0, "movement works in both modes")
 	hud.toggle_pause()
 	hud.home_requested.emit()
-	await process_frame
-	await process_frame
+	if not await _wait_for_screen(shell, false, "exported battle returns to lobby"):
+		await _finish(shell, expected)
+		return
 	_check(shell.screen.name == "HomeLobby" and not paused, "return to lobby clears pause in both modes")
-	await _verify_professions(shell)
+	if not await _verify_professions(shell):
+		await _finish(shell, expected)
+		return
 	await _verify_enemies()
-	shell.queue_free()
+	await _finish(shell, expected)
+
+
+func _wait_for_screen(shell: Node, battle_ready: bool, description: String) -> bool:
+	# Loading now spans frames, including a lobby animation and budgeted VFX
+	# preparation. Wait for the actual lifecycle boundary, not a frame count.
+	var deadline: int = Time.get_ticks_msec() + TRANSITION_TIMEOUT_MS
+	while Time.get_ticks_msec() < deadline:
+		if not is_instance_valid(shell):
+			_check(false, description + ": game shell was freed during transition")
+			return false
+		var screen: Node = shell.get("screen")
+		if is_instance_valid(screen) and not bool(shell.get("_switching")):
+			if battle_ready:
+				# Older packs initialize synchronously and do not expose is_prepared.
+				if screen.get("battle") != null and (not screen.has_method("is_prepared") or bool(screen.call("is_prepared"))):
+					return true
+			elif screen.name == "HomeLobby":
+				return true
+		await process_frame
+	if not is_instance_valid(shell):
+		_check(false, description + ": game shell was freed during transition")
+		return false
+	var screen: Node = shell.get("screen")
+	var current: String = str(screen.name) if is_instance_valid(screen) else "none"
+	_check(false, "%s: timed out after %d ms (screen=%s, switching=%s)" % [description, TRANSITION_TIMEOUT_MS, current, shell.get("_switching")])
+	return false
+
+
+func _finish(shell: Node, expected: String) -> void:
+	if is_instance_valid(shell):
+		shell.queue_free()
 	await process_frame
+	paused = false
 	# Stop persistent audio before exiting the headless fixture so the audio server
 	# has time to release active stream playback resources.
 	var audio := root.get_node_or_null("AudioManager")
@@ -117,7 +177,25 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 
-func _verify_professions(shell: Node) -> void:
+func _effects_prepared(app: Node) -> bool:
+	var effects: Node = app.battle_view.vfx
+	return not effects.has_method("is_prepared") or bool(effects.call("is_prepared"))
+
+
+func _verify_wechat_graphics(screen: Node, lobby: bool) -> void:
+	_check(root.msaa_3d == Viewport.MSAA_DISABLED, "WeChat smooth preset disables root MSAA")
+	_check(root.scaling_3d_scale > 0.0 and root.scaling_3d_scale <= 1.0, "WeChat root uses a valid 3D-only render scale")
+	if lobby:
+		var preview: SubViewport = screen.presentation.viewport
+		_check(preview.is_in_group("quality_viewports") and preview.msaa_3d == Viewport.MSAA_DISABLED, "Exported lobby preview inherits smooth quality")
+		_check(preview.size == Vector2i(600, 560) and preview.transparent_bg and preview.own_world_3d, "Exported preview retains its canvas size and transparent independent world")
+		_check(preview.get_camera_3d() != null and screen.presentation.image.texture == preview.get_texture(), "Exported preview retains its camera and texture connection")
+	else:
+		var sun: DirectionalLight3D = screen.map_view.find_child("FreshSun", true, false) as DirectionalLight3D
+		_check(sun != null and sun.is_in_group("quality_shadow_lights") and not sun.shadow_enabled, "Exported battle starts with smooth automatic shadows disabled")
+
+
+func _verify_professions(shell: Node) -> bool:
 	for id: String in PROFESSIONS:
 		var home = shell.screen
 		home.set_motion_enabled(false)
@@ -126,12 +204,10 @@ func _verify_professions(shell: Node) -> void:
 		home.close_modal()
 		_check(home.selected_profession == id, id + ": exported lobby selects profession")
 		home.enter_training()
-		await process_frame
-		await process_frame
+		if not await _wait_for_screen(shell, true, id + ": exported lobby enters battle"):
+			return false
 		var app = shell.screen
-		_check(app.get("battle") != null, id + ": exported lobby enters battle")
-		if app.get("battle") == null:
-			return
+		_check(shell.get_child_count() == 1 and _effects_prepared(app), id + ": exported battle is fully prepared")
 		app.set_physics_process(false)
 		app.set_process(false)
 		var actor = app.hero._kaykit
@@ -149,10 +225,11 @@ func _verify_professions(shell: Node) -> void:
 					actor.play_clip(clip, 0.0)
 					actor.advance(0.1)
 		app.hud.home_requested.emit()
-		await process_frame
-		await process_frame
+		if not await _wait_for_screen(shell, false, id + ": exported battle returns home"):
+			return false
 		_check(shell.screen.name == "HomeLobby" and shell.screen.selected_profession == id and not paused, id + ": returns to the lobby with selection intact")
 	print("Pack character checks: 4 professions")
+	return true
 
 
 func _verify_enemies() -> void:
@@ -165,6 +242,7 @@ func _verify_enemies() -> void:
 		_check(is_instance_valid(unit.character) and unit.character.scene_file_path.ends_with(str(ENEMIES[kind].model)), kind + ": matching skeleton enemy loads")
 		var skeleton: Skeleton3D = unit.character.find_child("Skeleton3D", true, false) as Skeleton3D
 		_check(skeleton != null and skeleton.get_bone_count() > 20, kind + ": enemy retains its skeleton")
+		_verify_merged_enemy(unit.character, kind)
 		var weapon_found: bool = false
 		for attachment: BoneAttachment3D in unit.find_children("*", "BoneAttachment3D", true, false):
 			for weapon: Node in attachment.get_children():
@@ -174,8 +252,12 @@ func _verify_enemies() -> void:
 		_check(player != null, kind + ": enemy animation player loads")
 		if player != null:
 			player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-			for clip: String in ["Idle_B", "Running_B", str(ENEMIES[kind].attack), "Death_A"]:
+			for clip: String in ENEMY_ANIMATIONS:
 				_check(player.has_animation(clip), kind + ": enemy animation is in the pack: " + clip)
+			# Web retains the full animation library; only WeChat trims it.
+			if OS.get_cmdline_user_args().has("--wechat-optimized"):
+				for clip: StringName in player.get_animation_list():
+					_check(str(clip) == "RESET" or str(clip) in ENEMY_ANIMATIONS, kind + ": unused enemy animation excluded: " + str(clip))
 			unit.set_moving(true)
 			_check(player.current_animation == "Running_B", kind + ": movement uses the exported animation")
 			unit.play_attack()
@@ -187,6 +269,24 @@ func _verify_enemies() -> void:
 		unit.queue_free()
 		await process_frame
 	print("Pack enemy checks: melee, ranged, boss")
+
+
+func _verify_merged_enemy(character: Node, kind: String) -> void:
+	var skinned: Array[MeshInstance3D] = []
+	var merged: Array[MeshInstance3D] = []
+	for mesh: MeshInstance3D in character.find_children("*", "MeshInstance3D", true, false):
+		if mesh.skin != null:
+			skinned.append(mesh)
+		if mesh.has_meta("kaykit_merged_parts"):
+			merged.append(mesh)
+	if OS.get_cmdline_user_args().has("--expect-merged"):
+		_check(not merged.is_empty(), kind + ": original mesh-merge importer ran before animation trimming")
+	if merged.is_empty():
+		return # Retain compatibility with packs built before mesh merging.
+	_check(merged.size() == 1 and skinned.size() == 1 and merged[0] == skinned[0], kind + ": merged enemy has one skinned body")
+	for mesh: MeshInstance3D in merged:
+		_check(int(mesh.get_meta("kaykit_merged_parts")) > 1, kind + ": merged body retains its source part count")
+		_check(mesh.mesh != null and mesh.mesh.get_surface_count() == 2, kind + ": merged body retains two material surfaces")
 
 
 func _check(condition: bool, message: String) -> void:

@@ -14,6 +14,7 @@ func _check(condition: bool, message: String) -> void:
 		push_error(message)
 
 func _run() -> void:
+	_deferred_preparation()
 	var vfx: CombatVfx = CombatVfx.new()
 	vfx.set_process(false)
 	root.add_child(vfx)
@@ -36,6 +37,41 @@ func _run() -> void:
 	await process_frame
 	print("Combat VFX pool: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+func _deferred_preparation() -> void:
+	var vfx: CombatVfx = CombatVfx.new()
+	vfx.defer_initial_warmup = true
+	vfx.set_process(false)
+	root.add_child(vfx)
+	_check(not vfx.is_prepared() and vfx.get_child_count() == 0, "Deferred warm-up creates no groups in ready")
+	var random_state: int = vfx._rng.state
+	vfx.prepare_step(1000000, 1)
+	_check(not vfx.is_prepared() and vfx.get_child_count() == 1 and _all_hidden(vfx), "One preparation slice creates only its budgeted hidden group")
+	_check(vfx._rng.state == random_state, "Preparation preserves the combat random sequence")
+	_hit(vfx, Vector2.ZERO, 90.0)
+	var live: Dictionary = vfx._effects[0]
+	_check(not vfx.prepare_step() and vfx.active_count() == 1 and vfx._effects[0] == live, "Preparation refuses to evict an active combat effect")
+	vfx.clear()
+	# Resume as a loading screen would, yielding between bounded groups. The
+	# explicit group bound keeps this test independent of machine clock speed.
+	var slices: int = 0
+	while not vfx.is_prepared() and slices < 100:
+		vfx.prepare_step(1000000, 3)
+		_check(vfx.active_count() == 0 and _all_hidden(vfx), "Preparation slice leaves no visible or advancing effects")
+		slices += 1
+	_check(vfx.is_prepared() and is_equal_approx(vfx.preparation_progress(), 1.0), "Deferred warm-up finishes the full pool")
+	_check(vfx._effect_pools.hit.size() == CombatVfx.WARM_HITS and vfx._effect_pools.plague.size() == CombatVfx.WARM_PLAGUE_PULSES, "Sliced preparation retains the original hit and plague capacities")
+	# Gameplay RNG can have advanced in the deliberately injected hit above;
+	# preparation itself must leave the current state unchanged.
+	var complete_state: int = vfx._rng.state
+	var resources: Dictionary = _resources(vfx)
+	_check(vfx.prepare_step() and vfx._rng.state == complete_state and _resources(vfx) == resources, "Completed preparation is idempotent")
+	for victim: int in range(60):
+		_hit(vfx, Vector2(victim, 0), 36.0)
+	vfx.play({"kind": "area_tick", "visual": "plague", "position": Vector2.ZERO, "radius": 2.5})
+	_check(vfx.active_count() == 61 and _resources(vfx) == resources, "First combat burst after sliced preparation reuses all resources")
+	vfx.clear()
+	vfx.free()
 
 func _hit(vfx: CombatVfx, position: Vector2, amount: float, hero: bool = true, direction: Vector2 = Vector2.RIGHT) -> void:
 	vfx.play({"kind": "hit", "position": position, "impact_position": position, "amount": amount, "source_id": 0 if hero else 7, "direction": direction})

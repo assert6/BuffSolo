@@ -20,6 +20,8 @@ func _ready() -> void:
 	viewport.msaa_3d = Viewport.MSAA_2X
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
+	viewport.add_to_group("quality_viewports")
+	GraphicsQuality.apply(viewport)
 	var environment: WorldEnvironment = WorldEnvironment.new()
 	environment.environment = Environment.new()
 	environment.environment.background_mode = Environment.BG_CLEAR_COLOR
@@ -31,7 +33,8 @@ func _ready() -> void:
 	light.rotation_degrees = Vector3(-35, 150, 0)
 	light.light_color = Color("fff0d0")
 	light.light_energy = 1.05
-	light.shadow_enabled = true
+	light.shadow_enabled = ShadowQuality.resolved() != "off"
+	light.add_to_group("quality_preview_lights")
 	light.directional_shadow_max_distance = 10.0
 	viewport.add_child(light)
 	var fill: DirectionalLight3D = DirectionalLight3D.new()

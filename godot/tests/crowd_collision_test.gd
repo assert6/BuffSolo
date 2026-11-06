@@ -169,9 +169,13 @@ func _test_boss_and_skills() -> void:
 	battle._separate_units()
 	check(battle.hero_position.is_equal_approx(endpoint), "Post-dash troop correction cannot displace the accepted endpoint")
 	battle = arena("flash")
-	troop(battle, Vector2(4, 0), 1)
+	# Test an occupied destination at the current skill range. Keeping the hero
+	# at zero assumed a 4m blink; a 10m blink instead hits the distant outer tower.
+	var landing: Vector2 = Vector2(4, 0)
+	battle.hero_position = landing - Vector2.RIGHT * float(battle.effective_skill("mobility").range)
+	var occupant: Dictionary = troop(battle, landing, 1)
 	var preview: Vector2 = battle.preview_position(Vector2.RIGHT)
-	check(preview.x < 4.0 and battle.cast("mobility", Vector2.RIGHT), "Teleport still searches a clear occupied landing")
+	check(preview.x < landing.x and preview.distance_to(landing) >= 0.4 + float(occupant.radius) and battle.cast("mobility", Vector2.RIGHT), "Teleport shortens an occupied landing enough to clear both collision radii")
 	check(battle.hero_position.is_equal_approx(preview), "Teleport destination still matches the preview")
 	battle = arena("leap_strike")
 	troop(battle, Vector2(1.5, 0), 1)

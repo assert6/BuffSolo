@@ -30,20 +30,54 @@ var _effect_pools: Dictionary = {}
 var _spark_mesh: ImmediateMesh
 var _plague_ring_cache: Dictionary = {}
 var visual_style: String = "dark_epic"
+## Loading screens can build the same pools over several frames. Direct users
+## keep synchronous preparation so the first hit never loses its feedback.
+var defer_initial_warmup: bool = false
+var _prepared_hits: int = 0
+var _prepared_plague_pulses: int = 0
+var _preparing_resources: bool = false
 
 func _init() -> void:
 	_rng.seed = 83017
 
 func _ready() -> void:
-	# Build frequent hit feedback before combat, rather than once per victim on
-	# every area tick. Inactive groups stay hidden and do not enter advance().
+	if not defer_initial_warmup:
+		while not prepare_step(1000000, WARM_HITS + WARM_PLAGUE_PULSES):
+			pass
+
+func is_prepared() -> bool:
+	return _prepared_hits >= WARM_HITS and _prepared_plague_pulses >= WARM_PLAGUE_PULSES
+
+func preparation_progress() -> float:
+	return float(_prepared_hits + _prepared_plague_pulses) / float(WARM_HITS + WARM_PLAGUE_PULSES)
+
+func prepare_step(budget_usec: int = 1500, max_groups: int = 8) -> bool:
+	if is_prepared():
+		return true
+	# This API belongs to the loading phase. Never evict live effects if a caller
+	# accidentally tries to resume preparation after combat has begun.
+	if active_count() > 0:
+		return false
+	var started: int = Time.get_ticks_usec()
 	var random_state: int = _rng.state
-	for index: int in range(WARM_HITS):
-		_hit(Vector2.ZERO, Vector2.RIGHT, 90.0, true)
-	for index: int in range(WARM_PLAGUE_PULSES):
-		_plague_tick(Vector2.ZERO, 2.5)
-	clear()
+	_preparing_resources = true
+	for index: int in range(maxi(1, max_groups)):
+		if _prepared_hits < WARM_HITS:
+			_hit(Vector2.ZERO, Vector2.RIGHT, 90.0, true)
+			_prepared_hits += 1
+		elif _prepared_plague_pulses < WARM_PLAGUE_PULSES:
+			_plague_tick(Vector2.ZERO, 2.5)
+			_prepared_plague_pulses += 1
+		else:
+			break
+		# Each new group immediately joins its hidden pool; no visible warm-up
+		# particles or active effects survive a yield between loading frames.
+		_release_effect(_effects.pop_back())
+		if Time.get_ticks_usec() - started >= maxi(1, budget_usec):
+			break
+	_preparing_resources = false
 	_rng.state = random_state
+	return is_prepared()
 
 func active_count() -> int:
 	return _effects.size() + _damage_projectiles.size() + _damage_areas.size() + _buff_auras.size() + (1 if is_instance_valid(_aura) and _aura.visible else 0) + (1 if is_instance_valid(_return_marker) and _return_marker.visible else 0)
@@ -521,7 +555,7 @@ func _group(point: Vector2, duration: float, yaw: float = 0.0, spin: float = 0.0
 		_release_effect(_effects[0])
 		_effects.remove_at(0)
 	var effect: Dictionary
-	if not pool_key.is_empty() and _effect_pools.has(pool_key) and not _effect_pools[pool_key].is_empty():
+	if not _preparing_resources and not pool_key.is_empty() and _effect_pools.has(pool_key) and not _effect_pools[pool_key].is_empty():
 		effect = _effect_pools[pool_key].pop_back()
 	else:
 		var created: Node3D = Node3D.new()

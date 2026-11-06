@@ -15,6 +15,15 @@ var label: Label
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Engine.max_fps = 60
+	# Exercise the real lobby/loading flow without synthetic units or profiling.
+	if OS.has_feature("web") and str(JavaScriptBridge.eval("window.location.search", true)).contains("play=1"):
+		get_node("/root/AudioManager").muted = true
+		get_node("/root/AudioManager")._apply_volumes()
+		add_child(load("res://scenes/app/game.tscn").instantiate())
+		return
+	# Preserve the original shadow quality for like-for-like comparisons.
+	# Separate low-shadow cases measure the new mobile/Web default.
+	ShadowQuality.set_choice("high", false)
 	label = Label.new()
 	label.position = Vector2(12, 70)
 	label.add_theme_color_override("font_color", Color.YELLOW)
@@ -22,16 +31,39 @@ func _ready() -> void:
 	layer.layer = 100
 	add_child(layer)
 	layer.add_child(label)
+	var staged: bool = OS.has_feature("web") and str(JavaScriptBridge.eval("window.location.search", true)).contains("staged=1")
+	var loading: BattleLoading
+	if staged:
+		loading = BattleLoading.new()
+		add_child(loading)
+		await _wait_frames(2)
 	var setup_start := Time.get_ticks_usec()
-	app = load("res://scenes/app/app.tscn").instantiate()
+	if staged:
+		capture = true
+		previous = setup_start
+	var packed: PackedScene = load("res://scenes/app/app.tscn")
+	var resource_ms: float = float(Time.get_ticks_usec() - setup_start) / 1000.0
+	var instantiate_start: int = Time.get_ticks_usec()
+	app = packed.instantiate()
+	var instantiate_ms: float = float(Time.get_ticks_usec() - instantiate_start) / 1000.0
 	app.visual_style = "fresh_adventure"
+	app.staged_loading = staged
+	if staged:
+		app.loading_progress.connect(loading.update_progress)
+	var ready_start: int = Time.get_ticks_usec()
 	add_child(app)
+	var ready_first_slice_ms: float = float(Time.get_ticks_usec() - ready_start) / 1000.0
 	get_node("/root/AudioManager").muted = true
 	get_node("/root/AudioManager")._apply_volumes()
 	var setup_ms := float(Time.get_ticks_usec() - setup_start) / 1000.0
+	if staged:
+		if not app.is_prepared():
+			await app.preparation_finished
+		loading.queue_free()
 	# First frames include scene/shader warm-up, not network download time.
 	capture = true
-	previous = Time.get_ticks_usec()
+	if not staged:
+		previous = Time.get_ticks_usec()
 	await _wait_frames(60)
 	capture = false
 	var startup := Metrics.stats(frames)
@@ -39,23 +71,34 @@ func _ready() -> void:
 	var cases: Array = [
 		{"name":"baseline_35", "minions":32},
 		{"name":"shadows_off_35", "minions":32, "shadows":false},
+		{"name":"low_shadows_35", "minions":32, "shadow_quality":"low"},
 		{"name":"msaa_off_35", "minions":32, "msaa":false},
 		{"name":"half_3d_35", "minions":32, "scale":0.5},
 		{"name":"baseline_35_repeat", "minions":32},
 		{"name":"baseline_11", "minions":8},
 		{"name":"baseline_63", "minions":60},
 		{"name":"shadows_off_63", "minions":60, "shadows":false},
+		{"name":"low_shadows_63", "minions":60, "shadow_quality":"low"},
 		{"name":"half_3d_63", "minions":60, "scale":0.5},
 		{"name":"baseline_63_repeat", "minions":60},
 		{"name":"aim_35", "minions":32, "aim":true},
 		{"name":"baseline_35_final", "minions":32},
 	]
+	if staged:
+		cases.clear()
 	for config: Dictionary in cases:
 		await _scenario(config)
 	label.text = "Measuring CPU logic..."
 	await get_tree().process_frame
-	var logic: Dictionary = Logic.run()
+	var logic: Dictionary = {} if staged else Logic.run()
 	var result := {"engine":Engine.get_version_info().string, "platform":OS.get_name(), "debug_build":OS.is_debug_build(), "gpu":RenderingServer.get_video_adapter_name(), "processor":OS.get_processor_name(), "viewport":str(get_viewport().get_visible_rect().size), "fps_cap":60, "scene_setup_ms":setup_ms, "startup_first_60_frames_ms":startup, "render_scenarios":results, "logic":logic, "notes":"Synthetic crowd with normal health-bar maxima and attack=1 to avoid deaths, fixed hero/camera, no player skill casts except aim case; audio muted for consistency; 60-frame warmup + 180-frame sample per case. Frame times include browser scheduling/vsync. No GPU timestamp measurement; nested timing categories must not be summed. This diagnostic is not a shipping build."}
+	result["staged_startup"] = staged
+	result["startup_stages_ms"] = app.startup_timings.duplicate()
+	result["scene_resource_load_ms"] = resource_ms
+	result["scene_instantiate_ms"] = instantiate_ms
+	result["scene_ready_first_slice_ms"] = ready_first_slice_ms
+	if staged:
+		result.notes = "Staged startup only: frame intervals include scene construction/preparation and 60 frames after completion, excluding downloads; not directly comparable to the synchronous first-60-frame window."
 	var payload := JSON.stringify(result)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("fetch('/__benchmark_result',{method:'POST',headers:{'Content-Type':'application/json'},body:" + JSON.stringify(payload) + "}).catch(()=>{}); document.body.dataset.benchmarkDone='true';", true)
@@ -97,6 +140,7 @@ func _scenario(config: Dictionary) -> void:
 	get_viewport().scaling_3d_scale = float(config.get("scale", 1.0))
 	for light: Node in app.map_view.find_children("*", "DirectionalLight3D", true, false):
 		if light.name != "FreshSkyFill":
+			ShadowQuality.apply(light, str(config.get("shadow_quality", "high")))
 			light.shadow_enabled = bool(config.get("shadows", true))
 	app._update_battle()
 	label.text = "Performance: " + str(config.name)

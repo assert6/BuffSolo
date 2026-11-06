@@ -12,6 +12,8 @@ python3 tools/performance/build_probe.py --serve
 
 等导出完成后，在浏览器打开 `http://127.0.0.1:8092/`，让标签页保持前台可见，等待页面显示完成。终端应显示 `Saved build/performance/web-result.json`；确认该文件已更新后再结束服务。重复测量会覆盖这个文件，需要保留的轮次先另存为 `web-result-01.json` 等名称。只重新启动已有诊断包的服务可用 `--serve-only`，结束服务按 Ctrl+C。
 
+测量分阶段加载时，打开 `http://127.0.0.1:8092/?staged=1`。这个模式只记录启动和准备完成后的 60 帧，**不运行战斗场景 A/B 或纯逻辑基准**；结果仍写入 `web-result.json`，因此需要另存，避免覆盖战斗数据。本轮已分别保存为 `web-optimized-01.json` 和 `web-startup-optimized.json`。
+
 当前服务只绑定本机回环地址，手机不能直接访问这个地址。这条命令用于桌面复现；安卓真机测量还需要另外提供手机可访问的服务和结果回传路径。
 
 诊断工程位于 `build/performance/source`，Web 文件位于 `build/performance/web`。只有该副本禁用失焦暂停、注入计时，并改为清新冒险风 release 配置；正式代码与正常游戏的失焦行为保持原样。画布 backing 固定为 1280×720，避免浏览器窗口和 DPR 改变 A/B 的像素数；3D 半分辨率组使用 0.5 的渲染比例。音频只在运行时静音，不改音频素材或保存用户音量设置。
@@ -42,7 +44,7 @@ python3 tools/performance/build_probe.py --serve
 
 ### 第二轮 Web 数据与高压 A/B
 
-同一桌面环境和诊断配置，来自 `build/performance/web-result-02.json`（也保存在 `web-result.json`）。所有场景及纯逻辑 fixture 的 `fixture_valid` 均为 `true`。
+同一桌面环境和诊断配置，来自 `build/performance/web-result-02.json`。所有场景及纯逻辑 fixture 的 `fixture_valid` 均为 `true`。`web-result.json` 是服务的滚动输出，不再代表固定的历史轮次。
 
 | 场景 | 帧时间 p50 / p95（ms） | Draw calls p50 | step 每次 p50（ms） |
 | --- | ---: | ---: | ---: |
@@ -63,9 +65,9 @@ python3 tools/performance/build_probe.py --serve
 
 第二轮独立纯逻辑计时：11/35/63 单位的 step p50 为 0.2/1.8/5.7 ms，p95 为 0.3/1.9/6.1 ms。63 单位的分离 p50 为 3.3 ms、全单位选敌 1.8 ms、无事件快照 0.1 ms；这些独立指标不相加，也不能直接视为场景中 step 的精确占比。
 
-## 优先优化候选
+## 初测优先级（历史记录）
 
-下表是测量后的实施顺序建议，尚未实现优化。预期效果描述的是值得验证的方向，除已测的画质 A/B 外，没有承诺具体帧率提升。
+下表保留第一次测量后的实施顺序与当时判断。前四项随后已实施并复测，具体结果见下一节；其余项尚未实施。预期效果是当时值得验证的方向，不是收益承诺。
 
 | 优先级 | 候选 | 难度 | 预期效果与证据 |
 | --- | --- | --- | --- |
@@ -76,6 +78,77 @@ python3 tools/performance/build_probe.py --serve
 | P2 | 提供分辨率与目标帧率档位 | 低中 | 桌面 63 单位半分辨率收益很小；安卓像素负载与热后的表现尚未测。较低帧率可能降低持续负载，但流畅度取舍要真机验证。 |
 | P3 | 复用瞄准图形、按需刷新快照和 HUD | 低中 | 当前收益预计较低；瞄准更新约 0.2 ms，63 单位纯逻辑无事件快照约 0.1 ms。先处理更大的已测开销。 |
 | P3 | 多线程结算/渲染架构改造 | 高 | 尚无并行 A/B 证据；涉及数据同步和 Web 运行条件，不作为本轮首选。 |
+
+## 前四项实施与复测
+
+本轮修改了正式客户端的结算、阴影配置、模型导入和加载流程；性能探针仍只在独立副本中注入计时。没有启用多线程，也没有修改职业属性、技能距离或战斗平衡。
+
+| 已实施项目 | 实现与边界 | 主要文件 |
+| --- | --- | --- |
+| 空间查询和建筑缓存 | 单位更新、碰撞分离各阶段建立 1 米网格；移动、生成即时更新，阶段结束后不再复用旧索引。局部无法确定最近敌人时回退完整敌方列表；少于 24 单位跳过建网格。建筑、ID 和敌方列表同时缓存。保留目标等距顺序、内塔保护、英雄/Boss 碰撞和连续推开顺序。 | `godot/scripts/combat/pve_battle.gd`、`godot/scripts/combat/battle_spatial_index.gd` |
+| 阴影档位 | 首页设置依次切换“自动 / 精细 / 轻量 / 关闭”并保存选择。自动在 Web、Android、iOS 使用轻量：单次阴影投影、32 米距离；精细保留原四级联、65 米距离。探针基线明确强制精细，轻量另设对照组。 | `godot/scripts/app/shadow_quality.gd`、`godot/scripts/ui/home_lobby.gd`、`godot/scripts/presentation/lane_map.gd` |
+| KayKit 骨骼网格合并 | 导入时按兼容材质合并身体部件，保留几何、蒙皮、动画和刚性附件；重新生成合并后的 LOD。实用小兵实例的总 surface 数，近战由 10 降至 3、远程由 11 降至 5。原始 GLB 保留。 | `godot/tools/import/merge_kaykit_skinned.gd`、`godot/tools/import/kaykit_mesh_merger.gd`，以及 `godot/assets/characters/kaykit_skeletons/Skeleton_{Minion,Rogue,Warrior}.glb.import` |
+| 去重构建和分阶段准备 | 删除地图重复构建；相同风格/职业不再重建英雄；GameShell 在进入场景前设置清新冒险风及职业。准备期间显示加载界面并阻止输入与结算，分帧建立完整的 64 组命中特效和 4 组瘟疫脉冲池，准备完成才开放战斗。 | `godot/scripts/app/game_shell.gd`、`godot/scripts/app/training_app.gd`、`godot/scripts/presentation/lane_map.gd`、`godot/scripts/presentation/battle_view.gd`、`godot/scripts/presentation/combat_vfx.gd`、`godot/scripts/ui/battle_loading.gd` |
+
+### 战斗场景结果
+
+优化后数据来自 `build/performance/web-optimized-01.json`，全部场景及纯逻辑 fixture 有效。环境仍是 Apple M4 桌面 Chromium 内嵌浏览器、Godot 4.7.2 Web release、1280×720、60 FPS 上限。下表的“优化前”引用历史第二轮 `web-result-02.json`；双方都使用**精细阴影**，没有把降低阴影档位混入基线改善。
+
+| 相同画质基线 | 帧时间 p50：前 → 后（ms） | 帧时间 p95：前 → 后（ms） | Draw calls p50：前 → 后 | step 每次 p50：前 → 后（ms） |
+| --- | ---: | ---: | ---: | ---: |
+| 11 单位 | 16.7 → 16.7 | 17.4 → 18.1 | 623 → 467 | 0.3 → 0.3 |
+| 35 单位 | 20.1 → 16.7 | 23.8 → 18.7 | 1542 → 907 | 1.9 → 1.2 |
+| 63 单位 | 31.5 → 16.8 | 37.9 → 18.5 | 2552 → 1407 | 5.6 → 2.7 |
+
+优化后的 63 单位重复基线为 p50 16.7 ms、p95 18.8 ms、1409 次绘制调用。35 单位重复基线 p50 为 16.6 ms。相同阴影配置下，高压场景的 CPU step 与绘制调用均降低，测得的帧时间接近 60 FPS 上限；但这仍是**跨轮的组合改动对照**，受环境差异影响，不能拆成各项独立收益，也不能承诺安卓手机得到相同帧率。
+
+同一优化后轮次，63 单位切换轻量阴影时为 p50 16.7 ms、p95 18.5 ms、1045 次绘制调用；关闭阴影为 p50 16.6 ms、p95 18.7 ms、684 次绘制调用。达到帧率上限后，较少绘制调用不一定再反映为 FPS 增加；手机持续负载与发热表现仍需真机复测。
+
+该轮纯逻辑基准 11/35/63 单位 step p50 为 0.2/1.1/2.7 ms，p95 为 0.3/1.3/2.9 ms；63 单位独立碰撞分离 p50 为 0.5 ms。现有 `target_scan_all` 单独调用 `_unit_target()`，没有进入阶段内索引作用域，因而**不能用它判断实际 step 内寻敌索引的收益**。阶段外查询有意实时读取公开状态，以兼容技能、调试与测试对字典的修改。
+
+### 启动结果与剩余长帧
+
+`build/performance/web-startup-optimized.json` 来自 `?staged=1` 专用模式。它从场景资源加载开始采集，覆盖分阶段准备及准备完成后的 60 帧，不含网络下载。历史同步探针只采集初始化完成后的首批帧，两者窗口不同，**不能直接比较最大帧并计算加载优化比例**。该模式复用了 `startup_first_60_frames_ms` 字段名，本轮实际有 73 个帧间隔。
+
+| 启动指标 | 实测（ms） | 口径 |
+| --- | ---: | --- |
+| 场景资源加载 `scene_resource_load_ms` | 411.7 | 资源加载调用耗时，不是网络下载 |
+| 节点实例化 `scene_instantiate_ms` | 0.5 | `PackedScene.instantiate()` 调用 |
+| `_ready` 首片 `scene_ready_first_slice_ms` | 17.5 | 加入场景树至第一次主动让出执行 |
+| 数据与表现对象 `data_and_views_ms` | 2.0 | 内部准备阶段，已包含于加载流程 |
+| HUD 设置 `hud_setup_ms` | 11.2 | 内部准备阶段 |
+| 地图与首批单位 `map_and_first_units_ms` | 35.5 | 内部准备阶段 |
+| 准备总墙钟时间 `total_wall_ms` | 1291.8 | 包含分帧等待、调度和预热，不是纯 CPU 时间 |
+| 整个加载采样窗口最大帧间隔 | 744.8 | p95 63.8 ms，窗口包括准备完成后的 60 帧 |
+
+这些阶段计时存在包含关系，不能相加解释为总 CPU 工作量。分帧准备已建立明确的加载边界，但仍有长帧，**首次进入卡顿尚未根治**。资源加载和后续长帧需要继续细分定位，现有数据不能把剩余停顿全部归因于着色器编译。标准战斗探针的同步启动窗口仍记录到 898.9 ms 峰值，不能用战斗稳定后的流畅度替代首次进入体验。
+
+### 回归验证与复现入口
+
+本轮以下检查均通过。统一命令格式为：
+
+```bash
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot \
+  --script res://tests/battle_spatial_test.gd
+```
+
+替换 `--script` 后的路径即可运行表内对应检查。不要在渲染测量的同时运行这些测试。
+
+| 脚本 | 结果 / 覆盖 |
+| --- | --- |
+| `godot/tests/battle_spatial_test.gd` | 75 项通过；对照 `godot/tests/support/brute_force_battle.gd`，检查最近目标、等距顺序、建筑保护、跨格移动、死亡、生成和连续碰撞 |
+| `godot/tests/crowd_collision_test.gd` | 40 项通过；闪现占位落点的旧 4 米假设已改为按当前有效技能距离设置起点，并保留明确的碰撞间距检查 |
+| `godot/tests/combat_test.gd` | 128 项通过 |
+| `godot/tests/damage_skills_test.gd` | 83 项通过 |
+| `godot/tests/combat_vfx_pool_test.gd` | 62 项通过；分片准备仍生成完整池并保留首次命中反馈 |
+| `godot/tests/startup_preparation_test.gd` | 18 项通过；加载期间封输入、结算不推进、取消准备、重复进入和回首页 |
+| `godot/tests/test_runner.gd` | 45 项通过 |
+| `godot/tests/kaykit_mesh_batch_test.gd` | 0 失败；原始 GLB 与合并结果的几何、UV、材质、蒙皮、动画轨道及姿态、LOD 和真实导入产物检查 |
+| `godot/tests/shadow_quality_test.gd` | 0 失败；阴影档位选择与配置 |
+| `godot/tests/battle_integration_test.gd`、`godot/tests/screen_shake_test.gd` | 0 失败，包含测试结束时音频引用的退出清理 |
+| `godot/tests/game_audio_test.gd` | 通过；音频测试及退出清理正常 |
+
+测量入口为 `tools/performance/build_probe.py`，场景与启动探针为 `tools/performance/scene_probe.gd`，统计辅助为 `tools/performance/metrics.gd`。纯 CPU 基准和运行入口分别为 `tools/performance/logic_benchmark.gd`、`tools/performance/run_logic_benchmark.gd`。这些改动未部署到线上；安卓 Chrome 的首次进入及持续运行温度变化仍是后续真机验证项。
 
 ## 纯 CPU 结算基准
 
@@ -91,7 +164,7 @@ python3 tools/performance/build_probe.py --serve
 
 计时使用 `Time.get_ticks_usec()`，单位为毫秒。p50 是样本中位数；p95 是 95% 样本不超过的耗时，不是最大耗时。fixture 构造、事件输入准备不计时；step 生成事件，但事件清空在 step 计时之外。短调用会受计时器分辨率、调度和 CPU 频率影响。
 
-2026-11-05 本机结果：Apple M4、Godot 4.7.2、macOS headless 编辑器运行时，`debug_build=true`。数据来自 `build/performance/native-logic.json`。
+2026-11-05 优化前本机基线：Apple M4、Godot 4.7.2、macOS headless 编辑器运行时，`debug_build=true`。数据来自 `build/performance/native-logic.json`，此处保留为历史记录。
 
 | 总单位数 | step p50 / p95（ms） | 快照无事件 p50 | 全单位选敌 p50 | 单位分离 p50 |
 | ---: | ---: | ---: | ---: | ---: |

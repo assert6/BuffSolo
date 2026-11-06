@@ -12,6 +12,13 @@ func _run() -> void:
 	_test_movement()
 	await _test_interface_and_input()
 	await _test_lobby_flow()
+	# Let the audio thread release the lobby/battle decoders before SceneTree
+	# exits. Quitting immediately can report live MP3/Ogg playback resources.
+	var audio: Node = root.get_node_or_null("AudioManager")
+	if audio != null:
+		audio.queue_free()
+		await process_frame
+		await create_timer(0.1).timeout
 	print("\n原型检查：%d 项，失败 %d 项" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -159,11 +166,14 @@ func _test_lobby_flow() -> void:
 	_check(home.presentation.viewport.render_target_update_mode != SubViewport.UPDATE_ALWAYS, "静态模式不持续刷新 3D 视口")
 	home.enter_training()
 	home.enter_training()
-	await process_frame
-	await process_frame
-	_check(shell.screen is TrainingApp and shell.get_child_count() == 1, "重复点击只创建一个训练场")
+	await _wait_for_training(shell)
+	_check(shell.screen is TrainingApp and (shell.screen as TrainingApp).is_prepared() and shell.get_child_count() == 1, "重复点击只创建一个准备完成的训练场")
 	_check(not is_instance_valid(home), "进入训练场后释放主界面")
 	var training: TrainingApp = shell.screen as TrainingApp
+	if training == null or not training.is_prepared():
+		shell.queue_free()
+		await process_frame
+		return
 	training.hud.toggle_pause()
 	_check(paused, "训练场暂停后可返回主界面")
 	var back: Button = training.hud.find_child("ReturnHomeButton", true, false) as Button
@@ -176,14 +186,11 @@ func _test_lobby_flow() -> void:
 	(shell.screen as HomeLobby).enter_training()
 	_check(shell.screen is HomeLobby, "开启动效时先播放出发动作")
 	await create_timer(0.8).timeout
-	# 大厅开启动效时有离场过渡，等待实际完成而不是假定两帧完成。
-	for attempt: int in range(30):
-		if shell.screen is TrainingApp:
-			break
-		await create_timer(0.05).timeout
+	# 大厅离场与训练场分帧准备都完成后，才检查可操作状态。
+	await _wait_for_training(shell)
 	training = shell.screen as TrainingApp
-	if training == null:
-		_check(false, "大厅离场过渡应在 1.5 秒内进入训练场")
+	if training == null or not training.is_prepared():
+		_check(false, "大厅离场与训练场准备应在限定帧数内完成")
 		shell.queue_free()
 		await process_frame
 		return
@@ -191,6 +198,13 @@ func _test_lobby_flow() -> void:
 	_check(training.movement.position == training.lane_definition.spawn and training.hud.joystick.enabled, "再次进入训练场从出生点正常开始")
 	shell.queue_free()
 	await process_frame
+
+
+func _wait_for_training(shell: GameShell) -> void:
+	for attempt: int in range(360):
+		if shell.screen is TrainingApp and (shell.screen as TrainingApp).is_prepared() and not shell._switching:
+			return
+		await process_frame
 
 
 func _drag(joystick: SoloJoystick, index: int, point: Vector2) -> void:

@@ -2,6 +2,8 @@ class_name TrainingApp
 extends Node
 
 signal home_requested
+signal loading_progress(fraction: float, message: String)
+signal preparation_finished
 
 @export var prototype_settings: PrototypeSettings
 @export var lane_definition: LaneDefinition
@@ -41,9 +43,13 @@ var _material_button: Button
 var skill_preview: SkillPreviewSession = SkillPreviewSession.new()
 var skill_preview_panel: SkillPreviewPanel
 var _preview_button: Button
+var staged_loading: bool = false
+var _prepared: bool = false
+var startup_timings: Dictionary = {}
 
 
 func _ready() -> void:
+	var started: int = Time.get_ticks_usec()
 	BuildConfig.debug_log("BuffSolo build: " + BuildConfig.MODE)
 	_register_input_actions()
 	runtime_settings = prototype_settings.duplicate(true) as PrototypeSettings
@@ -61,10 +67,19 @@ func _ready() -> void:
 		progress = ClimbProgress.new()
 	battle_view = BattleView.new()
 	battle_view.visual_style = visual_style
+	battle_view.defer_vfx_warmup = staged_loading
 	world.add_child(battle_view)
-	map_view.build(lane_definition, visual_style, material_test_enabled)
-	hero.set_style(visual_style)
-	hero.set_profession(profession_id)
+	# Hero children become ready before this node. Rebuild only when needed,
+	# and apply both choices together instead of building two extra models.
+	if hero.style_id != visual_style or hero.profession_id != profession_id:
+		hero.profession_id = profession_id
+		hero.set_style(visual_style)
+	startup_timings["data_and_views_ms"] = float(Time.get_ticks_usec() - started) / 1000.0
+	if staged_loading:
+		loading_progress.emit(0.25, "准备战场…")
+		get_tree().paused = true
+		await get_tree().process_frame
+	var hud_started: int = Time.get_ticks_usec()
 	hud.setup(runtime_settings)
 	hud.parameter_changed.connect(_on_parameter_changed)
 	hud.reset_requested.connect(reset_training)
@@ -83,11 +98,36 @@ func _ready() -> void:
 	_build_skill_preview()
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = runtime_settings.camera_fov_degrees
+	startup_timings["hud_setup_ms"] = float(Time.get_ticks_usec() - hud_started) / 1000.0
+	if staged_loading:
+		loading_progress.emit(0.45, "布置秘境…")
+		await get_tree().process_frame
+	var scene_started: int = Time.get_ticks_usec()
 	reset_training()
 	_update_camera_pose()
+	startup_timings["map_and_first_units_ms"] = float(Time.get_ticks_usec() - scene_started) / 1000.0
 	if OS.has_feature("web"):
 		get_viewport().size_changed.connect(_on_web_viewport_changed)
 		_on_web_viewport_changed()
+	if staged_loading:
+		# No simulation or input until all pools exist; the opaque loading screen
+		# stays above the actual scene while its first render work is submitted.
+		while not battle_view.vfx.is_prepared():
+			battle_view.vfx.prepare_step()
+			loading_progress.emit(0.55 + 0.35 * battle_view.vfx.preparation_progress(), "准备招式…")
+			await get_tree().process_frame
+		loading_progress.emit(0.95, "即将出发…")
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_prepared = true
+	startup_timings["total_wall_ms"] = float(Time.get_ticks_usec() - started) / 1000.0
+	_sync_pause()
+	loading_progress.emit(1.0, "准备完成")
+	preparation_finished.emit()
+
+
+func is_prepared() -> bool:
+	return _prepared
 
 
 func _build_style_switch() -> void:
@@ -144,7 +184,7 @@ func set_visual_style(value: String) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if movement == null or get_tree().paused:
+	if not _prepared or movement == null or get_tree().paused:
 		return
 	if skill_preview.active:
 		skill_preview.advance(delta)
@@ -260,7 +300,7 @@ func _screen_skill_direction(slot: String, screen_direction: Vector2) -> Vector2
 
 func _on_attack_changed(held: bool) -> void:
 	_attack_held = false
-	if not held or battle == null or not _focused or get_tree().paused or hud.is_modal_open():
+	if not _prepared or not held or battle == null or not _focused or get_tree().paused or hud.is_modal_open():
 		return
 	_attack_held = true
 	# Accept a tap on its press edge, even when press and release share one physics frame.
@@ -270,7 +310,7 @@ func _on_attack_changed(held: bool) -> void:
 
 
 func _cast_skill(slot: String, screen_direction: Vector2) -> void:
-	if battle == null or not _focused or get_tree().paused or hud.is_modal_open():
+	if not _prepared or battle == null or not _focused or get_tree().paused or hud.is_modal_open():
 		return
 	var direction: Vector2 = _screen_skill_direction(slot, screen_direction)
 	if battle.cast(slot, direction):
@@ -300,7 +340,7 @@ func _next_floor() -> void:
 
 
 func _process(delta: float) -> void:
-	if movement == null:
+	if not _prepared or movement == null:
 		return
 	# A result pauses gameplay immediately; finish only death visuals behind its overlay.
 	if get_tree().paused and _result_shown and _focused and hud._battle_modal_kind == "result":
@@ -327,7 +367,7 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if movement == null:
+	if not _prepared or movement == null:
 		return
 	if BuildConfig.DEBUG_TOOLS_ENABLED and event is InputEventKey and (event.physical_keycode == KEY_F6 or event.keycode == KEY_F6) and event.pressed and not event.echo:
 		_toggle_skill_preview()
@@ -530,7 +570,7 @@ func _on_modal_changed(_open: bool) -> void:
 
 
 func _sync_pause() -> void:
-	var paused: bool = not _focused or _web_portrait or hud.is_modal_open()
+	var paused: bool = not _prepared or not _focused or _web_portrait or hud.is_modal_open()
 	hud.set_combat_input_enabled(not paused)
 	_audio.set_focused(_focused)
 	_audio.set_battle_paused(_web_portrait or hud.is_modal_open())

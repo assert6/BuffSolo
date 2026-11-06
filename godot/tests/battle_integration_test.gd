@@ -84,5 +84,11 @@ func _run() -> void:
 	app.queue_free()
 	await process_frame
 	check(not paused, "leaving battle releases pause")
+	# Let the final scene-exit crossfade and mixer retire playback references.
+	var audio: Node = root.get_node_or_null("AudioManager")
+	if audio != null:
+		audio.stop_effects()
+		audio.set_context("")
+		await create_timer(0.7).timeout
 	print("Battle integration failures: ", failures)
 	quit(1 if failures else 0)

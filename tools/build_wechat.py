@@ -108,10 +108,29 @@ def optimize_wechat_resources(source, ffmpeg):
     for model in ("Skeleton_Minion", "Skeleton_Rogue", "Skeleton_Warrior"):
         path = source / "assets/characters/kaykit_skeletons" / f"{model}.glb.import"
         text = path.read_text()
-        if 'import_script/path=""' not in text:
-            raise RuntimeError(f"{model} 已有导入脚本，请先合并微信动画筛选。")
-        path.write_text(set_import_parameter(text, "import_script/path",
-                                            '"res://wechat_build/trim_skeleton_animations.gd"'))
+        match = re.search(r'(?m)^import_script/path=(".*")$', text)
+        if not match:
+            raise RuntimeError(f"{model} 缺少有效的导入脚本配置。")
+        original_script = json.loads(match.group(1))
+        script_path = "res://wechat_build/trim_skeleton_animations.gd"
+        if original_script:
+            if not original_script.startswith("res://") or not (source / original_script[6:]).is_file():
+                raise RuntimeError(f"{model} 的原导入脚本不存在：{original_script}")
+            # Inherit the original hook so its source-file/import context is
+            # preserved. Apply WeChat trimming only after its geometry changes.
+            wrapper = importer.with_name(f"{model}_post_import.gd")
+            wrapper.write_text(
+                '@tool\n'
+                f'extends {json.dumps(original_script, ensure_ascii=False)}\n'
+                'const WeChatAnimations = preload("res://wechat_build/trim_skeleton_animations.gd")\n\n'
+                'func _post_import(scene: Node) -> Object:\n'
+                '\tvar imported: Object = super._post_import(scene)\n'
+                '\tif not imported is Node:\n'
+                '\t\tpush_error("原模型导入脚本未返回有效场景，无法执行微信动画裁剪。")\n'
+                '\t\treturn null\n'
+                '\treturn WeChatAnimations.trim(imported as Node)\n')
+            script_path = f"res://wechat_build/{wrapper.name}"
+        path.write_text(set_import_parameter(text, "import_script/path", json.dumps(script_path)))
     for filename, codec in (("lobby.mp3", "libmp3lame"), ("battle.ogg", "libvorbis")):
         path = source / "assets/audio/music" / filename
         compressed = path.with_name("wechat-" + filename)
@@ -205,12 +224,15 @@ def main():
         shutil.copytree(ROOT / "godot", source, ignore=source_ignores)
         texture_count = optimize_wechat_resources(source, ffmpeg)
         print(f"微信资源优化：{texture_count} 张纹理、骷髅动画和两首背景音乐（仅修改构建副本）", flush=True)
+        project_file = source / "project.godot"
+        project_file.write_text(project_file.read_text().replace(
+            "[application]", "[application]\n\nconfig/wechat_minigame=true", 1))
         # The shared editor preset includes the dark material manifest. Only
         # the isolated WeChat preset should omit that editor-only include.
         preset = source / "export_presets.cfg"
         preset.write_text(preset.read_text().replace(
             ",assets/styles/dark_epic/material_test/material_pack.json", "").replace(
-            'exclude_filter="', 'exclude_filter="wechat_build/*,'))
+            'exclude_filter="', 'exclude_filter="wechat_build/*,tools/import/*,'))
         build_config = source / "scripts/app/build_config.gd"
         build_config.write_text(
             'class_name BuildConfig\nextends RefCounted\n\n'
@@ -256,7 +278,7 @@ def main():
         run([godot, "--headless", "--path", stage, "--main-pack", pack, "--quit-after", "5"])
         print("检查构建模式、清新冒险资源与调试入口…", flush=True)
         print(run([godot, "--headless", "--path", stage, "--main-pack", pack,
-                   "--script", ROOT / "tools/verify_wechat_pack.gd", "--", args.mode]).strip())
+                   "--script", ROOT / "tools/verify_wechat_pack.gd", "--", args.mode, "--wechat-optimized"]).strip())
         (stage / "engine" / "game.js").write_text(
             "import './godot-sdk'\nimport './godot'\nGODOTSDK.startGame('/engine/godot', '/engine/buffsolo.bin')\n")
         (stage / "glx-config.js").write_text(
@@ -276,6 +298,8 @@ def main():
                     "template_kernel": "4.7.2-rc (upstream)", "pack_sha256": hashlib.sha256(pack.read_bytes()).hexdigest(),
                     "runtime_verified": False, "rendering": "wxglx" if args.wxglx else "webgl2"}
         manifest.update(resource_profile=RESOURCE_PROFILE, optimized_textures=texture_count,
+                        graphics_profile="mobile-quality-v1", default_graphics_quality="smooth",
+                        graphics_checks_passed=True,
                         big_package_size_support=True, device_runtime_verified=False,
                         package_budget_bytes=TOTAL_PACKAGE_LIMIT,
                         music_bitrate_kbps=64, music_sample_rate_hz=32000)

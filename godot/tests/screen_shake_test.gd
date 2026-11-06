@@ -65,5 +65,11 @@ func _run() -> void:
 	check(app.camera.h_offset == 0 and app.camera.v_offset == 0, "retry starts with a stable camera")
 	app.queue_free()
 	await process_frame
+	# Let the final scene-exit crossfade and mixer retire playback references.
+	var audio: Node = root.get_node_or_null("AudioManager")
+	if audio != null:
+		audio.stop_effects()
+		audio.set_context("")
+		await create_timer(0.7).timeout
 	print("Screen shake failures: ", failures)
 	quit(1 if failures else 0)

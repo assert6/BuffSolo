@@ -27,6 +27,10 @@ def run(*arguments: str) -> None:
 if __name__ == "__main__":
     try:
         run("--editor", "--import", "--log-file", "/tmp/buffsolo-import.log")
+        run("--script", "res://tests/graphics_quality_test.gd", "--log-file", "/tmp/buffsolo-graphics-quality-tests.log")
+        run("--script", "res://tests/graphics_runtime_test.gd", "--log-file", "/tmp/buffsolo-graphics-runtime-tests.log")
+        run("--script", "res://tests/shadow_quality_test.gd", "--log-file", "/tmp/buffsolo-shadow-quality-tests.log")
+        run("--script", "res://tests/kaykit_mesh_batch_test.gd", "--log-file", "/tmp/buffsolo-mesh-batch-tests.log")
         run("--script", "res://tests/screen_shake_test.gd", "--log-file", "/tmp/buffsolo-screen-shake-tests.log")
         run("--script", "res://tests/hero_combat_test.gd", "--log-file", "/tmp/buffsolo-hero-combat-tests.log")
         run("--script", "res://tests/death_presentation_test.gd", "--log-file", "/tmp/buffsolo-death-tests.log")

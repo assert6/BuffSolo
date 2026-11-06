@@ -21,6 +21,10 @@
 
 安卓手机测试：运行 `python3 tools/build_android.py`，生成 `build/android/buffsolo-debug.apk`。脚本使用 Godot 4.7.2 的 Android 模板和本机 Java/Android SDK，仅打包清新冒险风、保留调试入口，原素材与编辑器配置不变。将 APK 传到安卓手机，允许该来源安装应用后打开即可；当前导出面向 ARM64 手机。Android APK 导出不经过微信工具。
 
+测试 Release 性能：运行 `python3 tools/build_android.py --mode release --test-signing`，生成 `build/android/buffsolo-release-test.apk`。使用真正的 Release 引擎模板，关闭游戏调试入口与详细日志；签名复用本机 Godot 测试证书，供手机安装测试。
+
+正式签名 APK：设置 `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`（证书绝对路径）、`GODOT_ANDROID_KEYSTORE_RELEASE_USER`（密钥别名）、`GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD`（密码）后，运行 `python3 tools/build_android.py --mode release`，生成 `build/android/buffsolo-release.apk`。证书和密码不写入仓库；证书创建及密码要求见 [Godot Android 导出文档](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html#exporting-for-google-play-store)。`--test-signing` 仅用于测试，不用于商店发布；切换签名证书后不能直接覆盖此前不同签名的同包名安装。
+
 Web 导出（需 Godot 4.7.2 及匹配的 Web 导出模板）：
 
 ```bash
