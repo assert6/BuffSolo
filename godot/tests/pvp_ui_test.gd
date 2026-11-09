@@ -35,6 +35,9 @@ func _run() -> void:
 	match_panel.code_input.text_changed.emit(match_panel.code_input.text)
 	_check(match_panel.code_input.text == "0012", "Code filtering keeps four ASCII digits and leading zeroes")
 	_check(not match_panel.join_button.disabled, "Four digits enable join")
+	match_panel.code_input.text = "１２３４"
+	match_panel.code_input.text_changed.emit(match_panel.code_input.text)
+	_check(match_panel.code_input.text == "1234", "Code filtering normalizes full-width digits from mobile input methods")
 	match_panel.code_input.text = "0000"
 	match_panel.code_input.text_changed.emit("0000")
 	match_panel.code_input.text_submitted.emit("0000")

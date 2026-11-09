@@ -93,6 +93,8 @@ def main():
         # adding external assets that would be missed by the Pages publisher.
         html_path = stage / "index.html"
         html = html_path.read_text()
+        if '"experimentalVK":true' not in html:
+            raise RuntimeError("Web 导出未启用手机虚拟键盘，房间号等输入框将无法可靠接收软键盘输入。")
         if html.count("</body>") != 1:
             raise RuntimeError("Web HTML 模板结构变化，无法加入横屏入口。")
         landscape = (ROOT / "tools/web/landscape.html").read_text()

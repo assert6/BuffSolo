@@ -8,6 +8,7 @@ signal cancel_requested
 const GOLD: Color = Color("f4d080")
 const INK: Color = Color("fff0c1")
 const MUTED: Color = Color("b9cbb2")
+const FULLWIDTH_DIGITS: String = "０１２３４５６７８９"
 
 var code_input: LineEdit
 var join_button: Button
@@ -122,6 +123,10 @@ func _on_text_changed(value: String) -> void:
 	for character: String in value:
 		if character >= "0" and character <= "9" and digits.length() < 4:
 			digits += character
+		elif digits.length() < 4:
+			var fullwidth_index: int = FULLWIDTH_DIGITS.find(character)
+			if fullwidth_index >= 0:
+				digits += str(fullwidth_index)
 	if value != digits:
 		_filtering = true
 		code_input.text = digits
