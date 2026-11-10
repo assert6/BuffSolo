@@ -42,6 +42,8 @@ var _keyboard_attack: bool = false
 var _combat_enabled: bool = true
 var _external_input_enabled: bool = true
 var _keyboard_skills: Dictionary = {}
+# Signal callback context only: button drags keep their screen-vector contract.
+var skill_input_uses_mouse: bool = false
 var _health_slider: HSlider
 var _health_debug_value: Label
 var _max_health_slider: HSlider
@@ -332,8 +334,8 @@ func _add_skill(parent: Control, point: Vector2, dimensions: Vector2, title: Str
 	if skill.hold_action:
 		skill.held_changed.connect(func(held: bool) -> void: attack_changed.emit(held))
 	else:
-		skill.released.connect(func(direction: Vector2) -> void: skill_requested.emit(slot, direction))
-		skill.aiming.connect(func(direction: Vector2, active: bool) -> void: skill_aimed.emit(slot, direction, active))
+		skill.released.connect(func(direction: Vector2) -> void: _emit_skill_request(slot, direction))
+		skill.aiming.connect(func(direction: Vector2, active: bool) -> void: _emit_skill_aim(slot, direction, active))
 
 
 func _place(control: Control, anchor: Vector2, point: Vector2, dimensions: Vector2) -> void:
@@ -427,11 +429,26 @@ func _style(fill: Color, border: Color, radius: int, padding: int) -> StyleBoxFl
 func clear_combat_input() -> void:
 	_keyboard_attack = false
 	for slot: String in _keyboard_skills.values():
-		skill_aimed.emit(slot, Vector2.ZERO, false)
+		_emit_skill_aim(slot, Vector2.ZERO, false)
 	_keyboard_skills.clear()
+	skill_input_uses_mouse = false
 	attack_changed.emit(false)
 	for button: BattleSkillButton in _skill_buttons.values():
 		button.cancel()
+
+
+func _emit_skill_aim(slot: String, direction: Vector2, active: bool, mouse_aim: bool = false) -> void:
+	var previous: bool = skill_input_uses_mouse
+	skill_input_uses_mouse = mouse_aim
+	skill_aimed.emit(slot, direction, active)
+	skill_input_uses_mouse = previous
+
+
+func _emit_skill_request(slot: String, direction: Vector2, mouse_aim: bool = false) -> void:
+	var previous: bool = skill_input_uses_mouse
+	skill_input_uses_mouse = mouse_aim
+	skill_requested.emit(slot, direction)
+	skill_input_uses_mouse = previous
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -447,11 +464,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			var slot: String = slots[event.physical_keycode]
 			if event.pressed:
 				_keyboard_skills[event.physical_keycode] = slot
-				skill_aimed.emit(slot, Vector2.ZERO, true)
+				_emit_skill_aim(slot, Vector2.ZERO, true, true)
 			elif _keyboard_skills.has(event.physical_keycode):
 				_keyboard_skills.erase(event.physical_keycode)
-				skill_aimed.emit(slot, Vector2.ZERO, false)
-				skill_requested.emit(slot, Vector2.ZERO)
+				_emit_skill_aim(slot, Vector2.ZERO, false, true)
+				_emit_skill_request(slot, Vector2.ZERO, true)
 			get_viewport().set_input_as_handled()
 
 

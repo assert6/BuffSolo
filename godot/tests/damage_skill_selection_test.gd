@@ -41,6 +41,12 @@ func _run() -> void:
 	await process_frame
 	await _plague_aiming()
 	_check(BattleCatalog.warrior_loadout().damage == "whirlwind" and not paused, "Damage selection leaves global defaults and pause state intact")
+	await create_timer(0.3).timeout
+	var audio: Node = root.get_node_or_null("AudioManager")
+	if audio != null:
+		audio.queue_free()
+		await process_frame
+		await create_timer(0.1).timeout
 	print("DAMAGE SKILL SELECTION: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -69,11 +75,15 @@ func _selection(shell: GameShell, id: String) -> void:
 	_check(skills.current_preview().id == id, id + ": reopening the default damage page shows the actual selected skill")
 	await _click_named(pages, "CloseLobbyModalButton")
 	await _click_named(home, "StartTrainingButton")
-	await process_frame
-	await process_frame
+	# Production startup now warms resources over several frames under a cover.
+	var deadline: int = Time.get_ticks_msec() + 10000
+	while Time.get_ticks_msec() < deadline:
+		if shell.screen is TrainingApp and shell.screen.is_prepared() and not shell._switching:
+			break
+		await process_frame
 	var app: TrainingApp = shell.screen as TrainingApp
-	_check(app != null, id + ": normal start enters battle")
-	if app == null:
+	_check(app != null and app.is_prepared(), id + ": normal start finishes battle preparation")
+	if app == null or not app.is_prepared():
 		return
 	_freeze(app)
 	app.reset_training()
@@ -149,11 +159,12 @@ func _plague_aiming() -> void:
 	app.reset_training()
 	smart_target = _target(app, Vector2(2.0, -0.5))
 	smart_point = smart_target.position
+	_mouse_motion(app.camera.unproject_position(Vector3(smart_point.x, 0, smart_point.y)))
 	_key(KEY_1, true)
-	_check(app._aim_slot == "damage" and app._aim_direction == Vector2.ZERO, "Keyboard press requests the same smart-target preview")
+	_check(app._aim_slot == "damage", "Keyboard press previews the ground skill at the mouse")
 	_key(KEY_1, false)
 	app._physics_process(0.16)
-	_check(Vector2(app.battle.snapshot().areas[0].position).distance_to(smart_point) < 0.001, "Keyboard release casts at the smart target's accepted position")
+	_check(Vector2(app.battle.snapshot().areas[0].position).distance_to(smart_point) < 0.001, "Keyboard release casts at the cursor's ground location")
 	app.reset_training()
 	ground_button = app.hud._skill_buttons.damage
 	var origin: Vector2 = ground_button.get_global_rect().get_center()
@@ -216,7 +227,8 @@ func _mouse_motion(point: Vector2) -> void:
 	var event: InputEventMouseMotion = InputEventMouseMotion.new()
 	event.position = point
 	event.global_position = point
-	root.push_input(event, true)
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 func _key(code: int, down: bool) -> void:
 	var event: InputEventKey = InputEventKey.new()

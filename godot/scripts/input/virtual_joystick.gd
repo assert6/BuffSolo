@@ -52,6 +52,9 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not enabled or not is_visible_in_tree():
 		return
+	# Touch has its own pointer owner; its emulated mouse must not claim the stick.
+	if event is InputEventMouse and event.device == -1:
+		return
 	if event is InputEventScreenTouch:
 		var touch: InputEventScreenTouch = event as InputEventScreenTouch
 		if touch.index == _pointer and (not touch.pressed or touch.canceled):

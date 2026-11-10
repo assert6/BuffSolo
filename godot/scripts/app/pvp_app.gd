@@ -2,6 +2,8 @@ class_name PvpApp
 extends Node
 ## Network-only battle view. No damage, XP or result is decided on this client.
 
+const MouseSkillAim = preload("res://scripts/app/mouse_skill_aim.gd")
+
 signal home_requested
 
 @export var prototype_settings: PrototypeSettings
@@ -29,6 +31,7 @@ var _focused: bool = true
 var _attack_held: bool = false
 var _aim_slot: String = ""
 var _aim_direction: Vector2 = Vector2.ZERO
+var _aim_with_mouse: bool = false
 var _send_left: float = 0.0
 var _first_snapshot: bool = true
 var _finished: bool = false
@@ -280,17 +283,24 @@ func _on_attack(held: bool) -> void:
 func _aim(slot: String, direction: Vector2, active: bool) -> void:
 	_aim_slot = slot if active else ""
 	_aim_direction = direction
+	_aim_with_mouse = active and hud.skill_input_uses_mouse
 
 func _cast(slot: String, screen_direction: Vector2) -> void:
-	if _focused and not _finished:
-		client.cast(slot, _world_direction(screen_direction))
+	if _focused and not _finished and client.connected and float(state.get("hero_hp", 0.0)) > 0.0 and not hud.is_modal_open():
+		client.cast(slot, _screen_skill_direction(slot, screen_direction, hud.skill_input_uses_mouse))
+
+func _screen_skill_direction(slot: String, screen_direction: Vector2, mouse_aim: bool = false) -> Vector2:
+	if mouse_aim:
+		var foot: Vector3 = Vector3(movement.position.x, 0.0, movement.position.y)
+		return MouseSkillAim.direction(camera, foot, get_viewport().get_mouse_position(), state.get("skill_info", {}).get(slot, {}))
+	return _world_direction(screen_direction)
 
 func _update_aim() -> void:
 	if _aim_slot.is_empty() or not state.get("skill_info", {}).has(_aim_slot):
 		battle_view.aim_skill({}, false)
 		return
 	var info: Dictionary = state.skill_info[_aim_slot]
-	var direction: Vector2 = _world_direction(_aim_direction)
+	var direction: Vector2 = _screen_skill_direction(_aim_slot, _aim_direction, _aim_with_mouse)
 	if direction.is_zero_approx():
 		direction = state.get("hero_facing", Vector2.RIGHT * _side)
 	var origin: Vector2 = movement.position
@@ -330,6 +340,8 @@ func _place_on_surface(view: HeroView) -> void:
 func _clear_input() -> void:
 	_attack_held = false
 	_aim_slot = ""
+	_aim_direction = Vector2.ZERO
+	_aim_with_mouse = false
 	if is_instance_valid(hud):
 		hud.clear_combat_input()
 		if is_instance_valid(hud.joystick):

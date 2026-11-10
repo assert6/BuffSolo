@@ -195,6 +195,11 @@ func _test_moving_skills() -> void:
 		_key(KEY_D, true)
 		_tick(3)
 		var key: Key = {"damage": KEY_1, "buff": KEY_2, "mobility": KEY_3}[slot]
+		# Desktop skill keys aim at the cursor, independently of nearby targets.
+		var cursor: InputEventMouseMotion = InputEventMouseMotion.new()
+		cursor.position = app.camera.unproject_position(Vector3(target.position.x, 0, target.position.y))
+		cursor.global_position = cursor.position
+		_send(cursor)
 		_key(key, true)
 		_key(key, false)
 		_check(float(battle.cooldowns[slot]) > 0.0, id + ": real skill key release accepts the cast while movement stays held")

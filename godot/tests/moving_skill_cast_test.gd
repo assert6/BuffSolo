@@ -47,6 +47,12 @@ func _run() -> void:
 	app.queue_free()
 	await process_frame
 	_check(not paused, "test scene cleanup leaves the tree unpaused")
+	await create_timer(0.3).timeout
+	var audio: Node = root.get_node_or_null("AudioManager")
+	if audio != null:
+		audio.queue_free()
+		await process_frame
+		await create_timer(0.1).timeout
 	print("Moving skill cast: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 

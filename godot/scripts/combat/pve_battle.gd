@@ -334,7 +334,7 @@ func preview_skill(slot: String, direction: Vector2 = Vector2.ZERO) -> Dictionar
 	if slot == "mobility":
 		endpoint = preview_position(direction)
 	elif shape == "ground":
-		if direction.is_finite() and direction.length_squared() > 0.0001:
+		if direction.is_finite() and not direction.is_zero_approx():
 			endpoint = hero_position + direction.limit_length(1.0) * float(definition.range)
 		else:
 			var target: Dictionary = _skill_target(float(definition.range))

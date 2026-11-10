@@ -1,12 +1,19 @@
 class_name PvpDraftPanel
 extends Control
-## Compact non-modal drafting: only the cards consume input; combat keeps running.
+## The same rune cards as solo play, with non-modal input and immediate submission.
 
 signal card_selected(id: String, draft_id: int)
 
+const STAGE_SIZE: Vector2 = Vector2(1000, 538)
+const CARD_SIZE: Vector2 = Vector2(300, 438)
+const CARD_TOP: float = 100.0
+const CARD_GAP: float = 24.0
+# Reserve entrance travel and selection growth, even when selected during entrance.
+const ANIMATED_BOTTOM: float = CARD_TOP + 24.0 + CARD_SIZE.y * 1.03
+
 var _stage: Control
 var _countdown: Label
-var _cards: Array[Button] = []
+var _cards: Array[RuneUpgradeCard] = []
 var _draft_id: int = -1
 var _signature: String = ""
 var _submitted: bool = false
@@ -18,9 +25,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage = Control.new()
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stage.size = Vector2(654, 169)
+	_stage.size = STAGE_SIZE
 	add_child(_stage)
-	_countdown = LobbyPageArt.label(_stage, "", Rect2(0, 0, 654, 30), 17, Color("fff0c1"), true)
+	var title: Label = LobbyPageArt.label(_stage, "升级！", Rect2(350, 0, 300, 48), 42, RuneUpgradeCard.INK, true)
+	title.name = "PvpDraftTitle"
+	title.add_theme_font_override("font", RuneUpgradeCard.BOLD)
+	_countdown = LobbyPageArt.label(_stage, "", Rect2(0, 52, 1000, 34), 27, RuneUpgradeCard.INK, true)
 	_countdown.name = "PvpDraftCountdown"
 	resized.connect(_layout)
 	_layout()
@@ -51,48 +61,47 @@ func update_draft(options: Array, draft_id: int, remaining: float) -> void:
 
 
 func _build_cards(options: Array) -> void:
-	for card: Button in _cards:
+	for card: RuneUpgradeCard in _cards:
 		_stage.remove_child(card)
 		card.queue_free()
 	_cards.clear()
-	for index: int in range(mini(3, options.size())):
-		var option: Dictionary = options[index]
-		var button := Button.new()
-		button.name = "PvpDraft_" + str(option.get("id", index))
-		button.focus_mode = Control.FOCUS_NONE
-		button.mouse_filter = Control.MOUSE_FILTER_STOP
-		for style_name: String in ["normal", "hover", "pressed", "disabled", "focus"]:
-			var box := StyleBoxFlat.new()
-			box.bg_color = Color("18392f") if style_name != "pressed" else Color("2c5540")
-			box.border_color = Color("c8b876") if style_name != "disabled" else Color("71816c")
-			box.set_border_width_all(1)
-			box.set_corner_radius_all(10)
-			box.shadow_color = Color(0, 0, 0, 0.3)
-			box.shadow_size = 5
-			button.add_theme_stylebox_override(style_name, box)
-		LobbyPageArt.put(button, _stage, Rect2(index * 220, 37, 214, 124))
-		var icon: TextureRect = LobbyPageArt.picture(button, LobbyPageArt.rune_icon(RuneUpgradeCard._icon_for(str(option.get("id", "")))), Rect2(10, 10, 45, 45))
-		icon.modulate = Color(1, 1, 1, 0.95)
-		LobbyPageArt.label(button, str(option.get("name", "强化")), Rect2(58, 13, 145, 34), 21, Color("fff0c1"))
-		var detail: Label = LobbyPageArt.label(button, str(option.get("description", "")), Rect2(14, 57, 187, 56), 15, Color("ccdac0"))
-		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		button.pressed.connect(_select.bind(str(option.get("id", ""))))
-		_cards.append(button)
+	var count: int = mini(3, options.size())
+	var start: float = (STAGE_SIZE.x - count * CARD_SIZE.x - (count - 1) * CARD_GAP) * 0.5
+	for index: int in range(count):
+		var card := RuneUpgradeCard.new()
+		# PvP keeps the battlefield visible, so use larger text within the scaled card.
+		card.configure(options[index], 34, 24)
+		card.name = "PvpDraft_" + card.card_id
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.focus_mode = Control.FOCUS_NONE
+		card.position = Vector2(start + index * (CARD_SIZE.x + CARD_GAP), CARD_TOP)
+		card.size = CARD_SIZE
+		card.pressed.connect(_select.bind(card.card_id))
+		_stage.add_child(card)
+		_cards.append(card)
+		card.enter()
 
 
 func _select(id: String) -> void:
 	if _submitted or not visible or _draft_id < 0:
 		return
 	_submitted = true
-	for card: Button in _cards:
-		card.disabled = true
+	_countdown.text = "正在确认强化 · 战斗继续"
+	for card: RuneUpgradeCard in _cards:
+		card.resolve(card.card_id == id)
+	# The server, not the animation, confirms this choice and closes the draft.
 	card_selected.emit(id, _draft_id)
 
 
 func _layout() -> void:
 	if not is_instance_valid(_stage):
 		return
-	var factor: float = minf(1.0, size.x / 1280.0)
+	var viewport_factor: float = minf(1.0, minf(size.x / 1280.0, size.y / 720.0))
+	# The scoreboard keeps its logical height even when the viewport is smaller.
+	var top: float = 106.0
+	# HUD controls are bottom anchored. Keep the entire animated card above the
+	# buff button / joystick on small logical viewports as well as stretched windows.
+	var bottom: float = size.y - 294.0
+	var factor: float = minf(0.59 * viewport_factor, maxf(0.1, (bottom - top) / ANIMATED_BOTTOM))
 	_stage.scale = Vector2.ONE * factor
-	_stage.position = Vector2((size.x - 654 * factor) * 0.5, 150 * minf(factor, size.y / 720.0))
+	_stage.position = Vector2((size.x - STAGE_SIZE.x * factor) * 0.5, top)

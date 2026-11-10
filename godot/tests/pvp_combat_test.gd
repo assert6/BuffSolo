@@ -14,6 +14,8 @@ func _initialize() -> void:
 func _run() -> void:
 	_test_initial_and_movement()
 	_test_minion_projectile_speed()
+	_test_minion_target_priority()
+	_test_minions_attack_tower_before_hero()
 	_test_combat_and_ownership()
 	_test_cards_keep_world_running()
 	_test_skills_and_buffs()
@@ -162,6 +164,79 @@ func _test_minion_projectile_speed() -> void:
 		battle._step_units(float(shooter.windup) + 0.00001)
 		battle._resolve_hits()
 		_expect(is_equal_approx(float(target.hp), 9978.0), "PvP slower shot resolves its damage once at arrival")
+
+func _test_minion_target_priority() -> void:
+	for team: int in [0, 1]:
+		for kind: String in ["melee", "ranged"]:
+			var battle = _battle()
+			battle.units.clear()
+			var direction := Vector2.RIGHT if team == 0 else Vector2.LEFT
+			var hero: Dictionary = battle.players[1 - team]
+			hero.position = direction * 1.5
+			battle.players[team].position = -direction * 20.0
+			var source: Dictionary = battle._spawn(kind, team, Vector2.ZERO, 1000, 28, 0.32, 5.0 if kind == "ranged" else 0.9)
+			var tower: Dictionary = battle._spawn("tower", 1 - team, direction * 2.5, 1200, 0, 1.2, 7.0)
+			var nearest: Dictionary = battle._spawn("melee", 1 - team, direction * 3.5, 320, 0, 0.32, 0.9)
+			var farther: Dictionary = battle._spawn("ranged", 1 - team, direction * 6.0, 220, 0, 0.32, 5.0)
+			# These closer or higher-priority candidates must never be selected.
+			battle._spawn("melee", team, direction * 0.8, 320, 0, 0.32, 0.9)
+			battle._spawn("melee", 1 - team, direction * 0.9, 0, 0, 0.32, 0.9)
+			battle._spawn("melee", 1 - team, direction * 9.0, 320, 0, 0.32, 0.9)
+			var label: String = "team %d %s: " % [team, kind]
+			_expect(int(battle._select_target(source, 8.0, true).get("id", 0)) == int(nearest.id), label + "nearest enemy minion wins over a closer hero and tower")
+			nearest.hp = 0.0
+			_expect(int(battle._select_target(source, 8.0, true).get("id", 0)) == int(farther.id), label + "remaining live enemy minion wins over buildings and heroes")
+			farther.hp = 0.0
+			_expect(int(battle._select_target(source, 8.0, true).get("id", 0)) == int(tower.id), label + "tower wins over a closer hero when no enemy minion is in range")
+			# A surviving outer tower protects both an inner tower and the core.
+			tower["tier"] = 1
+			var outer: Dictionary = battle._spawn("tower", 1 - team, direction * 20.0, 1200, 0, 1.2, 7.0)
+			outer["tier"] = 0
+			var core: Dictionary = battle._spawn("core", 1 - team, direction * 1.8, 3500, 0, 1.55, 0)
+			_expect(int(battle._select_target(source, 8.0, true).get("id", 0)) == int(hero.id), label + "protected buildings and out-of-range enemies do not prevent attacking the hero")
+			outer.hp = 0.0
+			_expect(int(battle._select_target(source, 8.0, true).get("id", 0)) == int(tower.id), label + "unprotected inner tower takes priority over the hero")
+			tower.hp = 0.0
+			_expect(int(battle._select_target(source, 8.0, true).get("id", 0)) == int(core.id), label + "unprotected core takes priority over the hero")
+			core.hp = 0.0
+			_expect(int(battle._select_target(source, 8.0, true).get("id", 0)) == int(hero.id), label + "hero is selected after nearby minions and buildings are gone")
+			hero.hp = 0.0
+			_expect(battle._select_target(source, 8.0, true).is_empty(), label + "dead, friendly, and out-of-range candidates leave no valid target")
+	var battle = _battle()
+	battle.units.clear()
+	battle.players[0].position = Vector2.ZERO
+	battle.players[1].position = Vector2(3, 0)
+	battle._spawn("melee", 1, Vector2(1, 0), 320, 0, 0.32, 0.9)
+	battle._spawn("tower", 1, Vector2(2, 0), 1200, 0, 1.2, 7.0)
+	var tower: Dictionary = battle._spawn("tower", 0, Vector2.ZERO, 1200, 0, 1.2, 7.0)
+	_expect(int(battle._select_target(battle.players[0], 8.0, true).get("id", 0)) == 2, "hero retains its existing hero-first targeting")
+	_expect(int(battle._select_target(tower, 7.0, true).get("id", 0)) == 2, "tower retains its existing hero-first targeting")
+
+
+func _test_minions_attack_tower_before_hero() -> void:
+	for team: int in [0, 1]:
+		for kind: String in ["melee", "ranged"]:
+			var battle = _battle()
+			var direction := Vector2.RIGHT if team == 0 else Vector2.LEFT
+			var defender: Dictionary = battle.players[1 - team]
+			defender.position = direction * 12.0
+			defender.movement.position = defender.position
+			battle.players[team].position = -direction * 26.0
+			battle.players[team].movement.position = battle.players[team].position
+			var tower: Dictionary = {}
+			for unit: Dictionary in battle.units:
+				unit.cooldown = 1000.0
+				if unit.kind == "tower" and int(unit.team) == 1 - team and int(unit.tier) == 0:
+					tower = unit
+			var minion: Dictionary = battle._spawn(kind, team, direction * 6.0, 1000, 28, 0.32, 5.0 if kind == "ranged" else 0.9)
+			var hero_hp: float = defender.hp
+			var tower_hp: float = tower.hp
+			_advance(battle, 4.0, _quiet_inputs())
+			var label: String = "team %d %s: " % [team, kind]
+			_expect(float(tower.hp) < tower_hp, label + "advancing minion actually damages the tower with an enemy hero behind it")
+			_expect(is_equal_approx(float(defender.hp), hero_hp), label + "hero behind a live tower takes no minion damage")
+			_expect(Vector2(minion.position).dot(direction) < Vector2(tower.position).dot(direction), label + "minion remains in front of the tower instead of circling past it")
+
 
 func _test_skills_and_buffs() -> void:
 	for skill_id: String in Catalog.SKILLS:

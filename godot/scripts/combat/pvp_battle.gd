@@ -742,6 +742,9 @@ func _select_target(source: Dictionary, distance_limit: float, buildings: bool, 
 		if distance > distance_limit + float(candidate.radius):
 			continue
 		var priority: float = 0.0 if candidate.kind == "hero" else (100.0 if candidate.kind not in ["tower", "core"] else 200.0)
+		if source.kind in ["melee", "ranged"]:
+			# Lane minions clear the wave and structures before pursuing heroes.
+			priority = 200.0 if candidate.kind == "hero" else (100.0 if candidate.kind in ["tower", "core"] else 0.0)
 		var value: float = priority + distance
 		if not aim.is_zero_approx():
 			value += absf(aim.angle_to(Vector2(candidate.position) - Vector2(source.position))) * 10.0

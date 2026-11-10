@@ -4,7 +4,41 @@
 
 镜像内包含 Godot 和当前工程，构建时自动导入；服务器宿主机只需 Docker Engine 与 Compose v2，不需要安装 Godot、Python、数据库或图形桌面。首次构建需联网下载 Debian 包和 Godot 4.7.2。Dockerfile 按架构选择 Linux AMD64 / ARM64 引擎；不要将本机 macOS 引擎或 `.godot/` 缓存上传到 Linux。
 
-2026-11-06 已在本机 Docker 的 Linux ARM64 环境构建、启动并验证非 root 用户权限，经本机 Nginx `/pvp` 代理完成 37 项网络集成检查，原生 Godot 快速退出两项检查通过。AMD64 下载和校验已配置，但尚未在 AMD64 主机运行；你的公网域名、证书和服务器网络仍需按第 5 节验收。
+2026-11-06 已在本机 Linux ARM64 与 zcm 的 Linux AMD64 环境完成构建、运行和网络验收。zcm 已通过公网 `wss://assert6.com/pvp` 的 11 项协议检查和 23 项真实客户端检查，详情见 [zcm 部署记录](deploy/zcm.md)。新服务器仍需按第 5 节验收。
+
+## 一键更新 zcm
+
+在项目根目录运行：
+
+```sh
+python3 tools/deploy_server.py
+```
+
+脚本会冻结当前 `godot/`、`server/` 源码，在本机构建 Linux AMD64 镜像并运行 PvP 回归测试，推送 `ccr.ccs.tencentyun.com/likeshop/boff-solo`，然后通过 `ssh zcm` 拉取并更新服务。公网验收通过后才切换 `/opt/buffsolo/current`；启动或验收失败会自动恢复旧 Compose 和 current 链接。版本号默认使用北京时间加随机后缀。
+
+本机需要已运行的 Docker（含 Buildx）、SSH、Python 3.10+ 和 `websockets`；第一次使用可运行 `python3 -m pip install websockets`。本机与服务器都需已登录腾讯云仓库，脚本不会读取或显示密码：
+
+macOS 使用 Docker Desktop 凭据存储时，请先解锁系统和钥匙串。若仓库凭据查询超时，先检查解锁状态和系统授权提示，不要把密码写入部署脚本。
+
+```sh
+docker login ccr.ccs.tencentyun.com --username=767036228
+ssh zcm
+docker login ccr.ccs.tencentyun.com --username=767036228
+exit
+```
+
+查看计划或指定版本：
+
+```sh
+python3 tools/deploy_server.py --dry-run
+python3 tools/deploy_server.py --tag 20261109-minion-priority-r1
+```
+
+`--dry-run` 只显示计划，不连接服务器、不构建、不上传。旧标签和旧发布目录不能复用。`--host`、`--url` 可指定具有相同部署布局的其他主机与验收地址；脚本用于更新已有服务，不负责首次安装 Docker、HTTPS 或 Nginx。
+
+远端只从腾讯云拉取镜像，不下载构建依赖；脚本沿用旧 Compose 中的 `LD_PRELOAD`、端口、自动重启和日志设置，不修改 Nginx。部署前和替换前都会检查 9080 活跃连接，有连接即拒绝替换。请仍在无人对战的维护期运行：检查不能阻止随后新加入的玩家，服务更新会清空内存中的对局。部署期间保持终端连接；中断或验收超时会触发回退。记录在 `/opt/buffsolo/releases/<版本>/deployment.txt`，旧镜像和发布目录保留用于回退。
+
+以下为普通联网服务器的首次手工部署方法；zcm 更新优先使用上述脚本。
 
 ## 1. 上传当前代码
 

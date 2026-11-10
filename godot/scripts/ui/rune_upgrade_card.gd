@@ -19,7 +19,7 @@ var _motion: Tween
 var _breathing: bool = false
 var _breath_time: float = 0.0
 
-func configure(option: Dictionary) -> void:
+func configure(option: Dictionary, title_font_size: int = 30, description_font_size: int = 19) -> void:
 	card_id = str(option.id)
 	name = "Card_" + card_id
 	icon_index = _icon_for(card_id)
@@ -27,8 +27,8 @@ func configure(option: Dictionary) -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	focus_mode = Control.FOCUS_NONE
-	_label(str(option.get("name", "强化")), Rect2(23, 247, 254, 45), 30, true)
-	_label(str(option.get("description", "")), Rect2(31, 320, 238, 74), 19, false)
+	_label(str(option.get("name", "强化")), Rect2(23, 247, 254, 45), title_font_size, true)
+	_label(str(option.get("description", "")), Rect2(31, 320, 238, 74), description_font_size, false)
 
 func _label(value: String, rect: Rect2, font_size: int, bold: bool) -> void:
 	var label: Label = Label.new()

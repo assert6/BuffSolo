@@ -1,6 +1,8 @@
 class_name TrainingApp
 extends Node
 
+const MouseSkillAim = preload("res://scripts/app/mouse_skill_aim.gd")
+
 signal home_requested
 signal loading_progress(fraction: float, message: String)
 signal preparation_finished
@@ -25,6 +27,7 @@ var selected_loadout: Dictionary = BattleCatalog.warrior_loadout()
 var progress: ClimbProgress
 var _aim_slot: String = ""
 var _aim_direction: Vector2 = Vector2.ZERO
+var _aim_with_mouse: bool = false
 var _attack_held: bool = false
 var _result_shown: bool = false
 var _draft_shown: bool = false
@@ -271,6 +274,7 @@ func _sync_structure_life(state: Dictionary, animate: bool = true) -> void:
 func _aim_skill(slot: String, direction: Vector2, active: bool) -> void:
 	_aim_slot = slot if active else ""
 	_aim_direction = direction
+	_aim_with_mouse = active and hud.skill_input_uses_mouse
 	if battle != null:
 		battle.auto_attack_suspended = not _aim_slot.is_empty()
 	if active:
@@ -284,11 +288,20 @@ func _update_aim() -> void:
 	if _aim_slot.is_empty():
 		battle_view.aim_skill({}, false)
 		return
-	var direction: Vector2 = _screen_skill_direction(_aim_slot, _aim_direction)
+	var direction: Vector2 = _screen_skill_direction(_aim_slot, _aim_direction, _aim_with_mouse)
 	battle_view.aim_skill(battle.preview_skill(_aim_slot, direction), true)
 
 
-func _screen_skill_direction(slot: String, screen_direction: Vector2) -> Vector2:
+func _screen_skill_direction(slot: String, screen_direction: Vector2, mouse_aim: bool = false) -> Vector2:
+	if mouse_aim:
+		var saved_offset: Vector2 = Vector2(camera.h_offset, camera.v_offset)
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
+		var foot: Vector3 = Vector3(movement.position.x, 0.0, movement.position.y)
+		var aimed: Vector2 = MouseSkillAim.direction(camera, foot, get_viewport().get_mouse_position(), battle.effective_skill(slot))
+		camera.h_offset = saved_offset.x
+		camera.v_offset = saved_offset.y
+		return aimed
 	if screen_direction.is_zero_approx():
 		return Vector2.ZERO
 	var direction: Vector2 = _screen_movement_direction(screen_direction).normalized()
@@ -311,7 +324,7 @@ func _on_attack_changed(held: bool) -> void:
 func _cast_skill(slot: String, screen_direction: Vector2) -> void:
 	if not _prepared or battle == null or not _focused or get_tree().paused or hud.is_modal_open():
 		return
-	var direction: Vector2 = _screen_skill_direction(slot, screen_direction)
+	var direction: Vector2 = _screen_skill_direction(slot, screen_direction, hud.skill_input_uses_mouse)
 	if battle.cast(slot, direction):
 		var motion: Dictionary = battle.take_motion_request()
 		if not motion.is_empty():
@@ -598,6 +611,7 @@ func _clear_input() -> void:
 		hud.joystick.cancel()
 	_aim_slot = ""
 	_aim_direction = Vector2.ZERO
+	_aim_with_mouse = false
 	if battle != null:
 		battle.auto_attack_suspended = false
 	if movement != null:

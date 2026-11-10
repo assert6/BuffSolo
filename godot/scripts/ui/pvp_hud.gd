@@ -44,6 +44,9 @@ func toggle_pause() -> void:
 	joystick.cancel()
 	_exit_dialog.popup_centered(Vector2i(420, 160))
 
+func is_modal_open() -> bool:
+	return super.is_modal_open() or (is_instance_valid(_exit_dialog) and _exit_dialog.visible)
+
 func update_battle(state: Dictionary) -> void:
 	super.update_battle(state)
 	var own_kills: int = 0

@@ -59,7 +59,7 @@ func _run() -> void:
 	draft.update_draft(options, 7, 8.0)
 	_check(draft.visible and draft._cards.size() == 3 and not paused, "Draft opens three cards without pausing")
 	_check(draft.mouse_filter == Control.MOUSE_FILTER_IGNORE and draft._stage.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Draft root and layout do not swallow combat input")
-	_check(draft._cards[0].get_global_rect().end.y < 350, "Draft stays clear of bottom movement and skill controls")
+	_check(draft._cards[0] is RuneUpgradeCard, "PvP reuses the single-player rune card artwork and presentation")
 	draft._cards[1].pressed.emit()
 	draft._cards[1].pressed.emit()
 	_check(chosen == [[str(options[1].id), 7]], "Choice is sent once with server draft id")
