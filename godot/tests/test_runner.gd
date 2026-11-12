@@ -167,7 +167,7 @@ func _test_lobby_flow() -> void:
 	home.enter_training()
 	home.enter_training()
 	await _wait_for_training(shell)
-	_check(shell.screen is TrainingApp and (shell.screen as TrainingApp).is_prepared() and shell.get_child_count() == 1, "重复点击只创建一个准备完成的训练场")
+	_check(shell.screen is TrainingApp and (shell.screen as TrainingApp).is_prepared() and shell.get_child_count() == 2 and shell.get_node_or_null("PvpClient") != null, "重复点击只创建一个准备完成的训练场，保留网络客户端")
 	_check(not is_instance_valid(home), "进入训练场后释放主界面")
 	var training: TrainingApp = shell.screen as TrainingApp
 	if training == null or not training.is_prepared():

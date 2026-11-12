@@ -6,6 +6,7 @@ const NUMBER_CAPACITY: int = 128
 const NUMBER_DURATION: float = 0.6
 const HIT_FLASH_DURATION: float = 0.14
 const HIT_MATERIAL_CAPACITY: int = 64
+const FEEDBACK_WARMUP_BATCH: int = 4
 
 var bodies: Dictionary = {}
 var structures: Dictionary = {}
@@ -273,7 +274,9 @@ func handle_event(event: Dictionary) -> void:
 	var target_id: int = int(event.get("target_id", -1))
 	if event.kind == "hit":
 		var point: Vector2 = event.position
-		if float(event.get("amount", 0.0)) > 0.0:
+		# The source type travels with the hit: it remains valid even if the
+		# attacker dies before the batched presentation consumes this event.
+		if float(event.get("amount", 0.0)) > 0.0 and str(event.get("source_kind", "")) not in ["melee", "ranged"]:
 			_number(Vector3(point.x, 1.8, point.y), float(event.get("amount", 0.0)), false, target_id)
 		if is_instance_valid(structures.get(target_id)):
 			structures[target_id].play_hit()
@@ -397,6 +400,57 @@ func _forget_hit_flash(body: Node3D) -> void:
 	if _available_hit_materials.size() < HIT_MATERIAL_CAPACITY:
 		_available_hit_materials.append(flash.material)
 
+func warmup_feedback(world_point: Vector3) -> Dictionary:
+	# Creating hidden Label3D nodes does not compile their text shaders or upload
+	# all digits. Likewise, a cached hit material has never been drawn as an
+	# overlay. Submit the actual pooled instances under the opaque loading cover.
+	var warmed: Dictionary = {"numbers": 0, "hit_bodies": 0}
+	if not is_inside_tree() or not get_tree().paused or not _effects.is_empty() or not _active_flashes.is_empty():
+		return warmed
+	for offset: int in range(0, _number_pool.size(), FEEDBACK_WARMUP_BATCH):
+		var saved: Array[Dictionary] = []
+		for index: int in range(offset, mini(offset + FEEDBACK_WARMUP_BATCH, _number_pool.size())):
+			var label: Label3D = _number_pool[index]
+			saved.append({"node": label, "transform": label.transform, "text": label.text, "visible": label.visible})
+			label.text = "+-0123456789"
+			label.global_position = world_point + Vector3.UP * 2.0
+			label.show()
+		await _feedback_draw_frame()
+		for state: Dictionary in saved:
+			var label: Label3D = state.node
+			label.visible = state.visible
+			label.transform = state.transform
+			label.text = state.text
+			warmed.numbers += 1
+	var loaded_bodies: Array = bodies.values()
+	for offset: int in range(0, loaded_bodies.size(), FEEDBACK_WARMUP_BATCH):
+		var saved: Array[Dictionary] = []
+		for index: int in range(offset, mini(offset + FEEDBACK_WARMUP_BATCH, loaded_bodies.size())):
+			var body: Node3D = loaded_bodies[index]
+			var flash: Dictionary = _hit_flashes[body.get_instance_id()]
+			var overlays: Array[Material] = []
+			for mesh: MeshInstance3D in flash.meshes:
+				overlays.append(mesh.material_overlay)
+				mesh.material_overlay = flash.material
+			saved.append({"node": body, "transform": body.transform, "visible": body.visible, "flash": flash, "overlays": overlays})
+			body.global_position = world_point
+			body.show()
+		await _feedback_draw_frame()
+		for state: Dictionary in saved:
+			var body: Node3D = state.node
+			body.transform = state.transform
+			body.visible = state.visible
+			for index: int in range(state.flash.meshes.size()):
+				(state.flash.meshes[index] as MeshInstance3D).material_overlay = state.overlays[index]
+			warmed.hit_bodies += 1
+	return warmed
+
+func _feedback_draw_frame() -> void:
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame
+	else:
+		await RenderingServer.frame_post_draw
+
 func _warm_number_pool() -> void:
 	for index: int in range(NUMBER_CAPACITY):
 		var label: Label3D = _label(self, "-0", Vector3.ZERO, Color("ffe6a0"))
@@ -438,6 +492,7 @@ func _body(unit: Dictionary) -> Node3D:
 	add_child(node)
 	var boss: bool = str(unit.kind) == "boss"
 	var building: bool = str(unit.kind) in ["tower", "core"]
+	var minion: bool = str(unit.kind) in ["melee", "ranged"]
 	var color: Color = Color("e27365") if int(unit.team) == 1 else Color("71d8cf")
 	if not building:
 		var model: KayKitBattleUnit = KayKitBattleUnit.new()
@@ -459,7 +514,7 @@ func _body(unit: Dictionary) -> Node3D:
 	bar.position = Vector3.UP * (_boss_bar_height() if boss else (3.4 if building else 1.7))
 	var bar_material: ShaderMaterial = ShaderMaterial.new()
 	bar_material.shader = _health_shader
-	bar_material.set_shader_parameter("segment_count", 12 if boss or building else 8)
+	bar_material.set_shader_parameter("segment_count", 0 if minion else (12 if boss or building else 8))
 	bar_material.set_shader_parameter("fill_color", Color("e05b50") if int(unit.team) == 1 else Color("5cd93f"))
 	bar.material_override = bar_material
 	node.add_child(bar)

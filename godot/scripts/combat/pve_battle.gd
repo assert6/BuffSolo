@@ -101,6 +101,7 @@ var _query_enemies: Dictionary = {}
 var _query_by_id: Dictionary = {}
 var _query_indices: Dictionary = {}
 var _query_max_mobile_radius: float = 0.0
+var _step_query_scope: bool = false
 
 func _init(floor_value: int = 1, profession_value: String = "warrior", loadout_value: Dictionary = {}) -> void:
 	restart(floor_value, profession_value, loadout_value)
@@ -242,8 +243,11 @@ func step(delta: float, player_position: Vector2, facing: Vector2, moving: bool,
 	_step_boss_spawn(delta)
 	_step_warnings(delta)
 	_refresh_zone_slows()
+	_step_query_scope = true
 	_step_units(delta)
 	_separate_units()
+	_step_query_scope = false
+	_end_unit_queries()
 	_refresh_zone_slows()
 	_resolve_result()
 	_settle_death_xp()
@@ -884,7 +888,8 @@ func _step_units(delta: float) -> void:
 				_event("attack_start", unit.position, int(unit.team), 0.0, target.position, {"source_id": unit.id, "target_id": target.id, "boss_id": unit.get("boss_id", ""), "visual": "boss_aim" if Bosses.is_arbalist(unit) else ("projectile" if unit.kind in ["ranged", "tower"] else ("boss" if unit.kind == "boss" else "melee")), "direction": unit.facing, "duration": float(unit.windup), "radius": float(unit.range)})
 		elif unit.kind != "tower":
 			_move_unit(unit, target.position, delta)
-	_end_unit_queries()
+	if not _step_query_scope:
+		_end_unit_queries()
 
 func _target_state(id: int) -> Dictionary:
 	if id == HERO_ID:
@@ -893,32 +898,37 @@ func _target_state(id: int) -> Dictionary:
 	return unit if not unit.is_empty() and float(unit.hp) > 0.0 else {}
 
 func _unit_target(unit: Dictionary) -> Dictionary:
+	var actor_kind: String = unit.kind
+	var actor_team: int = int(unit.team)
+	var actor_position: Vector2 = unit.position
 	var best: Dictionary = {}
 	var best_distance_squared: float = INF
 	var best_distance: float = INF
-	var minion: bool = unit.kind in ["melee", "ranged"]
-	var all_candidates: Array = _query_enemies.get(int(unit.team), units) if _queries_active else units
+	var minion: bool = actor_kind == "melee" or actor_kind == "ranged"
+	var all_candidates: Array = _query_enemies.get(actor_team, units) if _queries_active else units
 	var candidates: Array = all_candidates
-	var local_search: bool = _grid_active and unit.kind != "tower"
+	var local_search: bool = _grid_active and actor_kind != "tower"
 	if local_search:
 		candidates = []
-		for index: int in _unit_grid.query_cells(_unit_grid.bounds(unit.position, LOCAL_TARGET_RADIUS)):
+		for index: int in _unit_grid.query_cells(_unit_grid.bounds(actor_position, LOCAL_TARGET_RADIUS)):
 			candidates.append(units[index])
 	# Minions compare all attackable enemies by distance, including buildings.
 	# Towers still prefer in-range minions; Bosses still target mobile units.
 	for attempt: int in range(2 if local_search else 1):
 		for candidate: Dictionary in candidates:
-			if int(candidate.team) == int(unit.team) or float(candidate.hp) <= 0.0 or bool(candidate.get("invulnerable", false)) or _protected(candidate):
+			if int(candidate.team) == actor_team or float(candidate.hp) <= 0.0 or bool(candidate.get("invulnerable", false)):
 				continue
-			if not minion and candidate.kind in ["tower", "core"]:
+			if not minion and (candidate.kind == "tower" or candidate.kind == "core"):
 				continue
-			var distance_squared: float = unit.position.distance_squared_to(candidate.position)
+			var distance_squared: float = actor_position.distance_squared_to(candidate.position)
 			if distance_squared >= best_distance_squared:
+				continue
+			if _protected(candidate):
 				continue
 			# Vector2 distance rounds to real_t. Preserve its equal-distance ties
 			# in tightly packed crowds; only potential new minima need the sqrt.
-			var distance: float = unit.position.distance_to(candidate.position)
-			if unit.kind == "tower" and distance > float(unit.range) + float(candidate.radius):
+			var distance: float = actor_position.distance_to(candidate.position)
+			if actor_kind == "tower" and distance > float(unit.range) + float(candidate.radius):
 				continue
 			if distance < best_distance:
 				best = candidate
@@ -932,9 +942,9 @@ func _unit_target(unit: Dictionary) -> Dictionary:
 		best = {}
 		best_distance_squared = INF
 		best_distance = INF
-	if int(unit.team) == 1 and hero_hp > 0.0 and _stealth_left <= 0.0:
-		var distance: float = unit.position.distance_to(hero_position)
-		if distance < best_distance and (unit.kind != "tower" or best.is_empty()) and (unit.kind != "tower" or distance <= float(unit.range) + 0.4):
+	if actor_team == 1 and hero_hp > 0.0 and _stealth_left <= 0.0:
+		var distance: float = actor_position.distance_to(hero_position)
+		if distance < best_distance and (actor_kind != "tower" or best.is_empty()) and (actor_kind != "tower" or distance <= float(unit.range) + 0.4):
 			best = {"id": 0, "position": hero_position, "radius": 0.4, "hp": hero_hp}
 	return best
 
@@ -987,7 +997,7 @@ func _damage_unit(unit: Dictionary, raw: float, player_team: bool, source_id: in
 	if unit.kind in ["tower", "core"]:
 		# Keep the logical center for health text; sparks land on the visible near face.
 		impact -= direction * float(unit.radius)
-	_event("hit", unit.position, int(unit.team), actual, Vector2.INF, {"target_id": unit.id, "source_id": source_id, "radius": unit.radius, "visual": "impact", "direction": direction, "impact_position": impact, "absorbed": absorbed})
+	_event("hit", unit.position, int(unit.team), actual, Vector2.INF, {"target_id": unit.id, "source_id": source_id, "source_kind": "hero" if source_id == HERO_ID else str(source.get("kind", "")), "radius": unit.radius, "visual": "impact", "direction": direction, "impact_position": impact, "absorbed": absorbed})
 	if float(unit.hp) <= 0.0 and not bool(unit.dead_rewarded):
 		unit.dead_rewarded = true
 		_event("death", unit.position, int(unit.team), 0.0, Vector2.INF, {"target_id": unit.id, "radius": unit.radius})
@@ -1013,7 +1023,7 @@ func _damage_hero(raw: float, source_id: int = -1) -> void:
 	if actual + absorbed > 0.0:
 		_stealth_left = 0.0
 	passives.on_received_damage(actual + absorbed)
-	_event("hit", hero_position, 0, actual, Vector2.INF, {"target_id": HERO_ID, "source_id": source_id, "visual": "impact", "absorbed": absorbed})
+	_event("hit", hero_position, 0, actual, Vector2.INF, {"target_id": HERO_ID, "source_id": source_id, "source_kind": str(_find(source_id).get("kind", "")), "visual": "impact", "absorbed": absorbed})
 	if hero_hp <= 0.0:
 		_cancel_mobility("death")
 		deaths += 1
@@ -1304,41 +1314,47 @@ func _move_unit(unit: Dictionary, goal: Vector2, delta: float) -> void:
 		_unit_grid.move(int(_query_indices[int(unit.id)]), unit.position)
 
 func _separate_units() -> void:
-	_begin_unit_queries()
-	for index: int in range(units.size()):
-		var unit: Dictionary = units[index]
-		if float(unit.hp) <= 0.0 or unit.kind in ["tower", "core"]:
-			continue
-		var query_radius: float = float(unit.radius) + _query_max_mobile_radius
-		var area: Rect2i = _unit_grid.bounds(unit.position, query_radius)
-		var candidates: Array = _unit_grid.query_cells(area, index + 1) if _grid_active else range(index + 1, units.size())
-		var cursor: int = 0
-		while cursor < candidates.size():
-			var other_index: int = candidates[cursor]
-			cursor += 1
-			var other: Dictionary = units[other_index]
-			if float(other.hp) <= 0.0 or other.kind in ["tower", "core"]:
+	# Small waves share immutable membership caches with the preceding unit
+	# pass. Larger grids rebuild because Boss motion can bypass _move_unit.
+	if not _queries_active or _grid_active:
+		_begin_unit_queries()
+	if not _grid_active:
+		_separate_small_wave()
+	else:
+		for index: int in range(units.size()):
+			var unit: Dictionary = units[index]
+			if float(unit.hp) <= 0.0 or unit.kind in ["tower", "core"]:
 				continue
-			var gap: float = float(unit.radius) + float(other.radius)
-			var away: Vector2 = unit.position - other.position
-			if away.length_squared() >= gap * gap:
-				continue
-			var normal: Vector2 = away.normalized() if away.length_squared() > 0.00001 else Vector2.UP
-			var push: Vector2 = normal * (gap - away.length()) * 0.5
-			if unit.kind != "boss":
-				unit.position = _clamp_point(unit.position + push, float(unit.radius))
-			if other.kind != "boss":
-				other.position = _clamp_point(other.position - push, float(other.radius))
-			if _grid_active:
-				_unit_grid.move(index, unit.position)
-				_unit_grid.move(other_index, other.position)
-				var moved_area: Rect2i = _unit_grid.bounds(unit.position, query_radius)
-				if moved_area != area:
-					# A push can introduce a previously distant, later-indexed pair.
-					# Requery only the unvisited suffix to preserve the old pair order.
-					area = moved_area
-					candidates = _unit_grid.query_cells(area, other_index + 1)
-					cursor = 0
+			var query_radius: float = float(unit.radius) + _query_max_mobile_radius
+			var area: Rect2i = _unit_grid.bounds(unit.position, query_radius) if _grid_active else Rect2i()
+			var candidates: Array = _unit_grid.query_cells(area, index + 1) if _grid_active else range(index + 1, units.size())
+			var cursor: int = 0
+			while cursor < candidates.size():
+				var other_index: int = candidates[cursor]
+				cursor += 1
+				var other: Dictionary = units[other_index]
+				if float(other.hp) <= 0.0 or other.kind in ["tower", "core"]:
+					continue
+				var gap: float = float(unit.radius) + float(other.radius)
+				var away: Vector2 = unit.position - other.position
+				if away.length_squared() >= gap * gap:
+					continue
+				var normal: Vector2 = away.normalized() if away.length_squared() > 0.00001 else Vector2.UP
+				var push: Vector2 = normal * (gap - away.length()) * 0.5
+				if unit.kind != "boss":
+					unit.position = _clamp_point(unit.position + push, float(unit.radius))
+				if other.kind != "boss":
+					other.position = _clamp_point(other.position - push, float(other.radius))
+				if _grid_active:
+					_unit_grid.move(index, unit.position)
+					_unit_grid.move(other_index, other.position)
+					var moved_area: Rect2i = _unit_grid.bounds(unit.position, query_radius)
+					if moved_area != area:
+						# A push can introduce a previously distant, later-indexed pair.
+						# Requery only the unvisited suffix to preserve the old pair order.
+						area = moved_area
+						candidates = _unit_grid.query_cells(area, other_index + 1)
+						cursor = 0
 	# Ordinary troops yield to player-controlled movement. Only the Boss keeps a
 	# solid body: crowd separation must not move the hero or cancel walking inertia.
 	for unit: Dictionary in units:
@@ -1361,6 +1377,37 @@ func _separate_units() -> void:
 			if hero_hp > 0.0 and protection_left <= 0.0 and _mobility_state.is_empty():
 				unit.position = _project_minion_from_hero(unit.position, float(unit.radius), int(unit.id))
 	_end_unit_queries()
+
+func _separate_small_wave() -> void:
+	# Preserve the original pair order, but read dictionaries once per unit.
+	# Position changes are kept in typed arrays until the pair pass completes.
+	var mobiles: Array[Dictionary] = []
+	var points: Array[Vector2] = []
+	var radii: Array[float] = []
+	var movable: Array[bool] = []
+	for unit: Dictionary in units:
+		var kind: String = unit.kind
+		if float(unit.hp) <= 0.0 or kind == "tower" or kind == "core":
+			continue
+		mobiles.append(unit)
+		points.append(unit.position)
+		radii.append(float(unit.radius))
+		movable.append(kind != "boss")
+	for index: int in range(mobiles.size()):
+		for other: int in range(index + 1, mobiles.size()):
+			var gap: float = radii[index] + radii[other]
+			var away: Vector2 = points[index] - points[other]
+			var squared: float = away.length_squared()
+			if squared >= gap * gap:
+				continue
+			var normal: Vector2 = away.normalized() if squared > 0.00001 else Vector2.UP
+			var push: Vector2 = normal * (gap - away.length()) * 0.5
+			if movable[index]:
+				points[index] = _clamp_point(points[index] + push, radii[index])
+			if movable[other]:
+				points[other] = _clamp_point(points[other] - push, radii[other])
+	for index: int in range(mobiles.size()):
+		mobiles[index].position = points[index]
 
 func _project_minion_from_hero(point: Vector2, radius: float, id: int) -> Vector2:
 	var away: Vector2 = point - hero_position
@@ -1389,6 +1436,7 @@ func _project_minion_from_hero(point: Vector2, radius: float, id: int) -> Vector
 func _project_out_of_buildings(point: Vector2, radius: float) -> Vector2:
 	var corrected: Vector2 = point
 	for iteration: int in range(3):
+		var changed: bool = false
 		for unit: Dictionary in _query_buildings if _queries_active else units:
 			if float(unit.hp) <= 0.0 or unit.kind not in ["tower", "core"]:
 				continue
@@ -1397,6 +1445,11 @@ func _project_out_of_buildings(point: Vector2, radius: float) -> Vector2:
 			if away.length_squared() < gap * gap:
 				var normal: Vector2 = away.normalized() if away.length_squared() > 0.00001 else Vector2.UP
 				corrected = _clamp_point(unit.position + normal * gap, radius)
+				changed = true
+		# A pass with no correction is already stable. Repeating it twice
+		# cannot change the position, even near multiple adjacent buildings.
+		if not changed:
+			break
 	return corrected
 
 func _skill_direction(definition: Dictionary, direction: Vector2) -> Vector2:

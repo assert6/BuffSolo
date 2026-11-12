@@ -49,6 +49,8 @@ var _preview_button: Button
 var staged_loading: bool = false
 var _prepared: bool = false
 var startup_timings: Dictionary = {}
+var _presentation_dirty: bool = false
+var _structure_nodes: Array[Node] = []
 
 
 func _ready() -> void:
@@ -119,6 +121,17 @@ func _ready() -> void:
 			battle_view.vfx.prepare_step()
 			loading_progress.emit(0.55 + 0.35 * battle_view.vfx.preparation_progress(), "准备招式…")
 			await get_tree().process_frame
+		if bool(ProjectSettings.get_setting("application/config/wechat_minigame", false)) and DisplayServer.get_name() != "headless":
+			loading_progress.emit(0.92, "准备招式画面…")
+			var render_started: int = Time.get_ticks_usec()
+			var warmed: int = await battle_view.vfx.warmup_render(Vector3(movement.position.x, CombatVfx.GROUND, movement.position.y))
+			startup_timings["fx_render_warmup_ms"] = float(Time.get_ticks_usec() - render_started) / 1000.0
+			startup_timings["fx_render_warmup_groups"] = warmed
+			loading_progress.emit(0.94, "准备战斗画面…")
+			var feedback_started: int = Time.get_ticks_usec()
+			var feedback: Dictionary = await battle_view.warmup_feedback(Vector3(movement.position.x, CombatVfx.GROUND, movement.position.y))
+			startup_timings["feedback_render_warmup_ms"] = float(Time.get_ticks_usec() - feedback_started) / 1000.0
+			startup_timings["feedback_render_warmup_counts"] = feedback
 		loading_progress.emit(0.95, "即将出发…")
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -164,6 +177,7 @@ func set_material_test(enabled: bool) -> void:
 	_clear_input()
 	material_test_enabled = enabled
 	map_view.build(lane_definition, visual_style, material_test_enabled)
+	_structure_nodes = map_view.find_children("*", "FactionStructure", true, false)
 	if is_instance_valid(_material_button):
 		_material_button.text = "材质：测试  /  切换原版" if enabled else "材质：原版  /  切换测试"
 	_update_visual_surface()
@@ -177,6 +191,7 @@ func set_visual_style(value: String) -> void:
 	visual_style = value
 	battle_view.set_visual_style(value)
 	map_view.build(lane_definition, visual_style, material_test_enabled)
+	_structure_nodes = map_view.find_children("*", "FactionStructure", true, false)
 	hero.set_style(visual_style)
 	_update_visual_surface()
 	_sync_structure_life(battle.snapshot(), false)
@@ -212,11 +227,26 @@ func _physics_process(delta: float) -> void:
 	hero.movement_speed = movement.velocity.length()
 	hero.facing_direction = battle.hero_facing
 	movement.facing = battle.hero_facing
+	# Simulation remains fixed-step. Catch-up ticks must not each rebuild the
+	# snapshot, HUD and scene when only the final state can be displayed.
+	_motion_locked = battle._motion_locked()
+	_sync_walk_blockers()
+	_presentation_dirty = true
+	# Result/draft modals must stop simulation immediately, before another tick.
+	if not battle.result.is_empty() or not battle.draft_options.is_empty():
+		flush_battle_presentation()
+
+
+func flush_battle_presentation() -> void:
+	if not _presentation_dirty:
+		return
 	_update_battle()
 	_present_events()
 
 
 func _present_events() -> void:
+	if _presentation_dirty:
+		_update_battle()
 	for event: Dictionary in battle.consume_events():
 		battle_view.handle_event(event)
 		_audio.handle_battle_event(event, battle.hero_position)
@@ -228,6 +258,7 @@ func _present_events() -> void:
 
 
 func _update_battle() -> void:
+	_presentation_dirty = false
 	_update_aim()
 	var state: Dictionary = battle.snapshot()
 	hero.set_alive(float(state.hero_hp) > 0.0)
@@ -241,11 +272,7 @@ func _update_battle() -> void:
 	if hero.dead:
 		hud.hero_health_bar.hide()
 	battle_view.sync(state)
-	var living_towers: Array[Vector2] = []
-	for unit: Dictionary in state.units:
-		if unit.kind == "tower" and float(unit.hp) > 0.0:
-			living_towers.append(unit.position)
-	lane_definition.tower_positions = living_towers
+	_sync_walk_blockers()
 	_sync_structure_life(state)
 	if not battle.result.is_empty() and not _result_shown:
 		_result_shown = true
@@ -260,9 +287,18 @@ func _update_battle() -> void:
 		hud.show_card_choices(battle.draft_options)
 
 
+func _sync_walk_blockers() -> void:
+	# Movement consumes these on the next physics tick, independently of visuals.
+	var living_towers: Array[Vector2] = []
+	for unit: Dictionary in battle.units:
+		if unit.kind == "tower" and float(unit.hp) > 0.0:
+			living_towers.append(unit.position)
+	lane_definition.tower_positions = living_towers
+
+
 func _sync_structure_life(state: Dictionary, animate: bool = true) -> void:
 	battle_view.structures.clear()
-	for structure: FactionStructure in map_view.find_children("*", "FactionStructure", true, false):
+	for structure: FactionStructure in _structure_nodes:
 		for unit: Dictionary in state.units:
 			if str(unit.kind) not in ["tower", "core"]:
 				continue
@@ -354,11 +390,12 @@ func _next_floor() -> void:
 func _process(delta: float) -> void:
 	if not _prepared or movement == null:
 		return
+	flush_battle_presentation()
 	# A result pauses gameplay immediately; finish only death visuals behind its overlay.
 	if get_tree().paused and _result_shown and _focused and hud._battle_modal_kind == "result":
 		hero.advance_death(delta)
 		battle_view.advance_deaths(delta)
-		for structure: FactionStructure in map_view.find_children("*", "FactionStructure", true, false):
+		for structure: FactionStructure in _structure_nodes:
 			structure.advance_collapse(delta)
 	if not get_tree().paused:
 		var fraction: float = clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
@@ -421,6 +458,7 @@ func reset_training() -> void:
 	hud.reset_modals()
 	lane_definition.tower_positions = [Vector2(10, 0), Vector2(20, 0)]
 	map_view.build(lane_definition, visual_style, material_test_enabled)
+	_structure_nodes = map_view.find_children("*", "FactionStructure", true, false)
 	selected_loadout = BattleCatalog.sanitize_loadout(selected_loadout)
 	battle.restart(floor_number, profession_id, selected_loadout)
 	battle_view.clear()

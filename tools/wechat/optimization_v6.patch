@@ -1,0 +1,37 @@
+diff --git a/godot/scripts/combat/pve_battle.gd b/godot/scripts/combat/pve_battle.gd
+index 1e1f645..751829a 100644
+--- a/godot/scripts/combat/pve_battle.gd
++++ b/godot/scripts/combat/pve_battle.gd
+@@ -987,7 +987,7 @@ func _damage_unit(unit: Dictionary, raw: float, player_team: bool, source_id: in
+ 	if unit.kind in ["tower", "core"]:
+ 		# Keep the logical center for health text; sparks land on the visible near face.
+ 		impact -= direction * float(unit.radius)
+-	_event("hit", unit.position, int(unit.team), actual, Vector2.INF, {"target_id": unit.id, "source_id": source_id, "radius": unit.radius, "visual": "impact", "direction": direction, "impact_position": impact, "absorbed": absorbed})
++	_event("hit", unit.position, int(unit.team), actual, Vector2.INF, {"target_id": unit.id, "source_id": source_id, "source_kind": "hero" if source_id == HERO_ID else str(source.get("kind", "")), "radius": unit.radius, "visual": "impact", "direction": direction, "impact_position": impact, "absorbed": absorbed})
+ 	if float(unit.hp) <= 0.0 and not bool(unit.dead_rewarded):
+ 		unit.dead_rewarded = true
+ 		_event("death", unit.position, int(unit.team), 0.0, Vector2.INF, {"target_id": unit.id, "radius": unit.radius})
+@@ -1013,7 +1013,7 @@ func _damage_hero(raw: float, source_id: int = -1) -> void:
+ 	if actual + absorbed > 0.0:
+ 		_stealth_left = 0.0
+ 	passives.on_received_damage(actual + absorbed)
+-	_event("hit", hero_position, 0, actual, Vector2.INF, {"target_id": HERO_ID, "source_id": source_id, "visual": "impact", "absorbed": absorbed})
++	_event("hit", hero_position, 0, actual, Vector2.INF, {"target_id": HERO_ID, "source_id": source_id, "source_kind": str(_find(source_id).get("kind", "")), "visual": "impact", "absorbed": absorbed})
+ 	if hero_hp <= 0.0:
+ 		_cancel_mobility("death")
+ 		deaths += 1
+diff --git a/godot/scripts/presentation/battle_view.gd b/godot/scripts/presentation/battle_view.gd
+index 6c6db8e..156e1c5 100644
+--- a/godot/scripts/presentation/battle_view.gd
++++ b/godot/scripts/presentation/battle_view.gd
+@@ -273,7 +273,9 @@ func handle_event(event: Dictionary) -> void:
+ 	var target_id: int = int(event.get("target_id", -1))
+ 	if event.kind == "hit":
+ 		var point: Vector2 = event.position
+-		if float(event.get("amount", 0.0)) > 0.0:
++		# The source type travels with the hit: it remains valid even if the
++		# attacker dies before the batched presentation consumes this event.
++		if float(event.get("amount", 0.0)) > 0.0 and str(event.get("source_kind", "")) not in ["melee", "ranged"]:
+ 			_number(Vector3(point.x, 1.8, point.y), float(event.get("amount", 0.0)), false, target_id)
+ 		if is_instance_valid(structures.get(target_id)):
+ 			structures[target_id].play_hit()

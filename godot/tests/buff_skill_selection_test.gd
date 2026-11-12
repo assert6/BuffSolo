@@ -42,6 +42,11 @@ func _run() -> void:
 	_check(BattleCatalog.SKILLS == original_skills, "Selecting and restarting buffs never mutates immutable skill definitions")
 	_check(BattleCatalog.warrior_loadout().buff == "rage", "Browsing does not overwrite the default loadout")
 	_check(not paused, "All selection and result modals leave no pause lock")
+	var audio := root.get_node_or_null("AudioManager")
+	if audio != null:
+		audio.queue_free()
+		await process_frame
+		await create_timer(0.7).timeout
 	print("BUFF SKILL SELECTION: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -89,11 +94,14 @@ func _test_selection(id: String) -> void:
 	_check(skills.current_preview().id == id and skills.selected_loadout.buff == id, id + ": reopening the page restores the selected buff")
 	await _click_named(pages, "CloseLobbyModalButton")
 	await _click_named(home, "StartTrainingButton")
-	await process_frame
-	await process_frame
+	var deadline: int = Time.get_ticks_msec() + 10000
+	while Time.get_ticks_msec() < deadline:
+		if shell.screen is TrainingApp and shell.screen.is_prepared() and not shell._switching:
+			break
+		await process_frame
 	var app: TrainingApp = shell.screen as TrainingApp
-	_check(app != null, id + ": the normal start button enters battle")
-	if app == null:
+	_check(app != null and app.is_prepared(), id + ": the normal start button completes battle preparation")
+	if app == null or not app.is_prepared():
 		shell.queue_free()
 		await process_frame
 		return

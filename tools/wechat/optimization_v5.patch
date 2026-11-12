@@ -1,0 +1,220 @@
+diff --git a/godot/scripts/app/training_app.gd b/godot/scripts/app/training_app.gd
+index 73e3ec1..a13e89c 100644
+--- a/godot/scripts/app/training_app.gd
++++ b/godot/scripts/app/training_app.gd
+@@ -49,6 +49,8 @@ var _preview_button: Button
+ var staged_loading: bool = false
+ var _prepared: bool = false
+ var startup_timings: Dictionary = {}
++var _presentation_dirty: bool = false
++var _structure_nodes: Array[Node] = []
+ 
+ 
+ func _ready() -> void:
+@@ -164,6 +166,7 @@ func set_material_test(enabled: bool) -> void:
+ 	_clear_input()
+ 	material_test_enabled = enabled
+ 	map_view.build(lane_definition, visual_style, material_test_enabled)
++	_structure_nodes = map_view.find_children("*", "FactionStructure", true, false)
+ 	if is_instance_valid(_material_button):
+ 		_material_button.text = "材质：测试  /  切换原版" if enabled else "材质：原版  /  切换测试"
+ 	_update_visual_surface()
+@@ -177,6 +180,7 @@ func set_visual_style(value: String) -> void:
+ 	visual_style = value
+ 	battle_view.set_visual_style(value)
+ 	map_view.build(lane_definition, visual_style, material_test_enabled)
++	_structure_nodes = map_view.find_children("*", "FactionStructure", true, false)
+ 	hero.set_style(visual_style)
+ 	_update_visual_surface()
+ 	_sync_structure_life(battle.snapshot(), false)
+@@ -212,11 +216,26 @@ func _physics_process(delta: float) -> void:
+ 	hero.movement_speed = movement.velocity.length()
+ 	hero.facing_direction = battle.hero_facing
+ 	movement.facing = battle.hero_facing
++	# Simulation remains fixed-step. Catch-up ticks must not each rebuild the
++	# snapshot, HUD and scene when only the final state can be displayed.
++	_motion_locked = battle._motion_locked()
++	_sync_walk_blockers()
++	_presentation_dirty = true
++	# Result/draft modals must stop simulation immediately, before another tick.
++	if not battle.result.is_empty() or not battle.draft_options.is_empty():
++		flush_battle_presentation()
++
++
++func flush_battle_presentation() -> void:
++	if not _presentation_dirty:
++		return
+ 	_update_battle()
+ 	_present_events()
+ 
+ 
+ func _present_events() -> void:
++	if _presentation_dirty:
++		_update_battle()
+ 	for event: Dictionary in battle.consume_events():
+ 		battle_view.handle_event(event)
+ 		_audio.handle_battle_event(event, battle.hero_position)
+@@ -228,6 +247,7 @@ func _present_events() -> void:
+ 
+ 
+ func _update_battle() -> void:
++	_presentation_dirty = false
+ 	_update_aim()
+ 	var state: Dictionary = battle.snapshot()
+ 	hero.set_alive(float(state.hero_hp) > 0.0)
+@@ -241,11 +261,7 @@ func _update_battle() -> void:
+ 	if hero.dead:
+ 		hud.hero_health_bar.hide()
+ 	battle_view.sync(state)
+-	var living_towers: Array[Vector2] = []
+-	for unit: Dictionary in state.units:
+-		if unit.kind == "tower" and float(unit.hp) > 0.0:
+-			living_towers.append(unit.position)
+-	lane_definition.tower_positions = living_towers
++	_sync_walk_blockers()
+ 	_sync_structure_life(state)
+ 	if not battle.result.is_empty() and not _result_shown:
+ 		_result_shown = true
+@@ -260,9 +276,18 @@ func _update_battle() -> void:
+ 		hud.show_card_choices(battle.draft_options)
+ 
+ 
++func _sync_walk_blockers() -> void:
++	# Movement consumes these on the next physics tick, independently of visuals.
++	var living_towers: Array[Vector2] = []
++	for unit: Dictionary in battle.units:
++		if unit.kind == "tower" and float(unit.hp) > 0.0:
++			living_towers.append(unit.position)
++	lane_definition.tower_positions = living_towers
++
++
+ func _sync_structure_life(state: Dictionary, animate: bool = true) -> void:
+ 	battle_view.structures.clear()
+-	for structure: FactionStructure in map_view.find_children("*", "FactionStructure", true, false):
++	for structure: FactionStructure in _structure_nodes:
+ 		for unit: Dictionary in state.units:
+ 			if str(unit.kind) not in ["tower", "core"]:
+ 				continue
+@@ -354,11 +379,12 @@ func _next_floor() -> void:
+ func _process(delta: float) -> void:
+ 	if not _prepared or movement == null:
+ 		return
++	flush_battle_presentation()
+ 	# A result pauses gameplay immediately; finish only death visuals behind its overlay.
+ 	if get_tree().paused and _result_shown and _focused and hud._battle_modal_kind == "result":
+ 		hero.advance_death(delta)
+ 		battle_view.advance_deaths(delta)
+-		for structure: FactionStructure in map_view.find_children("*", "FactionStructure", true, false):
++		for structure: FactionStructure in _structure_nodes:
+ 			structure.advance_collapse(delta)
+ 	if not get_tree().paused:
+ 		var fraction: float = clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
+@@ -421,6 +447,7 @@ func reset_training() -> void:
+ 	hud.reset_modals()
+ 	lane_definition.tower_positions = [Vector2(10, 0), Vector2(20, 0)]
+ 	map_view.build(lane_definition, visual_style, material_test_enabled)
++	_structure_nodes = map_view.find_children("*", "FactionStructure", true, false)
+ 	selected_loadout = BattleCatalog.sanitize_loadout(selected_loadout)
+ 	battle.restart(floor_number, profession_id, selected_loadout)
+ 	battle_view.clear()
+diff --git a/godot/scripts/ui/battle_skill_button.gd b/godot/scripts/ui/battle_skill_button.gd
+index e5644c1..3345910 100644
+--- a/godot/scripts/ui/battle_skill_button.gd
++++ b/godot/scripts/ui/battle_skill_button.gd
+@@ -36,6 +36,7 @@ var _name_label: Label
+ var _cooldown_material: ShaderMaterial
+ var _press_scale: float = 1.0
+ var _press_tween: Tween
++var _last_refresh: Array = []
+ 
+ 
+ func _ready() -> void:
+@@ -96,20 +97,33 @@ func _ready() -> void:
+ 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ 	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+ 	_name_plate.add_child(_name_label)
++	resized.connect(refresh)
+ 	refresh()
+ 
+ 
+ func refresh() -> void:
++	# Physics can update the same cooldown/label several times before a draw.
++	# Avoid rebuilding font/theme/layout and CanvasItem commands for unchanged UI.
++	var state: Array = [title, icon_id, hold_action, size, accent, cooldown,
++		cooldown_duration, secondary_available, secondary_remaining,
++		secondary_duration, _pointer, _drag, _cancelled, _press_scale]
++	if state == _last_refresh:
++		return
++	_last_refresh = state
+ 	if is_instance_valid(_title_label):
+ 		_title_label.text = "取消" if _cancelled else ("返回" if secondary_available else "")
+-		_title_label.add_theme_font_size_override("font_size", 20 if secondary_available else 15)
++		var title_size: int = 20 if secondary_available else 15
++		if _title_label.get_theme_font_size("font_size") != title_size:
++			_title_label.add_theme_font_size_override("font_size", title_size)
+ 		_cooldown_label.text = str(ceili(cooldown)) if cooldown > 0.0 and not secondary_available else ""
+ 		_hotkey_label.text = "%.1f 秒" % maxf(0.0, secondary_remaining) if secondary_available else ""
+ 		_hotkey_label.position = Vector2(0, size.y * 0.64)
+ 		_hotkey_label.size = Vector2(size.x, 22)
+ 		_hotkey_label.visible = secondary_available and not _cancelled
+ 		_name_label.text = title
+-		_name_label.add_theme_font_size_override("font_size", 25 if hold_action else 17)
++		var name_size: int = 25 if hold_action else 17
++		if _name_label.get_theme_font_size("font_size", "") != name_size:
++			_name_label.add_theme_font_size_override("font_size", name_size)
+ 		if hold_action:
+ 			_name_plate.position = Vector2(size.x * 0.17, size.y * 0.68)
+ 			_name_plate.size = Vector2(size.x * 0.66, 33)
+diff --git a/godot/scripts/ui/hero_health_bar.gd b/godot/scripts/ui/hero_health_bar.gd
+index 73561ed..2f62b7a 100644
+--- a/godot/scripts/ui/hero_health_bar.gd
++++ b/godot/scripts/ui/hero_health_bar.gd
+@@ -53,14 +53,22 @@ func _ready() -> void:
+ 
+ 
+ func set_health(current: float, maximum: float) -> void:
+-	max_health = maxf(maximum, 1.0)
+-	current_health = clampf(current, 0.0, max_health)
++	var next_max: float = maxf(maximum, 1.0)
++	var next_current: float = clampf(current, 0.0, next_max)
++	if max_health == next_max and current_health == next_current:
++		return
++	max_health = next_max
++	current_health = next_current
+ 	queue_redraw()
+ 
+ 
+ func set_shield(current: float, maximum: float) -> void:
+-	max_shield = maxf(0.0, maximum)
+-	current_shield = clampf(current, 0.0, max_shield)
++	var next_max: float = maxf(0.0, maximum)
++	var next_current: float = clampf(current, 0.0, next_max)
++	if max_shield == next_max and current_shield == next_current:
++		return
++	max_shield = next_max
++	current_shield = next_current
+ 	queue_redraw()
+ 
+ 
+@@ -106,13 +114,18 @@ func _draw() -> void:
+ 
+ 
+ func set_level(value: int, profession_id: String = "") -> void:
++	var next_profession: String = _profession_id if profession_id.is_empty() else (profession_id if ProfessionCatalog.supports(profession_id) else "warrior")
++	if _level == value and _profession_id == next_profession:
++		return
+ 	_level = value
+-	if not profession_id.is_empty():
+-		_profession_id = profession_id if ProfessionCatalog.supports(profession_id) else "warrior"
++	_profession_id = next_profession
+ 	if is_instance_valid(_level_label):
+ 		_level_label.text = str(_level)
+ 
+ 
+ func set_experience(current: int, required: int, at_level_cap: bool = false) -> void:
+-	experience_ratio = 1.0 if at_level_cap else clampf(float(current) / maxf(float(required), 1.0), 0.0, 1.0)
++	var next_ratio: float = 1.0 if at_level_cap else clampf(float(current) / maxf(float(required), 1.0), 0.0, 1.0)
++	if experience_ratio == next_ratio:
++		return
++	experience_ratio = next_ratio
+ 	queue_redraw()

@@ -246,6 +246,7 @@ func _skill_button() -> BattleSkillButton:
 func _tick(count: int) -> void:
 	for index: int in range(count):
 		app._physics_process(DT)
+		app.flush_battle_presentation()
 
 func _key(code: Key, down: bool) -> void:
 	var event: InputEventKey = InputEventKey.new()

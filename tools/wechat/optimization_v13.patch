@@ -1,0 +1,104 @@
+--- a/godot/scripts/presentation/combat_vfx.gd
++++ b/godot/scripts/presentation/combat_vfx.gd
+@@ -7,7 +7,9 @@
+ const MAX_EFFECTS: int = 64
+ const WARM_HITS: int = MAX_EFFECTS
+ const WARM_PLAGUE_PULSES: int = 4
+-const WARM_COMBAT: Array[String] = ["sword", "sword", "sword", "sword", "sword", "sword", "sword", "sword", "hero_sword", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "archer", "mage", "whirlwind", "rage", "flying_kick", "rage_aura", "death_dust"]
++const WARM_DEATHS: int = MAX_EFFECTS
++const RENDER_WARMUP_BATCH: int = 4
++const WARM_COMBAT: Array[String] = ["sword", "sword", "sword", "sword", "sword", "sword", "sword", "sword", "hero_sword", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "archer", "mage", "whirlwind", "rage", "flying_kick", "rage_aura"]
+ const MESH_CACHE_LIMIT: int = 192
+ const IVORY: Color = Color("fff8dc")
+ const GOLD: Color = Color("ffbc4c")
+@@ -40,6 +42,7 @@
+ var defer_initial_warmup: bool = false
+ var _prepared_hits: int = 0
+ var _prepared_plague_pulses: int = 0
++var _prepared_deaths: int = 0
+ var _prepared_combat: int = 0
+ var _preparing_resources: bool = false
+ 
+@@ -52,10 +55,10 @@
+ 			pass
+ 
+ func is_prepared() -> bool:
+-	return _prepared_hits >= WARM_HITS and _prepared_plague_pulses >= WARM_PLAGUE_PULSES and _prepared_combat >= WARM_COMBAT.size()
++	return _prepared_hits >= WARM_HITS and _prepared_plague_pulses >= WARM_PLAGUE_PULSES and _prepared_deaths >= WARM_DEATHS and _prepared_combat >= WARM_COMBAT.size()
+ 
+ func preparation_progress() -> float:
+-	return float(_prepared_hits + _prepared_plague_pulses + _prepared_combat) / float(WARM_HITS + WARM_PLAGUE_PULSES + WARM_COMBAT.size())
++	return float(_prepared_hits + _prepared_plague_pulses + _prepared_deaths + _prepared_combat) / float(WARM_HITS + WARM_PLAGUE_PULSES + WARM_DEATHS + WARM_COMBAT.size())
+ 
+ func prepare_step(budget_usec: int = 1500, max_groups: int = 8) -> bool:
+ 	if is_prepared():
+@@ -74,6 +77,11 @@
+ 		elif _prepared_plague_pulses < WARM_PLAGUE_PULSES:
+ 			_plague_tick(Vector2.ZERO, 2.5)
+ 			_prepared_plague_pulses += 1
++		elif _prepared_deaths < WARM_DEATHS:
++			# Match the simultaneous-effect cap: even a crowded wave wipe must
++			# recycle dust instead of constructing meshes/materials during combat.
++			_dust(Vector2.ZERO, 0.7, Color("b6c4b8"), 9)
++			_prepared_deaths += 1
+ 		elif _prepared_combat < WARM_COMBAT.size():
+ 			match WARM_COMBAT[_prepared_combat]:
+ 				"sword": _sword(Vector2.ZERO, Vector2.RIGHT, 0.75, 0.18, Color("d5e4d7"), false)
+@@ -86,7 +94,6 @@
+ 				"rage_aura":
+ 					_build_aura()
+ 					_aura.hide()
+-				"death_dust": _dust(Vector2.ZERO, 0.7, Color("b6c4b8"), 9)
+ 			_prepared_combat += 1
+ 		else:
+ 			break
+@@ -107,27 +114,34 @@
+ 		return 0
+ 	var groups: Array[Node3D] = []
+ 	for pool: Array in _effect_pools.values():
+-		if not pool.is_empty():
+-			groups.append(pool[0].node)
++		for effect: Dictionary in pool:
++			groups.append(effect.node)
+ 	if is_instance_valid(_aura):
+ 		groups.append(_aura)
+-	for group: Node3D in groups:
+-		var saved_transform: Transform3D = group.transform
+-		var visibility: Array[bool] = []
+-		group.global_position = world_point
+-		group.show()
+-		for child: Node3D in group.get_children():
+-			visibility.append(child.visible)
+-			child.show()
++	# Warm each actual instance, including the last-in-first-out pool entries
++	# consumed first in combat. Small batches bound loading-time overdraw.
++	for offset: int in range(0, groups.size(), RENDER_WARMUP_BATCH):
++		var saved: Array[Dictionary] = []
++		for index: int in range(offset, mini(offset + RENDER_WARMUP_BATCH, groups.size())):
++			var group: Node3D = groups[index]
++			var visibility: Array[bool] = []
++			saved.append({"node": group, "transform": group.transform, "children": visibility})
++			group.global_position = world_point
++			group.show()
++			for child: Node3D in group.get_children():
++				visibility.append(child.visible)
++				child.show()
+ 		if DisplayServer.get_name() == "headless":
+ 			await get_tree().process_frame
+ 		else:
+ 			await RenderingServer.frame_post_draw
+-		group.hide()
+-		group.transform = saved_transform
+-		var children: Array[Node] = group.get_children()
+-		for index: int in range(children.size()):
+-			(children[index] as Node3D).visible = visibility[index]
++		for state: Dictionary in saved:
++			var group: Node3D = state.node
++			group.hide()
++			group.transform = state.transform
++			var children: Array[Node] = group.get_children()
++			for index: int in range(children.size()):
++				(children[index] as Node3D).visible = state.children[index]
+ 	return groups.size()
+ 
+ func active_count() -> int:

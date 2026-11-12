@@ -36,6 +36,7 @@ var _name_label: Label
 var _cooldown_material: ShaderMaterial
 var _press_scale: float = 1.0
 var _press_tween: Tween
+var _last_refresh: Array = []
 
 
 func _ready() -> void:
@@ -96,20 +97,33 @@ func _ready() -> void:
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_plate.add_child(_name_label)
+	resized.connect(refresh)
 	refresh()
 
 
 func refresh() -> void:
+	# Physics can update the same cooldown/label several times before a draw.
+	# Avoid rebuilding font/theme/layout and CanvasItem commands for unchanged UI.
+	var state: Array = [title, icon_id, hold_action, size, accent, cooldown,
+		cooldown_duration, secondary_available, secondary_remaining,
+		secondary_duration, _pointer, _drag, _cancelled, _press_scale]
+	if state == _last_refresh:
+		return
+	_last_refresh = state
 	if is_instance_valid(_title_label):
 		_title_label.text = "取消" if _cancelled else ("返回" if secondary_available else "")
-		_title_label.add_theme_font_size_override("font_size", 20 if secondary_available else 15)
+		var title_size: int = 20 if secondary_available else 15
+		if _title_label.get_theme_font_size("font_size") != title_size:
+			_title_label.add_theme_font_size_override("font_size", title_size)
 		_cooldown_label.text = str(ceili(cooldown)) if cooldown > 0.0 and not secondary_available else ""
 		_hotkey_label.text = "%.1f 秒" % maxf(0.0, secondary_remaining) if secondary_available else ""
 		_hotkey_label.position = Vector2(0, size.y * 0.64)
 		_hotkey_label.size = Vector2(size.x, 22)
 		_hotkey_label.visible = secondary_available and not _cancelled
 		_name_label.text = title
-		_name_label.add_theme_font_size_override("font_size", 25 if hold_action else 17)
+		var name_size: int = 25 if hold_action else 17
+		if _name_label.get_theme_font_size("font_size", "") != name_size:
+			_name_label.add_theme_font_size_override("font_size", name_size)
 		if hold_action:
 			_name_plate.position = Vector2(size.x * 0.17, size.y * 0.68)
 			_name_plate.size = Vector2(size.x * 0.66, 33)

@@ -7,6 +7,10 @@ const GROUND: float = 0.27
 const MAX_EFFECTS: int = 64
 const WARM_HITS: int = MAX_EFFECTS
 const WARM_PLAGUE_PULSES: int = 4
+const WARM_DEATHS: int = MAX_EFFECTS
+const RENDER_WARMUP_BATCH: int = 4
+const WARM_COMBAT: Array[String] = ["sword", "sword", "sword", "sword", "sword", "sword", "sword", "sword", "hero_sword", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "archer", "mage", "whirlwind", "rage", "flying_kick", "rage_aura"]
+const MESH_CACHE_LIMIT: int = 192
 const IVORY: Color = Color("fff8dc")
 const GOLD: Color = Color("ffbc4c")
 const CYAN: Color = Color("69e9ed")
@@ -30,12 +34,16 @@ var _damage_areas: Dictionary = {}
 var _effect_pools: Dictionary = {}
 var _spark_mesh: ImmediateMesh
 var _plague_ring_cache: Dictionary = {}
+var _mesh_cache: Dictionary = {}
+var _shared_dust_mesh: SphereMesh
 var visual_style: String = "dark_epic"
 ## Loading screens can build the same pools over several frames. Direct users
 ## keep synchronous preparation so the first hit never loses its feedback.
 var defer_initial_warmup: bool = false
 var _prepared_hits: int = 0
 var _prepared_plague_pulses: int = 0
+var _prepared_deaths: int = 0
+var _prepared_combat: int = 0
 var _preparing_resources: bool = false
 
 func _init() -> void:
@@ -47,10 +55,10 @@ func _ready() -> void:
 			pass
 
 func is_prepared() -> bool:
-	return _prepared_hits >= WARM_HITS and _prepared_plague_pulses >= WARM_PLAGUE_PULSES
+	return _prepared_hits >= WARM_HITS and _prepared_plague_pulses >= WARM_PLAGUE_PULSES and _prepared_deaths >= WARM_DEATHS and _prepared_combat >= WARM_COMBAT.size()
 
 func preparation_progress() -> float:
-	return float(_prepared_hits + _prepared_plague_pulses) / float(WARM_HITS + WARM_PLAGUE_PULSES)
+	return float(_prepared_hits + _prepared_plague_pulses + _prepared_deaths + _prepared_combat) / float(WARM_HITS + WARM_PLAGUE_PULSES + WARM_DEATHS + WARM_COMBAT.size())
 
 func prepare_step(budget_usec: int = 1500, max_groups: int = 8) -> bool:
 	if is_prepared():
@@ -69,16 +77,72 @@ func prepare_step(budget_usec: int = 1500, max_groups: int = 8) -> bool:
 		elif _prepared_plague_pulses < WARM_PLAGUE_PULSES:
 			_plague_tick(Vector2.ZERO, 2.5)
 			_prepared_plague_pulses += 1
+		elif _prepared_deaths < WARM_DEATHS:
+			# Match the simultaneous-effect cap: even a crowded wave wipe must
+			# recycle dust instead of constructing meshes/materials during combat.
+			_dust(Vector2.ZERO, 0.7, Color("b6c4b8"), 9)
+			_prepared_deaths += 1
+		elif _prepared_combat < WARM_COMBAT.size():
+			match WARM_COMBAT[_prepared_combat]:
+				"sword": _sword(Vector2.ZERO, Vector2.RIGHT, 0.75, 0.18, Color("d5e4d7"), false)
+				"hero_sword": _sword(Vector2.ZERO, Vector2.RIGHT, 1.65, 0.25, GOLD, true)
+				"projectile": _projectile(Vector2.ZERO, Vector2.RIGHT, 0.25, 0)
+				"archer", "mage": _projectile(Vector2.ZERO, Vector2.RIGHT, 0.25, 0, WARM_COMBAT[_prepared_combat])
+				"whirlwind": _whirlwind(Vector2.ZERO, 2.5)
+				"rage": _rage(Vector2.ZERO)
+				"flying_kick": _dash(Vector2.ZERO, Vector2(5, 0))
+				"rage_aura":
+					_build_aura()
+					_aura.hide()
+			_prepared_combat += 1
 		else:
 			break
 		# Each new group immediately joins its hidden pool; no visible warm-up
 		# particles or active effects survive a yield between loading frames.
-		_release_effect(_effects.pop_back())
+		while not _effects.is_empty():
+			_release_effect(_effects.pop_back())
 		if Time.get_ticks_usec() - started >= maxi(1, budget_usec):
 			break
 	_preparing_resources = false
 	_rng.state = random_state
 	return is_prepared()
+
+func warmup_render(world_point: Vector3) -> int:
+	# Compatibility compiles on first DRAW. Hidden pools alone never exercise
+	# the renderer. Only call behind the opaque loading cover, before gameplay.
+	if not is_prepared() or active_count() > 0 or not get_tree().paused:
+		return 0
+	var groups: Array[Node3D] = []
+	for pool: Array in _effect_pools.values():
+		for effect: Dictionary in pool:
+			groups.append(effect.node)
+	if is_instance_valid(_aura):
+		groups.append(_aura)
+	# Warm each actual instance, including the last-in-first-out pool entries
+	# consumed first in combat. Small batches bound loading-time overdraw.
+	for offset: int in range(0, groups.size(), RENDER_WARMUP_BATCH):
+		var saved: Array[Dictionary] = []
+		for index: int in range(offset, mini(offset + RENDER_WARMUP_BATCH, groups.size())):
+			var group: Node3D = groups[index]
+			var visibility: Array[bool] = []
+			saved.append({"node": group, "transform": group.transform, "children": visibility})
+			group.global_position = world_point
+			group.show()
+			for child: Node3D in group.get_children():
+				visibility.append(child.visible)
+				child.show()
+		if DisplayServer.get_name() == "headless":
+			await get_tree().process_frame
+		else:
+			await RenderingServer.frame_post_draw
+		for state: Dictionary in saved:
+			var group: Node3D = state.node
+			group.hide()
+			group.transform = state.transform
+			var children: Array[Node] = group.get_children()
+			for index: int in range(children.size()):
+				(children[index] as Node3D).visible = state.children[index]
+	return groups.size()
 
 func active_count() -> int:
 	var hazards: int = boss_hazards.bolts.size() + boss_hazards.traps.size() if is_instance_valid(boss_hazards) else 0
@@ -167,7 +231,7 @@ func play(event: Dictionary) -> void:
 func _clear_hero_projectiles() -> void:
 	for index: int in range(_effects.size() - 1, -1, -1):
 		if _effects[index].get("profession_id", "") in ["mage", "archer"]:
-			_dispose(_effects[index].node)
+			_release_effect(_effects[index])
 			_effects.remove_at(index)
 
 func sync_hero(position: Vector2, rage_left: float, buffs: Dictionary = {}, alive: bool = true) -> void:
@@ -657,14 +721,14 @@ func _tint_ribbon(material: Material, color: Color, phase: float) -> void:
 		(material as StandardMaterial3D).albedo_color = color
 
 func _flow_part(effect: Dictionary, mesh: Mesh, color: Color, point: Vector3, options: Dictionary = {}) -> MeshInstance3D:
-	# Only non-pooled ribbons use this shader; frequent hit feedback keeps its pool.
+	# Flowing groups use style-specific pools; each part keeps its own uniforms.
 	var settings: Dictionary = options.duplicate()
 	settings.flowing = visual_style == "fresh_adventure"
 	settings.flow_offset = float(effect.part_count) * 0.37
 	return _part(effect, mesh, color, point, settings)
 
 func _sword(point: Vector2, direction: Vector2, radius: float, duration: float, color: Color, detailed: bool) -> void:
-	var effect: Dictionary = _group(point, duration, -direction.angle() + 0.38, -0.9)
+	var effect: Dictionary = _group(point, duration, -direction.angle() + 0.38, -0.9, "hero_sword" if detailed else "sword")
 	var height: float = 0.85 if detailed else 0.65
 	var blade: Mesh = _crescent(radius, radius * 0.29, -1.12, 1.0, 28)
 	_part(effect, blade, Color(color, 0.88), Vector3(0, height, 0), {"start_scale": Vector3(0.75, 1, 0.75), "end_scale": Vector3(1.1, 1, 1.1), "rotation": Vector3(0, 0, -0.15), "hold_until": 0.6})
@@ -674,7 +738,7 @@ func _sword(point: Vector2, direction: Vector2, radius: float, duration: float, 
 		_sparks(effect, Vector3(radius * 0.85, height, 0), 6, color, 0.8, 0.065)
 
 func _whirlwind(point: Vector2, radius: float) -> void:
-	var effect: Dictionary = _group(point, 0.86, _rng.randf() * TAU, -4.5)
+	var effect: Dictionary = _group(point, 0.86, _rng.randf() * TAU, -4.5, "whirlwind_" + visual_style)
 	effect.node.name = "Whirlwind"
 	for index: int in range(5):
 		var phase: float = float(index) * TAU / 5.0
@@ -695,7 +759,7 @@ func _whirlwind(point: Vector2, radius: float) -> void:
 	_dust(point, radius * 0.92, Color("a8d3c4"), 14)
 
 func _rage(point: Vector2) -> void:
-	var effect: Dictionary = _group(point, 0.82, 0.0, 1.6)
+	var effect: Dictionary = _group(point, 0.82, 0.0, 1.6, "rage_" + visual_style)
 	for index: int in range(8):
 		var angle: float = float(index) * TAU / 8.0
 		var start: Vector3 = Vector3(cos(angle) * 0.55, 0.55, sin(angle) * 0.55)
@@ -765,7 +829,7 @@ func _dash(origin: Vector2, destination: Vector2) -> void:
 	if length < 0.05:
 		return
 	var direction: Vector2 = difference / length
-	var effect: Dictionary = _group(origin, 0.64, -direction.angle())
+	var effect: Dictionary = _group(origin, 0.64, -direction.angle(), 0.0, "flying_kick")
 	for index: int in range(7):
 		var lateral: float = (float(index) - 3.0) * 0.17
 		var y: float = 0.3 + float(index % 3) * 0.36
@@ -773,7 +837,7 @@ func _dash(origin: Vector2, destination: Vector2) -> void:
 		_part(effect, _straight_ribbon(length * (0.82 + 0.03 * index), 0.075 if index % 2 else 0.13), Color(color, 0.92), Vector3(0, y, lateral), {"end_scale": Vector3(1, 0.15, 0.15), "hold_until": 0.35, "fade_power": 1.1})
 		_part(effect, _straight_ribbon(length * 0.75, 0.05), Color(IVORY, 0.98), Vector3(length * 0.2, y + 0.05, lateral), {"end_scale": Vector3(1, 0.1, 0.1), "hold_until": 0.3})
 	_dust(origin, 0.7, Color("b9d5db"), 8)
-	var impact: Dictionary = _group(destination, 0.65, -direction.angle())
+	var impact: Dictionary = _group(destination, 0.65, -direction.angle(), 0.0, "flying_kick_impact")
 	for index: int in range(3):
 		_part(impact, _crescent(1.15 - index * 0.15, 0.25 - index * 0.05, -1.6, 1.6, 28), Color("e6f5ff") if index == 0 else Color("78d8ff"), Vector3(0, 0.5 + index * 0.35, 0), {"start_scale": Vector3(0.3, 1, 0.3), "end_scale": Vector3.ONE, "rotation": Vector3(0, 0, -0.45), "hold_until": 0.3})
 	_sparks(impact, Vector3(0, 0.75, 0), 12, Color("edf9ff"), 1.4, 0.1)
@@ -791,7 +855,7 @@ func _hit(point: Vector2, direction: Vector2, amount: float, hero_source: bool) 
 
 func _projectile(origin: Vector2, target: Vector2, duration: float, team: int, profession: String = "") -> void:
 	var direction: Vector2 = (target - origin).normalized()
-	var effect: Dictionary = _group(origin, duration, -direction.angle())
+	var effect: Dictionary = _group(origin, duration, -direction.angle(), 0.0, "projectile_" + profession)
 	effect["type"] = "projectile"
 	effect["from"] = Vector3(origin.x, 1.05, origin.y)
 	effect["to"] = Vector3(target.x, 1.0, target.y)
@@ -804,11 +868,16 @@ func _projectile(origin: Vector2, target: Vector2, duration: float, team: int, p
 	effect.node.position = effect.from
 	if profession == "archer":
 		effect.node.name = "HeroArrow"
-		var shaft: CylinderMesh = CylinderMesh.new()
-		shaft.top_radius = 0.018
-		shaft.bottom_radius = 0.018
-		shaft.height = 0.72
-		shaft.radial_segments = 6
+		var shaft: CylinderMesh
+		if _mesh_cache.has("arrow_shaft"):
+			shaft = _mesh_cache["arrow_shaft"]
+		else:
+			shaft = CylinderMesh.new()
+			shaft.top_radius = 0.018
+			shaft.bottom_radius = 0.018
+			shaft.height = 0.72
+			shaft.radial_segments = 6
+			_cache_mesh("arrow_shaft", shaft)
 		_part(effect, shaft, Color("d8ba7c"), Vector3(-0.30, 0, 0), {"rotation": Vector3(0, 0, PI * 0.5), "hold_until": 0.98})
 		_part(effect, _diamond(0.07, 0.24), IVORY, Vector3(0.1, 0, 0), {"rotation": Vector3(0, 0, PI * 0.5), "hold_until": 0.98})
 		for roll: float in [0.0, PI * 0.5]:
@@ -817,11 +886,16 @@ func _projectile(origin: Vector2, target: Vector2, duration: float, team: int, p
 		return
 	if profession == "mage":
 		effect.node.name = "HeroMagicBolt"
-		var orb: SphereMesh = SphereMesh.new()
-		orb.radius = 0.13
-		orb.height = 0.26
-		orb.radial_segments = 12
-		orb.rings = 6
+		var orb: SphereMesh
+		if _mesh_cache.has("magic_orb"):
+			orb = _mesh_cache["magic_orb"]
+		else:
+			orb = SphereMesh.new()
+			orb.radius = 0.13
+			orb.height = 0.26
+			orb.radial_segments = 12
+			orb.rings = 6
+			_cache_mesh("magic_orb", orb)
 		_part(effect, orb, Color("d9faff"), Vector3.ZERO, {"hold_until": 0.92})
 		_part(effect, _diamond(0.24, 0.54), Color("a08bff", 0.6), Vector3(-0.1, 0, 0), {"rotation": Vector3(0, 0, PI * 0.5), "hold_until": 0.85})
 		_part(effect, _straight_ribbon(1.0, 0.15), Color("9586ff", 0.72), Vector3(-1.0, 0, 0), {"hold_until": 0.75})
@@ -842,7 +916,7 @@ func _boss_impact(point: Vector2, radius: float) -> void:
 	_dust(point, radius * 0.85, Color("cdb08b"), 12)
 
 func _dust(point: Vector2, radius: float, color: Color, count: int) -> void:
-	var effect: Dictionary = _group(point, 0.65)
+	var effect: Dictionary = _group(point, 0.65, 0.0, 0.0, "dust_%d" % count)
 	for index: int in range(count):
 		var angle: float = float(index) * TAU / float(count) + _rng.randf_range(-0.2, 0.2)
 		var radial: Vector3 = Vector3(cos(angle), 0, sin(angle))
@@ -997,6 +1071,9 @@ func _build_aura() -> void:
 		_aura_parts.append({"node": node, "material": material, "color": color, "height": 0.2, "ember": true})
 
 func _crescent(radius: float, thickness: float, start: float, finish: float, segments: int, solid: bool = false) -> ImmediateMesh:
+	var key: Array = ["crescent", radius, thickness, start, finish, segments, solid]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
 	var mesh: ImmediateMesh = ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index: int in range(segments):
@@ -1012,9 +1089,13 @@ func _crescent(radius: float, thickness: float, start: float, finish: float, seg
 		var inside1: Vector3 = Vector3(cos(b), 0, sin(b)) * (radius - width1)
 		_ribbon_quad(mesh, outside0, outside1, inside1, inside0, t0, t1, Color(1, 1, 1, 1.0), Color(1, 1, 1, 1.0 if solid else 0.04))
 	mesh.surface_end()
+	_cache_mesh(key, mesh)
 	return mesh
 
 func _straight_ribbon(length: float, width: float) -> ImmediateMesh:
+	var key: Array = ["straight", length, width]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
 	var mesh: ImmediateMesh = ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index: int in range(8):
@@ -1024,9 +1105,13 @@ func _straight_ribbon(length: float, width: float) -> ImmediateMesh:
 		var wb: float = width * sin(b * PI)
 		_quad(mesh, Vector3(a * length, 0, -wa), Vector3(b * length, 0, -wb), Vector3(b * length, 0, wb), Vector3(a * length, 0, wa), Color(1, 1, 1, 0.15 + b * 0.85), Color(1, 1, 1, 0.15 + a * 0.85))
 	mesh.surface_end()
+	_cache_mesh(key, mesh)
 	return mesh
 
 func _rising_ribbon(radius: float, height: float, phase: float, width: float) -> ImmediateMesh:
+	var key: Array = ["rising", radius, height, phase, width]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
 	var mesh: ImmediateMesh = ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index: int in range(18):
@@ -1040,9 +1125,13 @@ func _rising_ribbon(radius: float, height: float, phase: float, width: float) ->
 		var w1: Vector3 = Vector3(-sin(b), 0, cos(b)) * width * sin(t1 * PI)
 		_ribbon_quad(mesh, p0 - w0, p1 - w1, p1 + w1, p0 + w0, t0, t1, Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.65))
 	mesh.surface_end()
+	_cache_mesh(key, mesh)
 	return mesh
 
 func _diamond(width: float, height: float) -> ImmediateMesh:
+	var key: Array = ["diamond", width, height]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
 	var mesh: ImmediateMesh = ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tip: Vector3 = Vector3.UP * height * 0.5
@@ -1052,15 +1141,26 @@ func _diamond(width: float, height: float) -> ImmediateMesh:
 		_triangle(mesh, tip, sides[index], sides[(index + 1) % 4], Color.WHITE)
 		_triangle(mesh, tail, sides[(index + 1) % 4], sides[index], Color(1, 1, 1, 0.65))
 	mesh.surface_end()
+	_cache_mesh(key, mesh)
 	return mesh
 
 func _dust_mesh() -> SphereMesh:
+	if _shared_dust_mesh != null:
+		return _shared_dust_mesh
 	var mesh: SphereMesh = SphereMesh.new()
 	mesh.radius = 1.0
 	mesh.height = 1.4
 	mesh.radial_segments = 6
 	mesh.rings = 3
+	_shared_dust_mesh = mesh
 	return mesh
+
+func _cache_mesh(key: Variant, mesh: Mesh) -> void:
+	# Exact immutable parameter keys preserve upgraded radii. Eviction drops
+	# only the cache's reference; live effects keep their original geometry.
+	if _mesh_cache.size() >= MESH_CACHE_LIMIT:
+		_mesh_cache.erase(_mesh_cache.keys()[0])
+	_mesh_cache[key] = mesh
 
 func _quad(mesh: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, d: Vector3, edge: Color, inner: Color) -> void:
 	_vertex(mesh, a, edge)

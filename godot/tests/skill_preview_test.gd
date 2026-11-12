@@ -112,6 +112,11 @@ func _run() -> void:
 	app.queue_free()
 	await process_frame
 	_check(not paused and progress.writes == 0, "Leaving preview writes no progression and leaves no global pause")
+	var audio := root.get_node_or_null("AudioManager")
+	if audio != null:
+		audio.queue_free()
+		await process_frame
+		await create_timer(0.7).timeout
 	print("Skill preview: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -223,6 +228,7 @@ func _press(node_name: String) -> void:
 func _tick(count: int) -> void:
 	for frame: int in range(count):
 		app._physics_process(DT)
+		app.flush_battle_presentation()
 		app.hero._process(DT)
 		view._process(DT)
 		view.vfx.advance(DT)

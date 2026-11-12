@@ -153,15 +153,15 @@ func _test_push_enters_new_cell() -> void:
 	check(_same_positions(battle, old) and float(later.position.x) > 2.05, "A push crossing a query boundary discovers the later pair in original order")
 
 func _test_separation_reference() -> void:
-	for seed_number: int in range(12):
+	for seed_number: int in range(24):
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 9100 + seed_number
 		var battle = Battle.new()
 		battle.hero_position = Vector2(8.3, 0) if seed_number % 3 == 0 else Vector2.ZERO
 		battle.protection_left = 1.0 if seed_number % 5 == 0 else 0.0
 		var center: Vector2 = Vector2(9, 0) if seed_number % 3 == 0 else Vector2.ZERO
-		for index: int in range(52):
-			var kind: String = "boss" if index == seed_number else ("ranged" if index % 2 else "melee")
+		for index: int in range(8 if seed_number < 12 else 52):
+			var kind: String = "boss" if index == seed_number % 8 else ("ranged" if index % 2 else "melee")
 			var point: Vector2 = center + Vector2(rng.randf_range(-2, 2), rng.randf_range(-2, 2))
 			if index < 3:
 				point = center # exact-center overlap must stay finite

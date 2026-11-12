@@ -35,13 +35,16 @@ func _run() -> void:
 	var initial_hp: float = float(target.hp)
 	app._attack_held = true
 	app._physics_process(1.0 / 60.0)
+	app.flush_battle_presentation()
 	app._attack_held = false
 	app.battle.apply_hero_stun(0.1)
 	app._physics_process(0.4)
+	app.flush_battle_presentation()
 	_check(float(target.hp) == initial_hp and app.battle_view.vfx.active_count() == 0 and app.hero._combat_visual.is_empty(), "hard control during windup cancels the actual pose without emitting a strike or damage")
 	app.battle_view.clear()
 	app._cast_skill("damage", Vector2.ZERO)
 	app._physics_process(0.17)
+	app.flush_battle_presentation()
 	_check(float(target.hp) < initial_hp, "accepted whirlwind applies real combat damage")
 	_check(app.battle_view.vfx.active_count() > 0, "accepted whirlwind creates visible effects")
 	var hit_hp: float = float(target.hp)
@@ -109,6 +112,11 @@ func _run() -> void:
 	app.queue_free()
 	await process_frame
 	_check(not paused, "leaving the scene clears the pause state")
+	var audio := root.get_node_or_null("AudioManager")
+	if audio != null:
+		audio.queue_free()
+		await process_frame
+		await create_timer(0.7).timeout
 	print("Combat presentation: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 

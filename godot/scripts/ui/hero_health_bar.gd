@@ -21,6 +21,8 @@ var _level: int = 1
 var _level_label: Label
 var experience_ratio: float = 0.0
 var _fill_texture: GradientTexture2D
+var _tick_max_health: float = -1.0
+var _tick_lines: PackedVector2Array = PackedVector2Array()
 
 
 func _ready() -> void:
@@ -53,14 +55,22 @@ func _ready() -> void:
 
 
 func set_health(current: float, maximum: float) -> void:
-	max_health = maxf(maximum, 1.0)
-	current_health = clampf(current, 0.0, max_health)
+	var next_max: float = maxf(maximum, 1.0)
+	var next_current: float = clampf(current, 0.0, next_max)
+	if max_health == next_max and current_health == next_current:
+		return
+	max_health = next_max
+	current_health = next_current
 	queue_redraw()
 
 
 func set_shield(current: float, maximum: float) -> void:
-	max_shield = maxf(0.0, maximum)
-	current_shield = clampf(current, 0.0, max_shield)
+	var next_max: float = maxf(0.0, maximum)
+	var next_current: float = clampf(current, 0.0, next_max)
+	if max_shield == next_max and current_shield == next_current:
+		return
+	max_shield = next_max
+	current_shield = next_current
 	queue_redraw()
 
 
@@ -90,11 +100,13 @@ func _draw() -> void:
 	draw_rect(BAR, Color("233b2d"))
 	if current_health > 0.0 and _fill_texture != null:
 		draw_texture_rect(_fill_texture, Rect2(BAR.position, Vector2(BAR.size.x * current_health / max_health, BAR.size.y)), false)
-	# 刻度跟最大生命值对应，剩余不足 100 的最后一格按实际比例显示。
-	for index: int in range(1, ceili(max_health / HEALTH_PER_SEGMENT)):
-		var x: float = roundf(BAR.position.x + BAR.size.x * float(index) * HEALTH_PER_SEGMENT / max_health)
-		var bottom: float = BAR.end.y if index % 5 == 0 else BAR.position.y + BAR.size.y * 2.0 / 3.0
-		draw_line(Vector2(x, BAR.position.y), Vector2(x, bottom), Color("24433c"), 1.0)
+	# Cache by maximum HP, merge opaque ticks landing on the same pixel, and
+	# submit one batch. Work stays bounded by the bar width, even at huge HP.
+	if _tick_max_health != max_health:
+		_tick_lines = health_tick_lines(max_health)
+		_tick_max_health = max_health
+	if not _tick_lines.is_empty():
+		draw_multiline(_tick_lines, Color("24433c"), 1.0)
 	# The level badge and experience track share one circular outline.
 	draw_circle(BADGE_CENTER, BADGE_RADIUS + 1.0, Color("282e23"), true, -1.0, true)
 	draw_circle(BADGE_CENTER, BADGE_RADIUS, Color("17372c"), true, -1.0, true)
@@ -105,14 +117,46 @@ func _draw() -> void:
 		draw_arc(BADGE_CENTER, experience_radius, -PI / 2.0, -PI / 2.0 + TAU * experience_ratio, maxi(2, ceili(64.0 * experience_ratio)), EXPERIENCE_COLOR, 2.5, true)
 
 
+static func health_tick_lines(maximum: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	if not is_finite(maximum) or maximum <= HEALTH_PER_SEGMENT:
+		return points
+	var last: int = ceili(maximum / HEALTH_PER_SEGMENT) - 1
+	var columns: int = roundi(BAR.size.x)
+	if last <= columns:
+		# Preserve every 100-HP tick and every fifth full-height tick at normal HP.
+		for index: int in range(1, last + 1):
+			var x: float = roundf(BAR.position.x + BAR.size.x * float(index) * HEALTH_PER_SEGMENT / maximum)
+			points.append(Vector2(x, BAR.position.y))
+			points.append(Vector2(x, BAR.end.y if index % 5 == 0 else BAR.position.y + BAR.size.y * 2.0 / 3.0))
+		return points
+	var per_pixel: float = maximum / (BAR.size.x * HEALTH_PER_SEGMENT)
+	for column: int in range(columns + 1):
+		var first_index: int = maxi(1, ceili((float(column) - 0.5) * per_pixel))
+		var last_index: int = mini(last, ceili((float(column) + 0.5) * per_pixel) - 1)
+		if first_index > last_index:
+			continue
+		# The longest line wins; overdraw had the same opaque color.
+		var major: bool = ceili(float(first_index) / 5.0) * 5 <= last_index
+		var x: float = BAR.position.x + column
+		points.append(Vector2(x, BAR.position.y))
+		points.append(Vector2(x, BAR.end.y if major else BAR.position.y + BAR.size.y * 2.0 / 3.0))
+	return points
+
+
 func set_level(value: int, profession_id: String = "") -> void:
+	var next_profession: String = _profession_id if profession_id.is_empty() else (profession_id if ProfessionCatalog.supports(profession_id) else "warrior")
+	if _level == value and _profession_id == next_profession:
+		return
 	_level = value
-	if not profession_id.is_empty():
-		_profession_id = profession_id if ProfessionCatalog.supports(profession_id) else "warrior"
+	_profession_id = next_profession
 	if is_instance_valid(_level_label):
 		_level_label.text = str(_level)
 
 
 func set_experience(current: int, required: int, at_level_cap: bool = false) -> void:
-	experience_ratio = 1.0 if at_level_cap else clampf(float(current) / maxf(float(required), 1.0), 0.0, 1.0)
+	var next_ratio: float = 1.0 if at_level_cap else clampf(float(current) / maxf(float(required), 1.0), 0.0, 1.0)
+	if experience_ratio == next_ratio:
+		return
+	experience_ratio = next_ratio
 	queue_redraw()

@@ -1,0 +1,499 @@
+--- a/godot/scripts/combat/pve_battle.gd
++++ b/godot/scripts/combat/pve_battle.gd
+@@ -101,6 +101,7 @@
+ var _query_by_id: Dictionary = {}
+ var _query_indices: Dictionary = {}
+ var _query_max_mobile_radius: float = 0.0
++var _step_query_scope: bool = false
+ 
+ func _init(floor_value: int = 1, profession_value: String = "warrior", loadout_value: Dictionary = {}) -> void:
+ 	restart(floor_value, profession_value, loadout_value)
+@@ -242,8 +243,11 @@
+ 	_step_boss_spawn(delta)
+ 	_step_warnings(delta)
+ 	_refresh_zone_slows()
++	_step_query_scope = true
+ 	_step_units(delta)
+ 	_separate_units()
++	_step_query_scope = false
++	_end_unit_queries()
+ 	_refresh_zone_slows()
+ 	_resolve_result()
+ 	_settle_death_xp()
+@@ -884,7 +888,8 @@
+ 				_event("attack_start", unit.position, int(unit.team), 0.0, target.position, {"source_id": unit.id, "target_id": target.id, "boss_id": unit.get("boss_id", ""), "visual": "boss_aim" if Bosses.is_arbalist(unit) else ("projectile" if unit.kind in ["ranged", "tower"] else ("boss" if unit.kind == "boss" else "melee")), "direction": unit.facing, "duration": float(unit.windup), "radius": float(unit.range)})
+ 		elif unit.kind != "tower":
+ 			_move_unit(unit, target.position, delta)
+-	_end_unit_queries()
++	if not _step_query_scope:
++		_end_unit_queries()
+ 
+ func _target_state(id: int) -> Dictionary:
+ 	if id == HERO_ID:
+@@ -893,32 +898,37 @@
+ 	return unit if not unit.is_empty() and float(unit.hp) > 0.0 else {}
+ 
+ func _unit_target(unit: Dictionary) -> Dictionary:
++	var actor_kind: String = unit.kind
++	var actor_team: int = int(unit.team)
++	var actor_position: Vector2 = unit.position
+ 	var best: Dictionary = {}
+ 	var best_distance_squared: float = INF
+ 	var best_distance: float = INF
+-	var minion: bool = unit.kind in ["melee", "ranged"]
+-	var all_candidates: Array = _query_enemies.get(int(unit.team), units) if _queries_active else units
++	var minion: bool = actor_kind == "melee" or actor_kind == "ranged"
++	var all_candidates: Array = _query_enemies.get(actor_team, units) if _queries_active else units
+ 	var candidates: Array = all_candidates
+-	var local_search: bool = _grid_active and unit.kind != "tower"
++	var local_search: bool = _grid_active and actor_kind != "tower"
+ 	if local_search:
+ 		candidates = []
+-		for index: int in _unit_grid.query_cells(_unit_grid.bounds(unit.position, LOCAL_TARGET_RADIUS)):
++		for index: int in _unit_grid.query_cells(_unit_grid.bounds(actor_position, LOCAL_TARGET_RADIUS)):
+ 			candidates.append(units[index])
+ 	# Minions compare all attackable enemies by distance, including buildings.
+ 	# Towers still prefer in-range minions; Bosses still target mobile units.
+ 	for attempt: int in range(2 if local_search else 1):
+ 		for candidate: Dictionary in candidates:
+-			if int(candidate.team) == int(unit.team) or float(candidate.hp) <= 0.0 or bool(candidate.get("invulnerable", false)) or _protected(candidate):
++			if int(candidate.team) == actor_team or float(candidate.hp) <= 0.0 or bool(candidate.get("invulnerable", false)):
+ 				continue
+-			if not minion and candidate.kind in ["tower", "core"]:
++			if not minion and (candidate.kind == "tower" or candidate.kind == "core"):
+ 				continue
+-			var distance_squared: float = unit.position.distance_squared_to(candidate.position)
++			var distance_squared: float = actor_position.distance_squared_to(candidate.position)
+ 			if distance_squared >= best_distance_squared:
++				continue
++			if _protected(candidate):
+ 				continue
+ 			# Vector2 distance rounds to real_t. Preserve its equal-distance ties
+ 			# in tightly packed crowds; only potential new minima need the sqrt.
+-			var distance: float = unit.position.distance_to(candidate.position)
+-			if unit.kind == "tower" and distance > float(unit.range) + float(candidate.radius):
++			var distance: float = actor_position.distance_to(candidate.position)
++			if actor_kind == "tower" and distance > float(unit.range) + float(candidate.radius):
+ 				continue
+ 			if distance < best_distance:
+ 				best = candidate
+@@ -932,9 +942,9 @@
+ 		best = {}
+ 		best_distance_squared = INF
+ 		best_distance = INF
+-	if int(unit.team) == 1 and hero_hp > 0.0 and _stealth_left <= 0.0:
+-		var distance: float = unit.position.distance_to(hero_position)
+-		if distance < best_distance and (unit.kind != "tower" or best.is_empty()) and (unit.kind != "tower" or distance <= float(unit.range) + 0.4):
++	if actor_team == 1 and hero_hp > 0.0 and _stealth_left <= 0.0:
++		var distance: float = actor_position.distance_to(hero_position)
++		if distance < best_distance and (actor_kind != "tower" or best.is_empty()) and (actor_kind != "tower" or distance <= float(unit.range) + 0.4):
+ 			best = {"id": 0, "position": hero_position, "radius": 0.4, "hp": hero_hp}
+ 	return best
+ 
+@@ -1304,41 +1314,47 @@
+ 		_unit_grid.move(int(_query_indices[int(unit.id)]), unit.position)
+ 
+ func _separate_units() -> void:
+-	_begin_unit_queries()
+-	for index: int in range(units.size()):
+-		var unit: Dictionary = units[index]
+-		if float(unit.hp) <= 0.0 or unit.kind in ["tower", "core"]:
+-			continue
+-		var query_radius: float = float(unit.radius) + _query_max_mobile_radius
+-		var area: Rect2i = _unit_grid.bounds(unit.position, query_radius)
+-		var candidates: Array = _unit_grid.query_cells(area, index + 1) if _grid_active else range(index + 1, units.size())
+-		var cursor: int = 0
+-		while cursor < candidates.size():
+-			var other_index: int = candidates[cursor]
+-			cursor += 1
+-			var other: Dictionary = units[other_index]
+-			if float(other.hp) <= 0.0 or other.kind in ["tower", "core"]:
++	# Small waves share immutable membership caches with the preceding unit
++	# pass. Larger grids rebuild because Boss motion can bypass _move_unit.
++	if not _queries_active or _grid_active:
++		_begin_unit_queries()
++	if not _grid_active:
++		_separate_small_wave()
++	else:
++		for index: int in range(units.size()):
++			var unit: Dictionary = units[index]
++			if float(unit.hp) <= 0.0 or unit.kind in ["tower", "core"]:
+ 				continue
+-			var gap: float = float(unit.radius) + float(other.radius)
+-			var away: Vector2 = unit.position - other.position
+-			if away.length_squared() >= gap * gap:
+-				continue
+-			var normal: Vector2 = away.normalized() if away.length_squared() > 0.00001 else Vector2.UP
+-			var push: Vector2 = normal * (gap - away.length()) * 0.5
+-			if unit.kind != "boss":
+-				unit.position = _clamp_point(unit.position + push, float(unit.radius))
+-			if other.kind != "boss":
+-				other.position = _clamp_point(other.position - push, float(other.radius))
+-			if _grid_active:
+-				_unit_grid.move(index, unit.position)
+-				_unit_grid.move(other_index, other.position)
+-				var moved_area: Rect2i = _unit_grid.bounds(unit.position, query_radius)
+-				if moved_area != area:
+-					# A push can introduce a previously distant, later-indexed pair.
+-					# Requery only the unvisited suffix to preserve the old pair order.
+-					area = moved_area
+-					candidates = _unit_grid.query_cells(area, other_index + 1)
+-					cursor = 0
++			var query_radius: float = float(unit.radius) + _query_max_mobile_radius
++			var area: Rect2i = _unit_grid.bounds(unit.position, query_radius) if _grid_active else Rect2i()
++			var candidates: Array = _unit_grid.query_cells(area, index + 1) if _grid_active else range(index + 1, units.size())
++			var cursor: int = 0
++			while cursor < candidates.size():
++				var other_index: int = candidates[cursor]
++				cursor += 1
++				var other: Dictionary = units[other_index]
++				if float(other.hp) <= 0.0 or other.kind in ["tower", "core"]:
++					continue
++				var gap: float = float(unit.radius) + float(other.radius)
++				var away: Vector2 = unit.position - other.position
++				if away.length_squared() >= gap * gap:
++					continue
++				var normal: Vector2 = away.normalized() if away.length_squared() > 0.00001 else Vector2.UP
++				var push: Vector2 = normal * (gap - away.length()) * 0.5
++				if unit.kind != "boss":
++					unit.position = _clamp_point(unit.position + push, float(unit.radius))
++				if other.kind != "boss":
++					other.position = _clamp_point(other.position - push, float(other.radius))
++				if _grid_active:
++					_unit_grid.move(index, unit.position)
++					_unit_grid.move(other_index, other.position)
++					var moved_area: Rect2i = _unit_grid.bounds(unit.position, query_radius)
++					if moved_area != area:
++						# A push can introduce a previously distant, later-indexed pair.
++						# Requery only the unvisited suffix to preserve the old pair order.
++						area = moved_area
++						candidates = _unit_grid.query_cells(area, other_index + 1)
++						cursor = 0
+ 	# Ordinary troops yield to player-controlled movement. Only the Boss keeps a
+ 	# solid body: crowd separation must not move the hero or cancel walking inertia.
+ 	for unit: Dictionary in units:
+@@ -1361,6 +1377,37 @@
+ 			if hero_hp > 0.0 and protection_left <= 0.0 and _mobility_state.is_empty():
+ 				unit.position = _project_minion_from_hero(unit.position, float(unit.radius), int(unit.id))
+ 	_end_unit_queries()
++
++func _separate_small_wave() -> void:
++	# Preserve the original pair order, but read dictionaries once per unit.
++	# Position changes are kept in typed arrays until the pair pass completes.
++	var mobiles: Array[Dictionary] = []
++	var points: Array[Vector2] = []
++	var radii: Array[float] = []
++	var movable: Array[bool] = []
++	for unit: Dictionary in units:
++		var kind: String = unit.kind
++		if float(unit.hp) <= 0.0 or kind == "tower" or kind == "core":
++			continue
++		mobiles.append(unit)
++		points.append(unit.position)
++		radii.append(float(unit.radius))
++		movable.append(kind != "boss")
++	for index: int in range(mobiles.size()):
++		for other: int in range(index + 1, mobiles.size()):
++			var gap: float = radii[index] + radii[other]
++			var away: Vector2 = points[index] - points[other]
++			var squared: float = away.length_squared()
++			if squared >= gap * gap:
++				continue
++			var normal: Vector2 = away.normalized() if squared > 0.00001 else Vector2.UP
++			var push: Vector2 = normal * (gap - away.length()) * 0.5
++			if movable[index]:
++				points[index] = _clamp_point(points[index] + push, radii[index])
++			if movable[other]:
++				points[other] = _clamp_point(points[other] - push, radii[other])
++	for index: int in range(mobiles.size()):
++		mobiles[index].position = points[index]
+ 
+ func _project_minion_from_hero(point: Vector2, radius: float, id: int) -> Vector2:
+ 	var away: Vector2 = point - hero_position
+@@ -1389,6 +1436,7 @@
+ func _project_out_of_buildings(point: Vector2, radius: float) -> Vector2:
+ 	var corrected: Vector2 = point
+ 	for iteration: int in range(3):
++		var changed: bool = false
+ 		for unit: Dictionary in _query_buildings if _queries_active else units:
+ 			if float(unit.hp) <= 0.0 or unit.kind not in ["tower", "core"]:
+ 				continue
+@@ -1397,6 +1445,11 @@
+ 			if away.length_squared() < gap * gap:
+ 				var normal: Vector2 = away.normalized() if away.length_squared() > 0.00001 else Vector2.UP
+ 				corrected = _clamp_point(unit.position + normal * gap, radius)
++				changed = true
++		# A pass with no correction is already stable. Repeating it twice
++		# cannot change the position, even near multiple adjacent buildings.
++		if not changed:
++			break
+ 	return corrected
+ 
+ func _skill_direction(definition: Dictionary, direction: Vector2) -> Vector2:
+--- a/godot/scripts/presentation/combat_vfx.gd
++++ b/godot/scripts/presentation/combat_vfx.gd
+@@ -7,6 +7,8 @@
+ const MAX_EFFECTS: int = 64
+ const WARM_HITS: int = MAX_EFFECTS
+ const WARM_PLAGUE_PULSES: int = 4
++const WARM_COMBAT: Array[String] = ["sword", "sword", "sword", "sword", "sword", "sword", "sword", "sword", "hero_sword", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "projectile", "archer", "mage", "whirlwind", "rage", "flying_kick"]
++const MESH_CACHE_LIMIT: int = 192
+ const IVORY: Color = Color("fff8dc")
+ const GOLD: Color = Color("ffbc4c")
+ const CYAN: Color = Color("69e9ed")
+@@ -30,12 +32,15 @@
+ var _effect_pools: Dictionary = {}
+ var _spark_mesh: ImmediateMesh
+ var _plague_ring_cache: Dictionary = {}
++var _mesh_cache: Dictionary = {}
++var _shared_dust_mesh: SphereMesh
+ var visual_style: String = "dark_epic"
+ ## Loading screens can build the same pools over several frames. Direct users
+ ## keep synchronous preparation so the first hit never loses its feedback.
+ var defer_initial_warmup: bool = false
+ var _prepared_hits: int = 0
+ var _prepared_plague_pulses: int = 0
++var _prepared_combat: int = 0
+ var _preparing_resources: bool = false
+ 
+ func _init() -> void:
+@@ -47,10 +52,10 @@
+ 			pass
+ 
+ func is_prepared() -> bool:
+-	return _prepared_hits >= WARM_HITS and _prepared_plague_pulses >= WARM_PLAGUE_PULSES
++	return _prepared_hits >= WARM_HITS and _prepared_plague_pulses >= WARM_PLAGUE_PULSES and _prepared_combat >= WARM_COMBAT.size()
+ 
+ func preparation_progress() -> float:
+-	return float(_prepared_hits + _prepared_plague_pulses) / float(WARM_HITS + WARM_PLAGUE_PULSES)
++	return float(_prepared_hits + _prepared_plague_pulses + _prepared_combat) / float(WARM_HITS + WARM_PLAGUE_PULSES + WARM_COMBAT.size())
+ 
+ func prepare_step(budget_usec: int = 1500, max_groups: int = 8) -> bool:
+ 	if is_prepared():
+@@ -69,11 +74,22 @@
+ 		elif _prepared_plague_pulses < WARM_PLAGUE_PULSES:
+ 			_plague_tick(Vector2.ZERO, 2.5)
+ 			_prepared_plague_pulses += 1
++		elif _prepared_combat < WARM_COMBAT.size():
++			match WARM_COMBAT[_prepared_combat]:
++				"sword": _sword(Vector2.ZERO, Vector2.RIGHT, 0.75, 0.18, Color("d5e4d7"), false)
++				"hero_sword": _sword(Vector2.ZERO, Vector2.RIGHT, 1.65, 0.25, GOLD, true)
++				"projectile": _projectile(Vector2.ZERO, Vector2.RIGHT, 0.25, 0)
++				"archer", "mage": _projectile(Vector2.ZERO, Vector2.RIGHT, 0.25, 0, WARM_COMBAT[_prepared_combat])
++				"whirlwind": _whirlwind(Vector2.ZERO, 2.5)
++				"rage": _rage(Vector2.ZERO)
++				"flying_kick": _dash(Vector2.ZERO, Vector2(5, 0))
++			_prepared_combat += 1
+ 		else:
+ 			break
+ 		# Each new group immediately joins its hidden pool; no visible warm-up
+ 		# particles or active effects survive a yield between loading frames.
+-		_release_effect(_effects.pop_back())
++		while not _effects.is_empty():
++			_release_effect(_effects.pop_back())
+ 		if Time.get_ticks_usec() - started >= maxi(1, budget_usec):
+ 			break
+ 	_preparing_resources = false
+@@ -167,7 +183,7 @@
+ func _clear_hero_projectiles() -> void:
+ 	for index: int in range(_effects.size() - 1, -1, -1):
+ 		if _effects[index].get("profession_id", "") in ["mage", "archer"]:
+-			_dispose(_effects[index].node)
++			_release_effect(_effects[index])
+ 			_effects.remove_at(index)
+ 
+ func sync_hero(position: Vector2, rage_left: float, buffs: Dictionary = {}, alive: bool = true) -> void:
+@@ -657,14 +673,14 @@
+ 		(material as StandardMaterial3D).albedo_color = color
+ 
+ func _flow_part(effect: Dictionary, mesh: Mesh, color: Color, point: Vector3, options: Dictionary = {}) -> MeshInstance3D:
+-	# Only non-pooled ribbons use this shader; frequent hit feedback keeps its pool.
++	# Flowing groups use style-specific pools; each part keeps its own uniforms.
+ 	var settings: Dictionary = options.duplicate()
+ 	settings.flowing = visual_style == "fresh_adventure"
+ 	settings.flow_offset = float(effect.part_count) * 0.37
+ 	return _part(effect, mesh, color, point, settings)
+ 
+ func _sword(point: Vector2, direction: Vector2, radius: float, duration: float, color: Color, detailed: bool) -> void:
+-	var effect: Dictionary = _group(point, duration, -direction.angle() + 0.38, -0.9)
++	var effect: Dictionary = _group(point, duration, -direction.angle() + 0.38, -0.9, "hero_sword" if detailed else "sword")
+ 	var height: float = 0.85 if detailed else 0.65
+ 	var blade: Mesh = _crescent(radius, radius * 0.29, -1.12, 1.0, 28)
+ 	_part(effect, blade, Color(color, 0.88), Vector3(0, height, 0), {"start_scale": Vector3(0.75, 1, 0.75), "end_scale": Vector3(1.1, 1, 1.1), "rotation": Vector3(0, 0, -0.15), "hold_until": 0.6})
+@@ -674,7 +690,7 @@
+ 		_sparks(effect, Vector3(radius * 0.85, height, 0), 6, color, 0.8, 0.065)
+ 
+ func _whirlwind(point: Vector2, radius: float) -> void:
+-	var effect: Dictionary = _group(point, 0.86, _rng.randf() * TAU, -4.5)
++	var effect: Dictionary = _group(point, 0.86, _rng.randf() * TAU, -4.5, "whirlwind_" + visual_style)
+ 	effect.node.name = "Whirlwind"
+ 	for index: int in range(5):
+ 		var phase: float = float(index) * TAU / 5.0
+@@ -695,7 +711,7 @@
+ 	_dust(point, radius * 0.92, Color("a8d3c4"), 14)
+ 
+ func _rage(point: Vector2) -> void:
+-	var effect: Dictionary = _group(point, 0.82, 0.0, 1.6)
++	var effect: Dictionary = _group(point, 0.82, 0.0, 1.6, "rage_" + visual_style)
+ 	for index: int in range(8):
+ 		var angle: float = float(index) * TAU / 8.0
+ 		var start: Vector3 = Vector3(cos(angle) * 0.55, 0.55, sin(angle) * 0.55)
+@@ -765,7 +781,7 @@
+ 	if length < 0.05:
+ 		return
+ 	var direction: Vector2 = difference / length
+-	var effect: Dictionary = _group(origin, 0.64, -direction.angle())
++	var effect: Dictionary = _group(origin, 0.64, -direction.angle(), 0.0, "flying_kick")
+ 	for index: int in range(7):
+ 		var lateral: float = (float(index) - 3.0) * 0.17
+ 		var y: float = 0.3 + float(index % 3) * 0.36
+@@ -773,7 +789,7 @@
+ 		_part(effect, _straight_ribbon(length * (0.82 + 0.03 * index), 0.075 if index % 2 else 0.13), Color(color, 0.92), Vector3(0, y, lateral), {"end_scale": Vector3(1, 0.15, 0.15), "hold_until": 0.35, "fade_power": 1.1})
+ 		_part(effect, _straight_ribbon(length * 0.75, 0.05), Color(IVORY, 0.98), Vector3(length * 0.2, y + 0.05, lateral), {"end_scale": Vector3(1, 0.1, 0.1), "hold_until": 0.3})
+ 	_dust(origin, 0.7, Color("b9d5db"), 8)
+-	var impact: Dictionary = _group(destination, 0.65, -direction.angle())
++	var impact: Dictionary = _group(destination, 0.65, -direction.angle(), 0.0, "flying_kick_impact")
+ 	for index: int in range(3):
+ 		_part(impact, _crescent(1.15 - index * 0.15, 0.25 - index * 0.05, -1.6, 1.6, 28), Color("e6f5ff") if index == 0 else Color("78d8ff"), Vector3(0, 0.5 + index * 0.35, 0), {"start_scale": Vector3(0.3, 1, 0.3), "end_scale": Vector3.ONE, "rotation": Vector3(0, 0, -0.45), "hold_until": 0.3})
+ 	_sparks(impact, Vector3(0, 0.75, 0), 12, Color("edf9ff"), 1.4, 0.1)
+@@ -791,7 +807,7 @@
+ 
+ func _projectile(origin: Vector2, target: Vector2, duration: float, team: int, profession: String = "") -> void:
+ 	var direction: Vector2 = (target - origin).normalized()
+-	var effect: Dictionary = _group(origin, duration, -direction.angle())
++	var effect: Dictionary = _group(origin, duration, -direction.angle(), 0.0, "projectile_" + profession)
+ 	effect["type"] = "projectile"
+ 	effect["from"] = Vector3(origin.x, 1.05, origin.y)
+ 	effect["to"] = Vector3(target.x, 1.0, target.y)
+@@ -804,11 +820,16 @@
+ 	effect.node.position = effect.from
+ 	if profession == "archer":
+ 		effect.node.name = "HeroArrow"
+-		var shaft: CylinderMesh = CylinderMesh.new()
+-		shaft.top_radius = 0.018
+-		shaft.bottom_radius = 0.018
+-		shaft.height = 0.72
+-		shaft.radial_segments = 6
++		var shaft: CylinderMesh
++		if _mesh_cache.has("arrow_shaft"):
++			shaft = _mesh_cache["arrow_shaft"]
++		else:
++			shaft = CylinderMesh.new()
++			shaft.top_radius = 0.018
++			shaft.bottom_radius = 0.018
++			shaft.height = 0.72
++			shaft.radial_segments = 6
++			_cache_mesh("arrow_shaft", shaft)
+ 		_part(effect, shaft, Color("d8ba7c"), Vector3(-0.30, 0, 0), {"rotation": Vector3(0, 0, PI * 0.5), "hold_until": 0.98})
+ 		_part(effect, _diamond(0.07, 0.24), IVORY, Vector3(0.1, 0, 0), {"rotation": Vector3(0, 0, PI * 0.5), "hold_until": 0.98})
+ 		for roll: float in [0.0, PI * 0.5]:
+@@ -817,11 +838,16 @@
+ 		return
+ 	if profession == "mage":
+ 		effect.node.name = "HeroMagicBolt"
+-		var orb: SphereMesh = SphereMesh.new()
+-		orb.radius = 0.13
+-		orb.height = 0.26
+-		orb.radial_segments = 12
+-		orb.rings = 6
++		var orb: SphereMesh
++		if _mesh_cache.has("magic_orb"):
++			orb = _mesh_cache["magic_orb"]
++		else:
++			orb = SphereMesh.new()
++			orb.radius = 0.13
++			orb.height = 0.26
++			orb.radial_segments = 12
++			orb.rings = 6
++			_cache_mesh("magic_orb", orb)
+ 		_part(effect, orb, Color("d9faff"), Vector3.ZERO, {"hold_until": 0.92})
+ 		_part(effect, _diamond(0.24, 0.54), Color("a08bff", 0.6), Vector3(-0.1, 0, 0), {"rotation": Vector3(0, 0, PI * 0.5), "hold_until": 0.85})
+ 		_part(effect, _straight_ribbon(1.0, 0.15), Color("9586ff", 0.72), Vector3(-1.0, 0, 0), {"hold_until": 0.75})
+@@ -842,7 +868,7 @@
+ 	_dust(point, radius * 0.85, Color("cdb08b"), 12)
+ 
+ func _dust(point: Vector2, radius: float, color: Color, count: int) -> void:
+-	var effect: Dictionary = _group(point, 0.65)
++	var effect: Dictionary = _group(point, 0.65, 0.0, 0.0, "dust_%d" % count)
+ 	for index: int in range(count):
+ 		var angle: float = float(index) * TAU / float(count) + _rng.randf_range(-0.2, 0.2)
+ 		var radial: Vector3 = Vector3(cos(angle), 0, sin(angle))
+@@ -997,6 +1023,9 @@
+ 		_aura_parts.append({"node": node, "material": material, "color": color, "height": 0.2, "ember": true})
+ 
+ func _crescent(radius: float, thickness: float, start: float, finish: float, segments: int, solid: bool = false) -> ImmediateMesh:
++	var key: Array = ["crescent", radius, thickness, start, finish, segments, solid]
++	if _mesh_cache.has(key):
++		return _mesh_cache[key]
+ 	var mesh: ImmediateMesh = ImmediateMesh.new()
+ 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+ 	for index: int in range(segments):
+@@ -1012,9 +1041,13 @@
+ 		var inside1: Vector3 = Vector3(cos(b), 0, sin(b)) * (radius - width1)
+ 		_ribbon_quad(mesh, outside0, outside1, inside1, inside0, t0, t1, Color(1, 1, 1, 1.0), Color(1, 1, 1, 1.0 if solid else 0.04))
+ 	mesh.surface_end()
++	_cache_mesh(key, mesh)
+ 	return mesh
+ 
+ func _straight_ribbon(length: float, width: float) -> ImmediateMesh:
++	var key: Array = ["straight", length, width]
++	if _mesh_cache.has(key):
++		return _mesh_cache[key]
+ 	var mesh: ImmediateMesh = ImmediateMesh.new()
+ 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+ 	for index: int in range(8):
+@@ -1024,9 +1057,13 @@
+ 		var wb: float = width * sin(b * PI)
+ 		_quad(mesh, Vector3(a * length, 0, -wa), Vector3(b * length, 0, -wb), Vector3(b * length, 0, wb), Vector3(a * length, 0, wa), Color(1, 1, 1, 0.15 + b * 0.85), Color(1, 1, 1, 0.15 + a * 0.85))
+ 	mesh.surface_end()
++	_cache_mesh(key, mesh)
+ 	return mesh
+ 
+ func _rising_ribbon(radius: float, height: float, phase: float, width: float) -> ImmediateMesh:
++	var key: Array = ["rising", radius, height, phase, width]
++	if _mesh_cache.has(key):
++		return _mesh_cache[key]
+ 	var mesh: ImmediateMesh = ImmediateMesh.new()
+ 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+ 	for index: int in range(18):
+@@ -1040,9 +1077,13 @@
+ 		var w1: Vector3 = Vector3(-sin(b), 0, cos(b)) * width * sin(t1 * PI)
+ 		_ribbon_quad(mesh, p0 - w0, p1 - w1, p1 + w1, p0 + w0, t0, t1, Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.65))
+ 	mesh.surface_end()
++	_cache_mesh(key, mesh)
+ 	return mesh
+ 
+ func _diamond(width: float, height: float) -> ImmediateMesh:
++	var key: Array = ["diamond", width, height]
++	if _mesh_cache.has(key):
++		return _mesh_cache[key]
+ 	var mesh: ImmediateMesh = ImmediateMesh.new()
+ 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+ 	var tip: Vector3 = Vector3.UP * height * 0.5
+@@ -1052,15 +1093,26 @@
+ 		_triangle(mesh, tip, sides[index], sides[(index + 1) % 4], Color.WHITE)
+ 		_triangle(mesh, tail, sides[(index + 1) % 4], sides[index], Color(1, 1, 1, 0.65))
+ 	mesh.surface_end()
++	_cache_mesh(key, mesh)
+ 	return mesh
+ 
+ func _dust_mesh() -> SphereMesh:
++	if _shared_dust_mesh != null:
++		return _shared_dust_mesh
+ 	var mesh: SphereMesh = SphereMesh.new()
+ 	mesh.radius = 1.0
+ 	mesh.height = 1.4
+ 	mesh.radial_segments = 6
+ 	mesh.rings = 3
++	_shared_dust_mesh = mesh
+ 	return mesh
++
++func _cache_mesh(key: Variant, mesh: Mesh) -> void:
++	# Exact immutable parameter keys preserve upgraded radii. Eviction drops
++	# only the cache's reference; live effects keep their original geometry.
++	if _mesh_cache.size() >= MESH_CACHE_LIMIT:
++		_mesh_cache.erase(_mesh_cache.keys()[0])
++	_mesh_cache[key] = mesh
+ 
+ func _quad(mesh: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, d: Vector3, edge: Color, inner: Color) -> void:
+ 	_vertex(mesh, a, edge)

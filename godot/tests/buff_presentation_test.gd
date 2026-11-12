@@ -31,6 +31,11 @@ func _run() -> void:
 		app.queue_free()
 		await process_frame
 	_check(not paused, "Buff checks leave no pause lock")
+	var audio := root.get_node_or_null("AudioManager")
+	if audio != null:
+		audio.queue_free()
+		await process_frame
+		await create_timer(0.7).timeout
 	print("Buff presentation: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 

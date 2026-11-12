@@ -33,6 +33,8 @@ func _run() -> void:
 	_pulse_sizes(vfx)
 	_pause_and_clear(vfx)
 	_capacity(vfx)
+	_combat_pools()
+	_death_bursts()
 	vfx.queue_free()
 	await process_frame
 	print("Combat VFX pool: %d checks, %d failures" % [checks, failures])
@@ -75,6 +77,78 @@ func _deferred_preparation() -> void:
 
 func _hit(vfx: CombatVfx, position: Vector2, amount: float, hero: bool = true, direction: Vector2 = Vector2.RIGHT) -> void:
 	vfx.play({"kind": "hit", "position": position, "impact_position": position, "amount": amount, "source_id": 0 if hero else 7, "direction": direction})
+
+func _combat_pools() -> void:
+	var vfx: CombatVfx = CombatVfx.new()
+	vfx.set_process(false)
+	root.add_child(vfx)
+	var warm: Dictionary = _resources(vfx)
+	for repeat: int in range(4):
+		for index: int in range(8):
+			vfx._sword(Vector2(index, repeat), Vector2.DOWN, 0.75, 0.18, Color.RED, false)
+			vfx._projectile(Vector2(index, repeat), Vector2(index + 2, repeat), 0.25, index % 2)
+		vfx._sword(Vector2.ZERO, Vector2.UP, 1.65, 0.25, Color.WHITE, true)
+		vfx._projectile(Vector2.ZERO, Vector2.RIGHT, 0.25, 0, "mage")
+		vfx._projectile(Vector2.ZERO, Vector2.RIGHT, 0.25, 0, "archer")
+		vfx._whirlwind(Vector2(3, repeat), 2.5)
+		vfx._rage(Vector2.ZERO)
+		vfx._dash(Vector2.ZERO, Vector2(5, 0))
+		_check(_resources(vfx) == warm, "Full combat burst %d reuses prepared nodes, meshes and materials" % repeat)
+		vfx.advance(2.0)
+		_check(vfx.active_count() == 0 and _all_hidden(vfx), "All combat families expire without remnants")
+	vfx._whirlwind(Vector2.ZERO, 2.5)
+	var original: Dictionary = vfx._effects[0]
+	var original_mesh: Mesh = original.parts[0].node.mesh
+	var id: int = original.node.get_instance_id()
+	vfx.clear()
+	vfx._whirlwind(Vector2(4, 5), 4.25)
+	var upgraded: Dictionary = vfx._effects[0]
+	_check(upgraded.node.get_instance_id() == id and upgraded.node.position == Vector3(4, CombatVfx.GROUND, 5), "Upgraded whirlwind reuses the group at the new origin")
+	_check(upgraded.parts[0].node.mesh != original_mesh, "Upgraded radius gets distinct geometry")
+	vfx.clear()
+	vfx._whirlwind(Vector2.ZERO, 2.5)
+	_check(vfx._effects[0].parts[0].node.mesh == original_mesh, "Returning to the original radius recovers the cached mesh")
+	vfx.clear()
+	vfx.visual_style = "fresh_adventure"
+	vfx._whirlwind(Vector2.ZERO, 2.5)
+	_check(vfx._effects[0].parts[0].material is ShaderMaterial, "Alternate style uses its own flowing shader pool")
+	vfx.clear()
+	vfx.visual_style = "dark_epic"
+	vfx._whirlwind(Vector2.ZERO, 2.5)
+	_check(vfx._effects[0].parts[0].material is StandardMaterial3D, "Returning style restores the original material type")
+	vfx.clear()
+	vfx._projectile(Vector2.ZERO, Vector2.RIGHT, 0.25, 0, "archer")
+	var projectile_id: int = vfx._effects[0].node.get_instance_id()
+	vfx.play({"kind": "action_cancel", "source_id": 0})
+	_check(vfx.active_count() == 0, "Cancelling a hero projectile releases its group")
+	vfx._projectile(Vector2(3, 4), Vector2(6, 7), 0.5, 0, "archer")
+	_check(vfx._effects[0].node.get_instance_id() == projectile_id and vfx._effects[0].to == Vector3(6, 1, 7), "Next hero projectile reuses the cancelled group with a new endpoint")
+	vfx.clear()
+	for index: int in range(CombatVfx.MESH_CACHE_LIMIT + 10):
+		vfx._diamond(0.1 + index * 0.001, 0.5)
+	_check(vfx._mesh_cache.size() <= CombatVfx.MESH_CACHE_LIMIT and original_mesh.get_surface_count() > 0, "Geometry cache remains bounded and eviction preserves referenced meshes")
+	vfx.free()
+
+func _death_bursts() -> void:
+	var vfx := CombatVfx.new()
+	vfx.visual_style = "fresh_adventure"
+	vfx.set_process(false)
+	root.add_child(vfx)
+	var prepared: Dictionary = _resources(vfx)
+	# Cover the observed four simultaneous deaths, overlapping waves, and the
+	# existing effect cap. Pool growth must not merely move to a bigger wave.
+	for count: int in [4, 8, CombatVfx.MAX_EFFECTS, CombatVfx.MAX_EFFECTS + 16]:
+		for index: int in range(count):
+			vfx.play({"kind": "death", "target_id": index + 1, "position": Vector2(index % 8, index / 8)})
+		_check(vfx.active_count() == mini(count, CombatVfx.MAX_EFFECTS), "Death burst %d preserves feedback and effect cap" % count)
+		_check(_resources(vfx) == prepared, "Death burst %d allocates no new nodes, meshes, or materials" % count)
+		vfx.advance(0.7)
+		_check(vfx.active_count() == 0 and _all_hidden(vfx), "Death burst %d releases every dust group" % count)
+	var ids: Dictionary = {}
+	for effect: Dictionary in vfx._effect_pools.dust_9:
+		ids[effect.node.get_instance_id()] = true
+	_check(ids.size() == CombatVfx.MAX_EFFECTS and ids.size() == vfx._effect_pools.dust_9.size(), "Death pool remains bounded with no duplicate entries after overflow")
+	vfx.free()
 
 func _reuse_variants(vfx: CombatVfx) -> void:
 	_hit(vfx, Vector2(2, 3), 90.0)
