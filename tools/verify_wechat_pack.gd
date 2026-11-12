@@ -41,7 +41,8 @@ func _run() -> void:
 	var debug: bool = expected == "debug"
 	var config = load("res://scripts/app/build_config.gd")
 	_check(config.MODE == expected, "pack mode matches requested mode")
-	_check(config.DEBUG_TOOLS_ENABLED == debug and config.VERBOSE_LOGGING == debug, "debug flags match mode")
+	var verbose: bool = debug and not OS.get_cmdline_user_args().has("--quiet")
+	_check(config.DEBUG_TOOLS_ENABLED == debug and config.VERBOSE_LOGGING == verbose, "debug tools and logging match requested mode")
 	_check(config.VISUAL_STYLES == ["fresh_adventure"] and config.DEFAULT_VISUAL_STYLE == "fresh_adventure", "WeChat only enables fresh adventure")
 	for path: String in ["assets/styles/dark_epic", "assets/characters/crimson_knight", "tests", "wechat_build"]:
 		_check(not DirAccess.dir_exists_absolute("res://" + path), "unused directory excluded: " + path)

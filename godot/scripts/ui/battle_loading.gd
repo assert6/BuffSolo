@@ -10,6 +10,9 @@ func _ready() -> void:
 	name = "BattleLoading"
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Loading must keep advancing while gameplay is paused, even when no
+	# always-processing diagnostic node exists. This node is freed on entry.
+	set_process(true)
 	var shade := ColorRect.new()
 	shade.color = Color("172b25")
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -6,12 +6,17 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var replacements: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[1]))
 	var additions: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[3])) if args.size() > 3 else {}
+	var removals: Array = JSON.parse_string(FileAccess.get_file_as_string(args[4])) if args.size() > 4 else []
 	var packer := PCKPacker.new()
 	assert(packer.pck_start(args[0]) == OK)
 	_collect("res://")
+	for path: String in removals:
+		assert(entries.has(path) and not replacements.has(path) and not additions.has(path))
 	var expected: Dictionary = {}
 	var changes: Dictionary = {}
 	for path: String in entries:
+		if removals.has(path):
+			continue
 		var source: String = replacements.get(path, path)
 		expected[path] = FileAccess.get_sha256(source)
 		if replacements.has(path):
@@ -24,7 +29,7 @@ func _initialize() -> void:
 		assert(packer.add_file(path, additions[path]) == OK)
 	assert(packer.flush() == OK)
 	var file := FileAccess.open(args[2], FileAccess.WRITE)
-	file.store_string(JSON.stringify({"entries": expected, "changes": changes, "added": additions.keys()}, "  "))
+	file.store_string(JSON.stringify({"entries": expected, "changes": changes, "added": additions.keys(), "removed": removals}, "  "))
 	print("Optimized pack: ", expected.size(), " entries; ", changes.size(), " resource replacements; ", additions.size(), " additions.")
 	quit()
 
