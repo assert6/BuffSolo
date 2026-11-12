@@ -104,12 +104,7 @@ func _run() -> void:
 	_check((home.find_child("Nav_class", true, false) as Button).disabled and (home.find_child("StartTrainingButton", true, false) as Button).disabled, "Waiting locks the submitted build and single-player navigation")
 	home.set_match_status("idle")
 	_check(not (home.find_child("Nav_class", true, false) as Button).disabled, "Cancel unlocks lobby selection")
-	home.open_connection_settings()
-	var address: LineEdit = home.find_child("PvpServerAddressInput", true, false) as LineEdit
-	_check(address != null and address.text == home.server_url, "Connection settings show the configured server")
-	address.text = "ws://192.168.1.2:9080"
-	(home.find_child("CloseLobbyModalButton", true, false) as Button).pressed.emit()
-	_check(home.server_url == "ws://192.168.1.2:9080" and not is_instance_valid(home.modal), "Connection settings accept and preserve an App LAN server address")
+	_check(home.find_child("PvpConnectionSettingsButton", true, false) == null, "Home does not expose server connection settings")
 	home.queue_free()
 	await process_frame
 	var audio: Node = root.get_node_or_null("AudioManager")

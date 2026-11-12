@@ -7,7 +7,6 @@ signal profession_selected(id: String)
 signal loadout_selected(loadout: Dictionary)
 signal pvp_join_requested(code: String)
 signal pvp_cancel_requested
-signal server_url_changed(url: String)
 
 const INK: Color = Color("fff0c1")
 const MUTED: Color = Color("c6c8ac")
@@ -36,7 +35,6 @@ var _highest_floor: int = 1
 var _previous_floor: Button
 var _next_floor: Button
 var _page_hidden_controls: Array[CanvasItem] = []
-var server_url: String = PvpClient.DEFAULT_ENDPOINT
 var match_panel: PvpMatchPanel
 
 
@@ -211,11 +209,7 @@ func _build_challenge() -> void:
 	var tag: Panel = _panel(stage, Rect2(542, 550, 196, 48), CREAM, 20)
 	_profession_label = _label(tag, str(ProfessionCatalog.definition(selected_profession).name), Rect2(28, 2, 140, 42), 25, INK, true)
 	_profession_label.name = "HomeProfessionLabel"
-	var connection: Button = _button(stage, "连接设置", Rect2(558, 614, 164, 36), false)
-	connection.name = "PvpConnectionSettingsButton"
-	connection.add_theme_font_size_override("font_size", 15)
-	_flat_button(connection)
-	connection.pressed.connect(open_connection_settings)
+
 
 
 func _build_skills() -> void:
@@ -277,40 +271,10 @@ func set_match_status(status: String, message: String = "") -> void:
 		return
 	match_panel.set_status(status, message)
 	var locked: bool = match_panel.is_busy()
-	for button_name: String in ["Nav_class", "Nav_skills", "Nav_cards", "SkillSlot0", "SkillSlot1", "SkillSlot2", "StartTrainingButton", "PvpConnectionSettingsButton"]:
+	for button_name: String in ["Nav_class", "Nav_skills", "Nav_cards", "SkillSlot0", "SkillSlot1", "SkillSlot2", "StartTrainingButton"]:
 		var button: Button = find_child(button_name, true, false) as Button
 		if button != null:
 			button.disabled = locked
-
-
-func open_connection_settings() -> void:
-	if _entering or (is_instance_valid(match_panel) and match_panel.is_busy()):
-		return
-	var box: Panel = _open_modal("连接设置", "同一场对战的双方连接同一个服务器。")
-	var description: Label = box.get_child(1) as Label
-	if description != null:
-		description.size.y = 48
-	var address := LineEdit.new()
-	address.name = "PvpServerAddressInput"
-	address.text = server_url
-	address.placeholder_text = PvpClient.DEFAULT_ENDPOINT
-	address.select_all_on_focus = true
-	address.add_theme_font_size_override("font_size", 18)
-	_put(address, box, Rect2(38, 155, 444, 52))
-	_label(box, "已默认连接线上服务，双方使用同一地址", Rect2(38, 217, 444, 35), 16, MUTED, true)
-	var save: Button = box.find_child("CloseLobbyModalButton", true, false) as Button
-	save.text = "保存并返回"
-	save.pressed.disconnect(close_modal)
-	save.pressed.connect(func() -> void:
-		var value: String = address.text.strip_edges()
-		if value.begins_with("ws://") or value.begins_with("wss://"):
-			server_url = value
-			server_url_changed.emit(value)
-			close_modal()
-		else:
-			address.placeholder_text = "请以 ws:// 或 wss:// 开头"
-			address.text = ""
-	)
 
 
 func _art_icon(parent: Node, index: int, rectangle: Rect2, skill: bool = false) -> void:

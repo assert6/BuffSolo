@@ -49,24 +49,14 @@ func _show_home() -> void:
 	var home: HomeLobby = load("res://scenes/home/home.tscn").instantiate() as HomeLobby
 	home.selected_profession = selected_profession
 	home.selected_loadout = selected_loadout.duplicate(true)
-	home.server_url = pvp_client.endpoint
 	home.pvp_join_requested.connect(_join_pvp)
 	home.pvp_cancel_requested.connect(func() -> void: pvp_client.leave())
-	home.server_url_changed.connect(_set_server_url)
 	home.profession_selected.connect(func(id: String) -> void: selected_profession = id)
 	home.loadout_selected.connect(func(value: Dictionary) -> void: selected_loadout = BattleCatalog.sanitize_loadout(value))
 	_replace(home)
 	get_node("/root/AudioManager").set_context("lobby")
 	screen.set_progress(progress.highest)
 	screen.training_requested.connect(enter_training)
-
-
-func _set_server_url(url: String) -> void:
-	pvp_client.endpoint = url.strip_edges()
-	var config: ConfigFile = ConfigFile.new()
-	config.set_value("connection", "server", pvp_client.endpoint)
-	config.set_value("connection", "version", PvpClient.SETTINGS_VERSION)
-	config.save("user://pvp_settings.cfg")
 
 
 func _join_pvp(code: String) -> void:
